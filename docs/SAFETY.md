@@ -22,7 +22,10 @@ Real email is off until `BAXI_SEND_EMAIL=on`.
 - **Changing people:** the first sight of another known face hides the screen, tasks and voice lines, and a yes stops
   counting. The laptop page also clears the last person's words and stops reading them aloud. An unknown
   face alone takes up to 4 seconds to do the same, because turning your head can also look "Unknown".
-- **Faces:** pictures stay on the laptop. The Pi gets names and a count of unknown people. Get everyone's
+- **Faces:** pictures stay on the laptop. The page can show your webcam with names on it; that picture is only in memory, and only this laptop can open it.
+- **Recognised once** (`run_on_laptop.py --face`): Baxi stays with the person it recognised until someone clicks **Change face** under the webcam
+  picture. Click it before another person sits down, or Baxi treats them as the last one. It still notices an empty chair, and a second person
+  beside you: then private things are hidden and a yes doesn't count. The Pi gets names and a count of unknown people. Get everyone's
   permission before training on their face.
 - **What you're doing on the laptop:** off unless you start `laptop/activity.py`. It looks at the name of the window in front, turns it into
   one word there (`code`, `write`, `read`, `learn`, `meeting`, `fun`, `other`) and forgets the name. The Pi gets that word and how long nothing
