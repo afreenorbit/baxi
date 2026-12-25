@@ -1172,3 +1172,299 @@ class Assistant:
             line.text += " " + say("event_stays", lang)
         return line
 
+    # ------------------------------------------------------------- listening ---
+    def heard(self, text, lang=None):
+        """Something was said or typed. Always returns a Line to say back."""
+        with self.lock:
+            lang = lang if lang in words.LANGUAGES else words.typed_language(text) or self.ctx.get("lang") or self.lang()
+            if not words.tokens(text):
+                return self._line("not_heard", lang)
+            if self.person is None:
+                return self._line("who", lang)
+            if self.company:
+                return self._line("company", lang)
+            if not self.alone():
+                return self._line("who", lang)
+            text = text.strip()
+            self._remember("user", text)
+            try:
+                line = self._respond(text, lang)
+            except AIError as e:
+                print("AI problem:", e)
+                line = self._trouble(e, lang)
+            self._remember("assistant", line.text)
+            self.said = (text, self.clock())
+            return line
+
+    def _trouble(self, error, lang):
+        """Says what went wrong, so you know whether to wait, check the Wi-Fi or add credits."""
+        key = f"err_{error.kind}"
+        return self._line(key if key in words.PHRASES else "trouble", lang, "sad")
+
+    def _remember(self, role, text):
+        if self.person:
+            self.history.setdefault(self.person, deque(maxlen=12)).append({"role": role, "content": text[:400]})
+
+    def _respond(self, text, lang):
+        mode, c = self.mode, self.ctx
+        if mode == "confirm_send":
+            said = words.answer(text, strict=True)
+            if said == "yes":
+                return self._send(lang)
+            if said in ("no", "later"):
+                self._idle()
+                self.store.log(self.person, "not_sent", c["task_id"])
+                return self._line("not_sent", lang)
+            return self._line("say_yes_no", lang)
+        if mode == "confirm_book":
+            said = words.answer(text, strict=True, doing="add")
+            if said == "yes":
+                return self._book(lang)
+            if said in ("no", "later"):
+                return self._put_off(c["task_id"], text, lang)
+            return self._line("say_yes_no", lang)
+        if mode == "confirm_slots":
+            said = words.answer(text, strict=True, doing="add")
+            if said == "yes":
+                return self._book_slots(lang)
+            if dates.mentions_time(text) or (said != "later" and dates.names_a_day(text)):
+                return self._other_time(text, lang)
+            if said == "later":
+                return self._put_off(c["task_id"], text, lang)
+            if said == "no":                               # not then, so offer the first small step instead
+                self._forget_slots(c["task_id"])
+                line = self._offer_line(self.store.task(c["task_id"]), lang)
+                line.text = say("not_changed", lang) + " " + line.text
+                return line
+            return self._line("say_yes_no", lang)
+        if mode in ("confirm_add", "confirm_delete", "confirm_forget"):
+            said = words.answer(text, strict=True, doing="add" if mode == "confirm_add" else "")
+            if said == "yes":
+                return self._forget_task(lang) if mode == "confirm_forget" else self._change_calendar(lang)
+            if said in ("no", "later"):
+                self._idle()
+                return self._line("kept" if mode == "confirm_forget" else "not_changed", lang)
+            return self._line("say_yes_no", lang)
+        if mode == "confirm_move":
+            said = words.answer(text, strict=True, doing="move")
+            if said == "yes":
+                return self._do_move(lang)
+            if said in ("no", "later") and words.plain(text):
+                self._idle()
+                return self._line("not_changed", lang)
+            return self._move(text, "", lang) if dates.names_a_day(text) or dates.mentions_time(text) else self._line("say_yes_no", lang)
+        if mode == "need_more":                            # the answer to "What time?" belongs to the request before it
+            asked = c["request"]["asked"]
+            if words.never_mind(text) and not dates.names_a_day(text):
+                self._idle()
+                return self._line("not_changed", lang)
+            if not words.asks(text) and (asked == "title" or dates.names_a_day(text) or re.search(r"\d", text) or dates.mentions_time(text)):
+                return self._calendar(text, lang, so_far=c["request"])
+            self._idle()                                   # they moved on to something else: answer that instead
+        if mode == "choose_event":
+            if words.answer(text) in ("no", "later"):
+                self._idle()
+                return self._line("not_changed", lang)
+            n = calendar_voice.chosen(words.tokens(text), len(c["events"]))
+            if n:
+                return self._ask_delete(c["events"][n - 1], lang)
+            return self._line("many_events", lang)
+        if mode == "confirm_date":
+            said = words.answer(text)
+            if said == "yes" and c["info"]["deadline"]:
+                return self._save_notice(c["info"]["deadline"], lang, to_calendar=words.answer(text, strict=True) == "yes")
+            if said == "no" and not c["info"]["deadline"] and words.plain(text):
+                return self._save_notice(None, lang)       # "no date" is a fine answer
+            heard = self.brain.understand(text, lang)
+            deadline = heard["deadline"] or (heard["time"] and c["info"]["deadline"])   # they may correct only the time
+            if deadline:
+                c["info"]["time"] = heard["time"] or c["info"]["time"]
+                return self._save_notice(deadline, lang)
+            c["info"]["deadline"] = None
+            self._show({"kind": "face"})
+            return self._line("which_date", lang)
+        if mode == "confirm_dates":
+            said = words.answer(text, strict=True, doing="add")
+            if said == "yes":
+                return self._save_dates(lang)
+            if said in ("no", "later"):
+                self._set("idle")
+                self._show({"kind": "face"})
+                return self._line("not_changed", lang)
+            return self._line("say_yes_no", lang)
+        if mode == "confirm_events":
+            said = words.answer(text, strict=True, doing="add")
+            if said == "yes":
+                return self._add_events(lang)
+            if said in ("no", "later"):
+                self._idle()
+                return self._line("not_changed", lang)
+            return self._line("say_yes_no", lang)
+        if mode == "ticked":
+            self._set("idle")                              # the list stays on the screen
+            if words.answer(text) == "no" and words.plain(text):
+                self.store.update(c["task_id"], status="open")
+                self._show_board(12)
+                return self._line("reopened", lang, title=self.store.task(c["task_id"])["title"])
+        if mode == "which_done":
+            line = self._finished(text, lang)
+            if line:
+                return line
+            self._idle()
+            if words.answer(text) in ("no", "later"):
+                return self._line("later_ok", lang)
+        if mode in ("why", "offered") and words.wants_break(text):
+            return self._break(lang)
+        if mode == "why":
+            why = words.reason(text)
+            if not why and words.answer(text) in ("no", "later") and words.plain(text):
+                task_id = c["task_id"]
+                line = self._put_off(task_id, text, lang, ask=False)
+                self.store.update(task_id, dodges=0)       # they were asked; start counting afresh
+                return line
+            why = why or self.brain.reason(text, lang)
+            return self._help(why, lang) if why else self._line("why_again", lang, "love")
+        if mode == "working":
+            if words.is_finished(text):
+                return self._finish_step(lang)
+            if words.wants_break(text):
+                return self._break(lang)
+            if words.reason(text):
+                return self._help(words.reason(text), lang)
+            if words.answer(text) in ("no", "later") and words.plain(text):
+                self._idle()
+                return self._line("stopped", lang)
+            return self._line("keep_going", lang)
+        if mode == "check_done":
+            if words.is_finished(text) or words.answer(text) == "yes":
+                return self._finish_step(lang)
+            if words.answer(text) == "no":
+                self._set("offered", self.s.offer_wait, task_id=c["task_id"], lang=lang, minutes=5)
+                return self._line("more", lang, "love", minutes=min(5, self.s.session_minutes))
+            return self._line("say_yes_no", lang)
+        if mode == "reviewing":
+            task = self.store.task(c["task_id"])
+            if words.is_read_again(text):
+                return self._review(task, lang)
+            said = words.answer(text)
+            if said == "yes":
+                return self._ask_send(task, lang)
+            if said in ("no", "later") and words.plain(text):
+                if said == "no" and not words.mentions_sending(text):
+                    return self._ask_send(task, lang)      # "no changes": still needs a clear yes to send
+                return self._put_off(task["id"], text, lang)
+            self.store.update(task["id"], draft=self.brain.revise(task["draft"], text, lang))
+            return self._review(self.store.task(task["id"]), lang)
+        if mode == "offered":
+            said = words.answer(text)
+            task = self.store.task(c["task_id"])
+            if said == "yes" or words.agrees(text):
+                return self._accept(lang)
+            if said in ("no", "later") and (words.plain(text) or len(words.tokens(text)) <= 4):
+                return self._put_off(task["id"], text, lang)
+            if words.reason(text) and len(words.tokens(text)) <= 6:
+                self._set("why", 120, task_id=task["id"], lang=lang)
+                return self._help(words.reason(text), lang)
+        if words.what_now(text) and self.store.open_tasks(self.person):      # name one thing and offer to begin it
+            line = self._offer(ignore_gap=True, lang=lang, reply=True)
+            if line:
+                return line
+        if mode == "idle" and words.answer(text) in ("no", "later") and (words.plain(text) or len(words.tokens(text)) <= 3):
+            who, task_id, when = self.named or (None, None, 0)
+            task = self.store.task(task_id) if who == self.person and self.clock() - when < 120 else None
+            self.named = None
+            if task and task["status"] == "open":          # "Next is the assignment." "Later.": that is putting it off
+                return self._put_off(task_id, text, lang)
+            if words.answer(text) == "later" and words.plain(text):      # never a new task called "later"
+                return self._line("later_ok", lang)
+        return self._understand(text, lang)
+
+    def _accept(self, lang):
+        """They said yes to an offer: read the email, or begin the minutes together."""
+        task = self.store.task(self.ctx["task_id"])
+        if task["kind"] == "email" and task["draft"].get("body"):
+            return self._review(task, lang)
+        return self._start(task["id"], lang, self.ctx.get("minutes"))
+
+    def _understand(self, text, lang):
+        c, doc = self.ctx, self.documents.get(self.person)
+        if doc and words.forgets_document(text):
+            del self.documents[self.person]
+            return self._line("doc_forgot", lang)
+        if words.mentions_document(text) and (doc or self.busy.get(self.person) == "reading" or words.asks_received(text)):
+            return self._document(text, lang)              # so the AI can't deny having a file it has read
+        if self._recent() and words.corrects(text):        # "I said the 26th": they mean what Baxi has just booked
+            moves = self.brain.moves(text, lang, self._recent())
+            if moves:
+                return self._move(text, "", lang, moves)
+        if words.several(text):
+            line = self._several(text, lang)
+            if line:
+                return line
+        elif words.is_finished(text) and not words.has_to(text) and not words.asks(text):
+            line = self._finished(text, lang)
+            if line:
+                return line
+        current = self.store.task(c["task_id"]) if c.get("task_id") else None
+        tasks = self.store.open_tasks(self.person)
+        current = current or max(tasks, key=lambda t: t["id"], default=None)
+        r = self.brain.understand(text, lang, current["title"] if current else "", f"{doc['name']}: {doc['summary']}" if doc else "")
+        intent = r["intent"]
+        if intent == "chat" and words.corrects(text) and (dates.names_a_day(text) or dates.mentions_time(text)) and self.calendars.get(self.person):
+            return self._line("move_which", lang)          # never let a friendly reply claim that something was changed
+        if intent == "new_task":
+            task_id = self.store.add_task(self.person, r["title"], r["kind"], r["about"], r["recipient"],
+                                          r["deadline"].isoformat() if r["deadline"] else None, lang,
+                                          f"{r['time']:%H:%M}" if r["deadline"] and r["time"] else None)
+            return self._added(task_id, lang)
+        if intent == "change_date" and current and (r["deadline"] or (r["time"] and current["deadline"])):
+            self.store.update(current["id"], deadline=r["deadline"].isoformat() if r["deadline"] else current["deadline"],
+                              due_time=f"{r['time']:%H:%M}" if r["time"] else current["due_time"])
+            return self._line("date_changed", lang, title=current["title"], due=self.due(self.store.task(current["id"]), lang))
+        if intent == "hear_tasks":
+            return self._whats_on(r["deadline"] if dates.names_a_day(text) or re.search(r"\d", text) else None, tasks, lang)
+        if intent == "start" and self.mode == "offered":
+            return self._accept(lang)
+        if intent == "start":
+            if not tasks:
+                return self._line("no_tasks", lang, "happy")
+            return self._offer(ignore_gap=True, lang=lang, reply=True) or self._line("preparing", lang)
+        if intent == "stuck" and current and current["prep"] in ("ready", "failed"):
+            line, why = self._ask_why(current, lang), words.reason(text)
+            return self._help(why, lang) if why else line      # they already said why
+        if intent == "forget_task" and current:
+            self._set("confirm_forget", self.s.confirm_wait, task_id=current["id"], lang=lang)
+            self._show({"kind": "confirm", "question": words.label("forget", screen_language(lang), title=current["title"])})
+            return self._line("ask_forget", lang, title=current["title"])
+        if intent == "document":
+            return self._document(text, lang)
+        if intent == "calendar":
+            return self._calendar(text, lang)
+        return self._talk(tasks, doc, lang)
+
+    def _talk(self, tasks, doc, lang):
+        """An ordinary chat, and the wellness diary."""
+        facts = (f"It is {self.now():%A %d %B, %H:%M}. {self.wellness.summary(self.person, self.sat_since)} Their name is {self.person}. "
+                 f"Their tasks: {'; '.join(t['title'] + (', due ' + self.due(t, EN) if t['deadline'] else '') for t in tasks[:5]) or 'none on your list'}. "
+                 "You can't see their calendar in this chat, so never say they are free or have nothing on. "
+                 + (f"You have read their document {doc['name']}." if doc else
+                    "They haven't shared a document. If they want to, they can add one on the laptop page."))
+        feeling, text, diary = self.brain.talk(list(self.history[self.person]), facts, lang)
+        for kind, number, note in diary:
+            self.wellness.add(self.person, kind, number, note)
+        if not diary and words.claims_a_change(text):      # ordinary talk can't change anything, so it must not say that it did
+            return self._line("move_which", lang)
+        line = self._line("not_heard", lang, feeling)
+        line.text = text or line.text
+        return line
+
+    def _added(self, task_id, lang):
+        self._idle()
+        task = self.store.task(task_id)
+        self.store.log(self.person, "added", task_id)
+        self.busy[self.person] = "making"
+        self.jobs.put(("task", task_id))
+        if task["deadline"]:
+            return self._line("saved_due", lang, "happy", title=task["title"], due=self.due(task, lang))
+        return self._line("saved", lang, "happy", title=task["title"])
+
