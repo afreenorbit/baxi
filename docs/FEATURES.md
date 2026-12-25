@@ -40,10 +40,13 @@ puts every one on your calendar. The dates come from fixed rules; the AI only gi
 
 ## 3. It catches you at the right moment
 
-The laptop reports who it sees about once a second. After three matching reports, Baxi greets you and
-brings up **one** task: the nearest due date first. The same task isn't raised again for 20 minutes.
+The laptop reports who it sees about once a second. After three matching reports, Baxi greets you warmly and asks how you are.
+**It says nothing about tasks for the first 10 minutes** (`BAXI_SETTLE_MINUTES`), unless you ask. If you say you're tired, sad or had a hard day,
+it stays with that and leaves tasks alone for half an hour. Calendar reminders still come.
 
-- The first time you sit down each day, Baxi starts with **your day** (section 9).
+After that it gently brings up **one** task: the nearest due date first. The same task isn't raised again for 20 minutes.
+
+- Once a day, after you've settled in, Baxi tells you about **your day** (section 9).
 - Each person gets their own name, tasks, language and colour on every screen ([SCREENS.md](SCREENS.md)).
 - If a different known face appears, the last person's things are hidden at once.
 - If someone else is there, the task disappears from the screen and Baxi won't talk about it.
@@ -95,13 +98,27 @@ It answers only from the document. It remembers the words only until it restarts
 "Forget this document" removes it at once.
 **Code:** `Assistant._document`, `Brain.about_document`.
 
+### Viva
+
+Say it in your own words, such as "take my viva", "can you ask me something from this PDF?" or "मेरा viva लो", or press **Take my viva** under the document. "Quiz me on composting" asks about that part.
+
+- Baxi asks 3 questions aloud, one at a time. "Ask me five questions" gives 5, which is the most. The question is also on the LCD and the laptop page.
+- Each answer is marked right, partly right or not quite, only against the answer written from your document. Baxi then says what was missing.
+- "I don't know" tells you the answer and costs nothing. "Repeat" asks again. "Stop the viva" ends it, and so do 4 quiet minutes.
+- At the end you hear the score. Baxi offers to put the weakest topic on today's list, and does so only after a clear yes.
+- Each viva looks at different parts of the document, and a second one brings new questions while the document has any. It ends at once if someone else sits down.
+
+The marks are practice feedback from an AI, not a grade. A question or remark with a number that isn't in the document is dropped.
+**Code:** `Assistant._viva`, `_viva_answer`, `_viva_end`, `Brain.viva`, `Brain.mark`, `words.wants_viva`.
+
 ## 7. Calendar by voice
 
 "Add dentist to my calendar on Monday at 4 pm", "What's on my calendar tomorrow?", "Delete the dentist event on Monday".
 Baxi asks for anything missing, reads back exactly what it will do, and does it only after a clear yes. If several events
 match, it asks which one. It always uses the calendar of the person whose face it recognises, and nobody else's. It reminds you 20 and 5 minutes before events, only when you're alone.
 "Do I have any work tomorrow?" looks in the calendars and at the tasks due that day. If the calendar can't be read, Baxi says so, never "nothing".
-You can just talk. If something is missing, Baxi asks and remembers the rest: "Put the submission on the 29th", "What time?", "5 in the evening".
+"I have a meeting at 5 PM" is enough to start. "Add it to my calendar" means what you said just before, "Did you add it?" gets a truthful answer, and a time
+that has passed is asked again. You can just talk. If something is missing, Baxi asks and remembers the rest: "Put the submission on the 29th", "What time?", "5 in the evening".
 "Team practice on the 26th and 29th" makes one on each day. "No, I meant Tuesday" or "make it 7 pm" moves what it has just booked. A move is
 read out and needs a clear yes; the new time is added before the old one is removed. "Never mind" drops it. Friendly talk can't change the
 calendar, so a reply that says it did is never spoken.

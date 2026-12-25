@@ -17,6 +17,7 @@
 | You left during a session | ![paused](screens/11_paused.png) | `paused` |
 | You drifted during a session | ![drift](screens/12_drift.png) | `drift` |
 | It calls you about a task | ![call](screens/14_call.png) | `call` |
+| It takes your viva | ![viva](screens/15_viva.png) | `viva` |
 | An event is about to start | ![reminder](screens/8_reminder.png) | `reminder` |
 | Nothing going on | Baxi's animated face | `face` |
 

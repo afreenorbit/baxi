@@ -7,6 +7,7 @@
 | **Starts the work by itself**: checks when you're free, searches the web, writes a first page, makes small steps, picks times | Managed Agents | `sarvam-105b` | The same |
 | Splits "learn graphs, buy milk and quiz tomorrow at 10" into separate requests | Chat with tool calling | `sarvam-105b` | The same |
 | **Calls you** about something you keep putting off ([VOICE_AGENT.md](VOICE_AGENT.md)) | Voice Agents | Saaras, Bulbul and `sarvam-105b-conversations`, run by Sarvam | ₹3.50 a started minute |
+| Writes viva questions from your document, and marks your answers | Chat | `sarvam-105b` | The same |
 | Friendly talk | Chat | `sarvam-105b-conversations` | The same |
 | Speaks | Text to speech | `bulbul:v4-flash` | ₹2 per 1,000 characters |
 | Reads photos, PDFs and Word files | Document AI Parse | default | ₹0.50 a page |

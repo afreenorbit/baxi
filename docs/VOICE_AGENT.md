@@ -9,8 +9,9 @@ When you keep putting something off, Baxi rings. You press **Answer** and talk w
 - A time you booked for a task began at least 5 minutes ago, and you haven't started.
 - You press **Call me about it**, or say "call me".
 
-It rings for 30 seconds. By itself it won't call about the same task again within 3 hours, never during a meeting, and never when someone else is
-there. Say "stop calling me" and it won't call again that day.
+It rings for 30 seconds, on the page you used last. By itself it won't call in your first 10 minutes at the desk, within half an hour of you saying
+you're tired or low, during a meeting or a viva, or about the same task again within 3 hours. It never rings when someone else is there. The Pi's
+microphone stays shut during a call, because a call uses the laptop's. Say "stop calling me" and it won't call again that day.
 
 ## What happens after the call
 

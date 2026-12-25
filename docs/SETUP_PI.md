@@ -19,6 +19,22 @@ scp -r pi baxi@baxi.local:/home/baxi/baxi2
 
 If `/home/baxi/baxi2` already exists, use `scp -r pi/* baxi@baxi.local:/home/baxi/baxi2/` instead.
 
+## Quick way: steps 2 to 4 in two commands (on the Pi)
+
+```bash
+bash ~/baxi2/setup_pi.sh
+bash ~/baxi2/start_pi.sh
+```
+
+`setup_pi.sh` installs what's missing, makes the settings and a key, and never replaces settings you already have. Then give the laptop the same key
+(laptop, PowerShell, in the main folder):
+
+```powershell
+scp baxi@baxi.local:.config/baxi/key.txt laptop\key.txt
+```
+
+The steps below do the same by hand.
+
 ## 2. Install (on the Pi)
 
 ```bash

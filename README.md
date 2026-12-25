@@ -13,10 +13,14 @@ Every screen changes to match the person it recognises: their name, tasks, langu
 1. **You dump a task on it.** "I have to email my professor about the internship, I keep avoiding it."
 2. **It starts without you.** A Sarvam agent checks when you're free, looks up sources, writes the first page, splits the rest into
    small steps and picks times. Baxi asks, you say yes, and it's in your calendar. It also drafts emails and reads notices you photograph.
-3. **It catches you at the right moment.** You sit down, it recognises you, and it brings up one task.
+3. **It catches you at the right moment.** You sit down, it recognises you and asks how you are. Only once you have settled in does it gently bring up one task.
 4. **You finish it together.** Change the email by talking. It is sent only after a clear yes.
    For bigger tasks it sits with you for 10 minutes.
 5. **If you put it off twice, it asks why** (too big, confusing, tired or forgot) and offers a smaller step.
+
+It can also **call you** about a task you keep avoiding, with a Sarvam Voice Agent ([how to turn it on](docs/VOICE_AGENT.md)).
+
+It takes your viva: three spoken questions from your own document, with a score and one topic to revise.
 
 It also reads PDFs, Word files and photos, puts every deadline in them on your calendar after a yes, answers questions about
 them, adds and deletes calendar events by voice, keeps your list for the day, starts each day with a different screen, notices when you drift or leave, reminds you before events, chats, and keeps a small private diary of water, mood and breaks.
