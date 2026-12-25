@@ -209,6 +209,33 @@ def asks(text):
     return bool(re.match(r"\W*(is|are|did|was|have i|when|what|how|kya|क्या)\b", text or "", re.I))
 
 
+_CORRECTS = re.compile(r"\b(told you|i (said|meant|mean)|not (on|today|tomorrow|that)|instead|rather|wrong|change|move|shift|update|supposed|should (be|have)|actually|make (it|the|that)|"
+                       r"galat|badal|maine (kaha|bola)|badlisi|tappu)\b|बदल|ग़?लत|(कहा|बोला) था|के बजाय|अपडेट|ಬದಲ|ತಪ್ಪು|ಹೇಳಿದ್ದ|ಅಪ್‌ಡೇಟ್", re.I)
+
+
+def corrects(text):
+    """"I told you the 26th, not today": they want something Baxi just did changed."""
+    return bool(_CORRECTS.search(unicodedata.normalize("NFC", text or "")))
+
+
+_CLAIMS = re.compile(r"\b(moved|booked|scheduled|rescheduled|updated|is now (at|on)|added|saved|deleted|removed|stays at)\b|कर दिया|जोड़ दिया|बदल दिया|हटा दिया|"
+                     r"ಸೇರಿಸಿದ್ದೇನೆ|ಬದಲಿಸಿದ್ದೇನೆ|ಬದಲಾಯಿಸಿದ್ದೇನೆ|ಮಾಡಿದ್ದೇನೆ", re.I)
+_CANNOT = re.compile(r"\b(can.?t|cannot|not|n.t|unable)\b|नहीं|ಆಗುವುದಿಲ್ಲ|ಇಲ್ಲ", re.I)
+
+
+def claims_a_change(reply):
+    """A friendly reply that says something was booked, moved or saved, though ordinary talk can't do any of those."""
+    return any(_CLAIMS.search(s) and not _CANNOT.search(s) for s in re.split(r"[.!?।]", unicodedata.normalize("NFC", reply)))
+
+
+_NEVER_MIND = re.compile(r"\b(never ?mind|forget (it|that)|leave it|drop it|no need|rehne do|chhodo|chodo|beda bidu)\b|रहने दो|छोड़ो|जाने दो|ಬಿಡು|ಬೇಡ", re.I)
+
+
+def never_mind(text):
+    """They want Baxi to drop the question it just asked."""
+    return bool(_NEVER_MIND.search(unicodedata.normalize("NFC", text or ""))) or (plain(text) and answer(text) in ("no", "later"))
+
+
 def wants_break(text):
     return len(tokens(text)) <= 6 and has(text, "break", "rest", "a break", "ब्रेक", "आराम", "aaram", "ಬ್ರೇಕ್", "ವಿರಾಮ", "ವಿಶ್ರಾಂತಿ")
 
@@ -478,6 +505,13 @@ PHRASES = {
     "no_calendar": ("Your Google Calendar isn't connected yet.", "आपका Google Calendar अभी जुड़ा नहीं है।", "ನಿಮ್ಮ Google Calendar ಇನ್ನೂ ಸಂಪರ್ಕವಾಗಿಲ್ಲ."),
     "ask_add": ("Add {title}, {when}, for {minutes} minutes?", "{title}, {when}, {minutes} मिनट के लिए जोड़ दूँ?",
                 "{title}, {when}, {minutes} ನಿಮಿಷಕ್ಕೆ ಸೇರಿಸಲೇ?"),
+    "ask_move": ("Move {items}?", "{items} पर कर दूँ?", "{items} ಗೆ ಬದಲಿಸಲೇ?"),
+    "move_item": ("{title} from {old} to {new}", "{title} को {old} से {new}", "{title}, {old} ರಿಂದ {new}"),
+    "moved": ("Done. I moved {items}.", "हो गया। {items} पर कर दिया।", "ಆಯಿತು. {items} ಗೆ ಬದಲಿಸಿದ್ದೇನೆ."),
+    "move_which": ("Nothing is changed yet. Which event should I move, and to what day or time?", "अभी कुछ नहीं बदला है। कौन सा event बदलूँ, और किस दिन या समय पर?",
+                   "ಇನ್ನೂ ಏನೂ ಬದಲಾಗಿಲ್ಲ. ಯಾವ event ಬದಲಿಸಲಿ, ಮತ್ತು ಯಾವ ದಿನ ಅಥವಾ ಸಮಯಕ್ಕೆ?"),
+    "move_part": ("I couldn't move everything. Please check your calendar.", "सब कुछ नहीं बदल पाई। अपना कैलेंडर देख लीजिए।",
+                  "ಎಲ್ಲವನ್ನೂ ಬದಲಿಸಲು ಆಗಲಿಲ್ಲ. ನಿಮ್ಮ ಕ್ಯಾಲೆಂಡರ್ ನೋಡಿ."),
     "ask_delete": ("Delete {title}, {when}?", "{title}, {when}, हटा दूँ?", "{title}, {when}, ಅಳಿಸಲೇ?"),
     "which_event": ("I found {n}: {items}. Which number?", "मुझे {n} मिले: {items}। कौन सा नंबर?", "{n} ಸಿಕ್ಕಿವೆ: {items}. ಯಾವ ಸಂಖ್ಯೆ?"),
     "many_events": ("There are too many like that. Please tell me the exact name, day and time.",
@@ -532,6 +566,9 @@ SCREEN = {   # short words drawn on the LCD
     "more": ("+{n} more", "+{n} और", "+{n} ಇನ್ನೂ"),
     "finished": ("Did you finish?", "हो गया?", "ಆಯಿತೇ?"),
     "book": ("Book {when}?", "{when} बुक करूँ?", "{when} ಬುಕ್ ಮಾಡಲೇ?"),
+    "move_event": ("Move {title}?", "{title} बदलूँ?", "{title} ಬದಲಿಸಲೇ?"),
+    "move_events": ("Move {n} events?", "{n} event बदलूँ?", "{n} event ಬದಲಿಸಲೇ?"),
+    "moved": ("Moved", "बदल दिया", "ಬದಲಿಸಿದೆ"),
     "add_event": ("Add {title}, {when}?", "{title}, {when} जोड़ूँ?", "{title}, {when} ಸೇರಿಸಲೇ?"),
     "delete_event": ("Delete {title}, {when}?", "{title}, {when} हटाऊँ?", "{title}, {when} ಅಳಿಸಲೇ?"),
     "forget": ("Delete {title}?", "{title} हटाऊँ?", "{title} ಅಳಿಸಲೇ?"),
