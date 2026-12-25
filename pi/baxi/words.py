@@ -231,6 +231,14 @@ def claims_a_change(reply):
 _NEVER_MIND = re.compile(r"\b(never ?mind|forget (it|that)|leave it|drop it|no need|rehne do|chhodo|chodo|beda bidu)\b|रहने दो|छोड़ो|जाने दो|ಬಿಡು|ಬೇಡ", re.I)
 
 
+_DUE = re.compile(r"\b(due|deadline|last date|submission|submit)\b|जमा|अंतिम तारीख|आखिरी तारीख|ಸಲ್ಲಿಸ|ಕೊನೆಯ ದಿನ", re.I)
+
+
+def is_due(text):
+    """They mention work with a deadline."""
+    return bool(_DUE.search(unicodedata.normalize("NFC", text or "")))
+
+
 def never_mind(text):
     """They want Baxi to drop the question it just asked."""
     return bool(_NEVER_MIND.search(unicodedata.normalize("NFC", text or ""))) or (plain(text) and answer(text) in ("no", "later"))
