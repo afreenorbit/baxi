@@ -34,7 +34,10 @@ STRONG_YES = _words("yes yeah yep yup haan haa haanji haudu houdu howdu send bhe
 WEAK_YES = _words("ok okay sure correct right fine theek thik sahi chalo sari aytu ठीक सही चलो ಸರಿ ಆಯ್ತು ಆಯಿತು "
                "start shuru शुरू ಶುರು")
 FILLER = _words("please it baxi now do go ahead lets hai ji kar karo dijiye de दो है करो कर दीजिए ದಯವಿಟ್ಟು ಮಾಡಿ ಮಾಡು "
-             "maadi madi maadu madu the email")
+             "maadi madi maadu madu the email both all them those these दोनों ಎರಡೂ")
+# "Yes, add it" is a clear yes to "Shall I add it?", but not to "Shall I delete it?"
+DOING = {"add": _words("add put book daal dal daalo dalo jod jodo डाल डालो जोड़ जोड़ो बुक serisu serisi haaku haaki ಸೇರಿಸು ಸೇರಿಸಿ ಹಾಕು ಹಾಕಿ ಬುಕ್"),
+         "move": _words("move change badal badlo बदल बदलो badalisu ಬದಲಿಸು ಬದಲಿಸಿ")}
 LATER = _words("later tomorrow baad kal amele aamele nantara naale nale बाद कल ಆಮೇಲೆ ನಂತರ ನಾಳೆ")
 TOMORROW = _words("tomorrow kal naale nale कल ನಾಳೆ")
 NO = _words("no nope nah not dont never stop cancel wait nahi nahin nai mat ruko beda beda illa nillisu nillisi "
@@ -45,7 +48,7 @@ SMALL_TALK = _words("i ill will this that me ask remind maybe not today aaj main
 SENDING = _words("send bhejo bhej bhejiye kalisi kalisu kaluhisi kaluhisu भेजो भेज भेजिए भेजिये ಕಳುಹಿಸಿ ಕಳುಹಿಸು ಕಳಿಸಿ ಕಳಿಸು")
 
 
-def answer(text, strict=False):
+def answer(text, strict=False, doing=""):
     """'yes', 'no', 'later' or None (unclear). strict=True is for sending and booking."""
     t = tokens(text)
     if not t:
@@ -57,7 +60,7 @@ def answer(text, strict=False):
     if strict and "?" in text:
         return None
     good = STRONG_YES if strict else STRONG_YES | WEAK_YES
-    if any(w in good for w in t) and all(w in STRONG_YES | WEAK_YES | FILLER for w in t):
+    if any(w in good for w in t) and all(w in STRONG_YES | WEAK_YES | FILLER | DOING.get(doing, frozenset()) for w in t):
         return "yes"
     return None
 
