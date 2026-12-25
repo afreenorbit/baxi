@@ -8,12 +8,15 @@ Run:      python authorize_google.py --person Akshay          they sign in here,
 It writes google_token_Akshay.json. Copy that file to the Pi, then delete the laptop copy. See GOOGLE_CALENDAR.md.
 """
 import argparse
+import json
+import os
 from urllib.parse import parse_qs, urlsplit
 
 import link
 
 CLIENT = link.HERE / "google_client.json"
-SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
+# Read and change events, and see which calendars there are, so Baxi knows about classes or contests kept in another one.
+SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.calendarlist.readonly"]
 ASK = {"access_type": "offline", "prompt": "select_account consent"}
 
 
@@ -46,6 +49,17 @@ def by_link(flow, person, ask=input):
         return flow.credentials
 
 
+def saved(creds):
+    """What to save. Someone can untick a permission: without the list of calendars Baxi uses the main one, without events it can't work."""
+    allowed = getattr(creds, "granted_scopes", None) or creds.scopes
+    allowed = allowed.split() if isinstance(allowed, str) else list(allowed)
+    if SCOPES[0] not in allowed:
+        raise SystemExit("Baxi needs the permission to see and change events. Run this again and tick it.")
+    if SCOPES[1] not in allowed:
+        print("The list of calendars wasn't allowed, so Baxi will only see the main one. To change that, run this again and tick both.")
+    return json.dumps({**json.loads(creds.to_json()), "scopes": [s for s in SCOPES if s in allowed]})
+
+
 def whose(creds):
     """The name of the calendar, usually the account's email, so a wrong account is noticed."""
     try:
@@ -66,6 +80,7 @@ def main():
         raise SystemExit(e)
     if not CLIENT.exists():
         raise SystemExit(f"Put the file you downloaded from Google Cloud here first:\n  {CLIENT}")
+    os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")   # an unticked permission is handled in saved(), not a crash
     from google_auth_oauthlib.flow import InstalledAppFlow
     flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT), SCOPES)
     if args.link:
@@ -73,7 +88,7 @@ def main():
     else:
         print(f"{args.person} signs in with THEIR OWN Google account. Baxi will use its calendar whenever it recognises {args.person}.")
         creds = flow.run_local_server(port=0, **ASK)
-    token.write_text(creds.to_json(), "utf8")
+    token.write_text(saved(creds), "utf8")
     print(f"\nDone. {args.person} is connected" + (f" to this calendar: {name}" if (name := whose(creds)) else ""))
     print("Saved to:", token, "\nIt works like a password: never share or upload it.")
 

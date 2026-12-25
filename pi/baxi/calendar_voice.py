@@ -30,11 +30,16 @@ def prepare(request, calendar, now):
         if start < now:
             return "past", start
         return "add", {"title": title, "start": start, "minutes": request["minutes"]}
+    if action == "move":
+        return "move", title
     if not day:
         return "missing", "day"
     if action == "delete" and not title:
         return "missing", "title"
-    events = calendar.find_day(day, title if action == "delete" else "", f"{clock:%H:%M}" if clock and action == "delete" else "")
+    if action == "list":
+        events = calendar.find_day(day, everything=True)
+    else:                                                  # only their own calendar can be changed
+        events = calendar.find_day(day, title, f"{clock:%H:%M}" if clock else "")
     if not events:
         return "none", day
     if action == "list":

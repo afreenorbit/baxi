@@ -27,10 +27,12 @@ can't be opened; they send you that page's whole address within a few minutes, a
 their email must be under **Test users**. Tell them what they are agreeing to: this laptop will be able to see, add and delete their events.
 
 On "Google hasn't verified this app", click **Advanced**, then **Go to BAXI**. This is your own app.
-Allow calendar access.
+Tick **both** permissions: seeing and changing events, and seeing the list of your calendars. With the second one, Baxi also looks at your other
+ticked calendars, such as classes or contests, before it says you're free. It only ever adds to your main calendar.
+If you signed in before Baxi could do this, run the same command once more. Until then it uses your main calendar only.
 
 To try it on this computer: `.\.venv\Scripts\python run_on_laptop.py --real --calendar --face`. The webcam decides
-who is there. Without `--face`, type a name to switch. Type `day 2030-01-07 09:00` in that window
+who is there, and the page shows what it sees. Without `--face`, type a name to switch. Type `day 2030-01-07 09:00` in that window
 to jump ahead and see what Baxi does on that day.
 
 ## 3. Give it to Baxi
