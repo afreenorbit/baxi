@@ -1,0 +1,10 @@
+{
+  "Afreen": {
+    "language": "en-IN",
+    "email": "you@example.com",
+    "password_env": "BAXI_MAIL_AFREEN",
+    "calendar_token": "~/baxi2_data/afreen_google_token.json"
+  },
+  "Abhishek": {"language": "hi-IN"},
+  "Akshay": {"language": "kn-IN"}
+}

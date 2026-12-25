@@ -1,0 +1,10 @@
+flask
+numpy
+Pillow
+sarvamai>=0.1.52
+pypdf
+tzdata
+# For Google Calendar only:
+google-api-python-client
+google-auth
+google-auth-httplib2
