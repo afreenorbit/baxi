@@ -18,8 +18,8 @@ Every screen changes to match the person it recognises: their name, tasks, langu
    For bigger tasks it sits with you for 10 minutes.
 5. **If you put it off twice, it asks why** (too big, confusing, tired or forgot) and offers a smaller step.
 
-It also reads PDFs, Word files and photos and answers questions about them, adds and deletes calendar events by
-voice after a yes, reminds you before events, chats, and keeps a small private diary of water, mood and breaks.
+It also reads PDFs, Word files and photos, puts every deadline in them on your calendar after a yes, answers questions about
+them, adds and deletes calendar events by voice, shows you your day when you sit down, reminds you before events, chats, and keeps a small private diary of water, mood and breaks.
 
 ## What runs where
 
