@@ -1,0 +1,18 @@
+[Unit]
+Description=Baxi, the robot that gets you started
+Wants=network-online.target
+After=network-online.target time-sync.target
+
+[Service]
+User=baxi
+WorkingDirectory=/home/baxi/baxi2
+EnvironmentFile=/home/baxi/.config/baxi/baxi2.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/baxi/baxi-venv/bin/python /home/baxi/baxi2/baxi_server.py
+Restart=on-failure
+RestartSec=10
+KillSignal=SIGINT
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
