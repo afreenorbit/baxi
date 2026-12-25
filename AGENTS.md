@@ -12,7 +12,9 @@ Read this first, then [docs/STATUS.md](docs/STATUS.md). [README.md](README.md) e
 4. **Never send twice.** `Store.claim_send` lets one attempt through. After a dropped connection, tell
    the person to check their Sent folder. Don't retry.
 5. **Tasks are private.** Show and speak them only to their owner, alone. The first sight of another known face hides them.
-6. **The laptop only recognises faces and passes sound along.** All other work belongs on the Pi.
+6. **The laptop only recognises faces, passes sound along and, if the owner starts `activity.py`, says one word about what
+   they're doing.** That word comes from the fixed list `KINDS` in `pi/baxi/day.py`, and the Pi refuses anything else. Never send window
+   names, page names, keys or pictures of the screen. All other work belongs on the Pi.
 7. **Be honest.** Never say something was sent, saved or booked unless it was. A draft must not hold facts the person never said (`brain.invented`). Never show practice
    mode as Sarvam, or report its results as accuracy.
 
@@ -33,7 +35,8 @@ Before changing a Sarvam call, read https://docs.sarvam.ai/api/developer-tools/b
 follow its "Instructions for AI agents". Look up models and parameters there, not from memory.
 
 Learned from real calls: Sarvam 105B is fast and steady with **plain lines and `reasoning_effort="none"`**, but often breaks or
-stops early on long JSON answers. So plans use `write` (plain text), and only short decisions use `ask` (JSON). Practice mode can't
+stops early on long JSON answers. So plans use `write` (plain text), and only short decisions use `ask` (JSON). Tool calling (`choose`)
+is quick and reliable for splitting one sentence into several requests, but its "copied words" may be the whole sentence, so times are checked. Practice mode can't
 show such problems, so after changing a prompt, run a few real sentences in all three languages.
 
 ## Where things are
@@ -47,6 +50,7 @@ show such problems, so after changing a prompt, run a few real sentences in all 
 | `pi/baxi/brain.py` | AI prompts, and checks on what comes back |
 | `pi/baxi/sarvam_ai.py` | Sarvam calls, cost records, daily limit |
 | `pi/baxi/practice_ai.py` | Free stand-in for Sarvam |
+| `pi/baxi/day.py` | Today's list, what kind of day it is, and noticing work, drifting and stillness. Rules only, no AI |
 | `pi/baxi/calendar_voice.py`, `gcal.py` | One checked calendar request; Google Calendar itself |
 | `pi/baxi/wellness.py` | Water, mood, notes, sitting time, gentle reminders, weekly page |
 | `pi/baxi/sound.py` | Makes quiet recordings louder, cuts long ones |
@@ -56,6 +60,7 @@ show such problems, so after changing a prompt, run a few real sentences in all 
 | `pi/hardware/` | Lights, head, button, robot speaker, clock. All off until `hardware_settings.json` turns them on |
 | `pi/pi_audio.py` | Microphone and speaker on the Pi, for when they work |
 | `laptop/face_to_pi.py`, `face_id.py`, `face_models/` | Webcam to names; `n` photographs a notice |
+| `laptop/activity.py` | Optional: turns the window in front into one word, such as `code` or `fun` |
 | `laptop/talk_app.py`, `ui/index.html` | Microphone, speaker, documents and live screen in the browser |
 | `run_on_laptop.py` | The whole thing on one computer: practice, or `--real` |
 | `check_sarvam.py` | One small real request to every Sarvam product |
@@ -77,6 +82,8 @@ Tests need no key, robot or internet. To redraw the preview pictures, run this f
 - **New sentence:** add all three languages to `PHRASES` in `words.py`. A test checks that none is missing.
 - **New screen:** add a `kind` to `render()`, using `mine` for the person's colour, and to `samples()` in `screens.py`, then to `docs/SCREENS.md`.
 - **New Sarvam call:** add it to `sarvam_ai.py` with its price, to `practice_ai.py`, and to `check_sarvam.py`.
+- **New thing Baxi can do from one sentence:** add it to `TOOLS` in `brain.py` and handle it in `Assistant._several`. Anything that sends, books or
+  deletes must still ask for a clear yes.
 - **New kind of task:** add it in `brain.understand`, `Assistant.prepare` and `Assistant._offer_line`.
 - **New person:** add a photo folder in `face_training/Dataset/`, run the notebook there (it saves the model
   into `laptop/face_models/`), and add the same name to `people.json` on the Pi.
