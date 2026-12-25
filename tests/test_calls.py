@@ -193,3 +193,38 @@ def test_voice_agent_address_hides_the_key(capsys):
         agent.get = get(status, body)
         assert agent.address() is None
     assert "top-secret" not in capsys.readouterr().out
+
+
+# ------------------------------------------------- calls next to the viva, the Pi's microphone and the quiet first minutes ---
+def test_a_viva_is_not_interrupted_by_a_call(robot):
+    robot.a._set("viva", 240, lang="en-IN", questions=[{"q": "Why?", "a": "Because.", "topic": "Why"}], marks=[])
+    assert not robot.a.call_me(robot.task) and robot.a.mode == "viva"
+
+
+def test_no_call_by_itself_in_the_first_minutes(robot):
+    robot.store.update(robot.task, dodges=2, offered_at=None)
+    robot.a.settled_at = robot.a.clock() + 60
+    robot.sit("Afreen", seconds=30)
+    assert robot.a.mode == "idle"
+    robot.sit("Afreen", seconds=60)
+    assert robot.a.mode == "ringing"
+
+
+def test_feeling_low_in_a_call_brings_quiet_afterwards(robot):
+    talk(robot, "I'm so tired and sad today")
+    assert robot.a.settled_at > robot.a.clock() + 1700
+
+
+def test_the_pi_microphone_stays_shut_during_a_call(robot):
+    from baxi.mic import Mic
+    m = Mic(robot.a.clock)
+    m.wake, m.anyone, m.on_call = True, lambda: True, lambda: robot.a.mode in ("ringing", "calling")
+    m.press("on")
+    assert m.poll(False) == "open"
+    robot.a.call_me(robot.task)
+    assert m.poll(True) == "off" and not m.hearing
+    robot.a.answer_call()
+    m.press("on")                                          # not even Talk opens it
+    assert m.poll(False) == "off"
+    robot.a._idle()
+    assert m.poll(False) == "open"
