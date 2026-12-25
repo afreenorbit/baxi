@@ -1,0 +1,118 @@
+"""Tests every Sarvam product Baxi uses, for real, with the key in .env. Costs about two rupees.
+
+    python check_sarvam.py              all of them
+    python check_sarvam.py translate    only one: voice, understand, notice, chat, document, translate, agent
+
+It uses the same code as Baxi, stops at 5 rupees, and never prints the key.
+"""
+import datetime as dt
+import io
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "pi"))
+from baxi import screens  # noqa: E402
+from baxi.agent import Job  # noqa: E402
+from baxi.brain import Brain  # noqa: E402
+from baxi.config import Settings, read_env_file  # noqa: E402
+from baxi.gcal import TZ  # noqa: E402
+from baxi.sarvam_ai import SarvamAI  # noqa: E402
+from baxi.store import Store  # noqa: E402
+from baxi.words import EN, HI, KN  # noqa: E402
+
+SAID = {EN: "I need to finish my DBMS assignment by Friday.", HI: "मुझे शुक्रवार तक DBMS assignment पूरा करना है।",
+        KN: "ನಾನು ಶುಕ್ರವಾರದೊಳಗೆ DBMS assignment ಮುಗಿಸಬೇಕು."}
+
+
+def page_photo(due):
+    """A made-up notice, drawn as a picture, so Document AI has to really read it."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1240, 900), "white")
+    lines = ["Department of Computer Science", "NOTICE: DBMS assignment", "Write a report on database indexing.",
+             f"Submit it by {due:%d %B %Y}, 5:00 PM.", "Attach a title page and two examples."]
+    for i, line in enumerate(lines):
+        ImageDraw.Draw(img).text((90, 90 + i * 130), line, fill="black", font=screens.font("latin", 48))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=90)
+    return out.getvalue()
+
+
+def main(only=()):
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    read_env_file()
+    now = dt.datetime.now(TZ)
+    today = now.date()
+    friday = today + dt.timedelta(days=(4 - today.weekday()) % 7 or 7)
+    due = today + dt.timedelta(days=12)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        store = Store(Path(folder) / "check.db")
+        ai = SarvamAI(store, Settings(data_dir=Path(folder), daily_rupees=5), lambda: today)
+        brain = Brain(ai, lambda: today)
+
+        def voice(lang):
+            wav = ai.speak(SAID[lang], lang)
+            text, heard = ai.transcribe(wav, ["DBMS"], EN)
+            return heard == lang and "DBMS" in text, f"spoke {len(wav) // 1000} KB, heard ({heard}): {text}"
+
+        def understand():
+            r = brain.understand(SAID[HI], HI)
+            bit, steps = brain.plan({"title": r["title"], "deadline": friday.isoformat(), "about": SAID[HI]}, HI)
+            return r["intent"] == "new_task" and r["deadline"] == friday and bool(bit), f"{r['title']}, due {r['deadline']}, first step: {steps[0]['text']}"
+
+        def notice():
+            r = brain.notice(f"NOTICE: DBMS assignment. Submit it by {due:%d %B %Y}, 5:00 PM. Attach a title page.", KN)
+            return r["is_task"] and r["deadline"] == due and str(r["time"]) == "17:00:00", f"due {r['deadline']} {r['time']}: {r['summary']}"
+
+        def chat():
+            feeling, text, diary = brain.talk([{"role": "user", "content": "I drank 2 glasses of water and my mood is 4"}], "Their name is Asha.", EN)
+            return ("water", 2.0, "") in diary and ("mood", 4.0, "") in diary, f"[{feeling}] {text} diary: {diary}"
+
+        def document():
+            text, _ = ai.read_document(page_photo(due), "image/jpeg", EN)
+            r = brain.notice(text, EN)
+            answer = brain.about_document({"name": "notice.jpg", "text": text}, "How many examples do I need?", EN)
+            return r["deadline"] == due and "two" in (answer + text).lower(), f"read {len(text)} letters, due {r['deadline']}. Asked about it: {answer}"
+
+        def translate():
+            text = ai.translate("Your calendar event was changed. Please try again.", HI)
+            return any("\u0900" <= c <= "\u097f" for c in text), text
+
+        def agent():
+            free = [(now.replace(hour=16, minute=0, second=0, microsecond=0) + dt.timedelta(days=d),
+                     now.replace(hour=20, minute=0, second=0, microsecond=0) + dt.timedelta(days=d)) for d in (1, 2)]
+            job = Job({"id": 1, "title": "DBMS report", "about": SAID[EN], "deadline": due.isoformat(), "due_time": None, "kind": "work"}, EN, now, 10, "", free)
+            did = []
+            ai.run_agent(job, lambda name, detail: did.append(name))
+            ok = bool(job.first_page and job.steps and job.times)
+            return ok, f"{', '.join(did)}. {len(job.steps)} steps, suggests {', '.join(f'{t:%a %H:%M}' for t in job.times)}"
+
+        jobs = {"Bulbul + Saaras, English": ("voice", lambda: voice(EN)), "Bulbul + Saaras, Hindi": ("voice", lambda: voice(HI)),
+                "Bulbul + Saaras, Kannada": ("voice", lambda: voice(KN)), "Sarvam 105B, task and plan": ("understand", understand),
+                "Sarvam 105B, notice": ("notice", notice), "Sarvam 105B Conversations": ("chat", chat),
+                "Document AI": ("document", document), "Translate": ("translate", translate),
+                "Sarvam agent": ("agent", agent)}
+        jobs = {name: job for name, (key, job) in jobs.items() if not only or key in only}
+
+        def run(job):
+            start = time.perf_counter()
+            try:
+                ok, detail = job()
+            except Exception as e:                       # AIError text never holds the key or private words
+                ok, detail = False, f"{type(e).__name__}: {e}"
+            return ok, detail, time.perf_counter() - start
+
+        with ThreadPoolExecutor(3) as pool:
+            results = list(pool.map(run, jobs.values()))
+        for name, (ok, detail, seconds) in zip(jobs, results):
+            print(f"{'PASS' if ok else 'FAIL'}  {name} ({seconds:.1f} s)\n      {detail}")
+        print(f"\n{sum(r[0] for r in results)} of {len(results)} passed. About ₹{store.spent(today.isoformat()):.2f} spent.")
+        store.db.close()
+        return all(r[0] for r in results)
+
+
+if __name__ == "__main__":
+    sys.exit(0 if main(sys.argv[1:]) else 1)
