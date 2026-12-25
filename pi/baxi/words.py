@@ -167,7 +167,7 @@ def forgets_document(text):
 
 
 _SPLIT = re.compile(r"[,;]|\b(?:and|also|then|plus|aur|phir|mattu|amele)\b|(?<!\S)(?:और|फिर|साथ ही|ಮತ್ತು|ಆಮೇಲೆ|ಹಾಗೂ)(?!\S)", re.I)
-_ASKING = re.compile(r"^\W*(what|which|how|when|show|read|tell|kya|क्या|कौन|ಏನು|ಯಾವ)\b", re.I)
+_ASKING = re.compile(r"^\W*(what|which|how|when|show|read|tell|do i|am i|have i|is there|are there|kya|क्या|कौन|ಏನು|ಯಾವ)\b", re.I)
 _PLANS = re.compile(r"\bto-?\s?dos?\b|\bmy (list|goals?|plan)\b|\b(want|like|plan|going|have|need) to (learn|study|revise|practi[sc]e)\b|\blearn\b|\b(seekh|sikh)|"
                     r"सीखना|सीखूँ|सूची|लिस्ट|ಕಲಿಯ|ಕಲಿತ|ಪಟ್ಟಿ", re.I)
 
@@ -482,7 +482,7 @@ PHRASES = {
     "which_event": ("I found {n}: {items}. Which number?", "मुझे {n} मिले: {items}। कौन सा नंबर?", "{n} ಸಿಕ್ಕಿವೆ: {items}. ಯಾವ ಸಂಖ್ಯೆ?"),
     "many_events": ("There are too many like that. Please tell me the exact name, day and time.",
                     "ऐसे बहुत सारे हैं। कृपया पूरा नाम, दिन और समय बताइए।", "ಅಂಥವು ತುಂಬಾ ಇವೆ. ಸರಿಯಾದ ಹೆಸರು, ದಿನ, ಸಮಯ ಹೇಳಿ."),
-    "events_on": ("On {when}: {items}.", "{when}: {items}।", "{when}: {items}."),
+    "events_on": ("{when}: {items}.", "{when}: {items}।", "{when}: {items}."),
     "no_events": ("I found nothing for {when}.", "{when} के लिए कुछ नहीं मिला।", "{when} ಏನೂ ಸಿಗಲಿಲ್ಲ."),
     "need_title": ("What is the event called?", "event का नाम क्या है?", "ಕಾರ್ಯಕ್ರಮದ ಹೆಸರೇನು?"),
     "need_day": ("Which day?", "किस दिन?", "ಯಾವ ದಿನ?"),
