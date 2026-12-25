@@ -279,3 +279,46 @@ class Brain:
             return again if again["deadline"] else info
         return info
 
+    def _notice(self, page, lang, wanted):
+        r = self.ai.ask("notice", self._system(
+            "Someone shared this page or document. is_task: true if it asks the reader to do something, such as an assignment, form or exam "
+            "notice; false for a report, article or notes. title: what must be done, or what it is, at most 5 words. "
+            "summary: for a task, one plain sentence. For anything else, three short sentences with the actual findings and conclusion. "
+            "points: the 3 to 6 main points, each under 20 words. "
+            "deadline: YYYY-MM-DD only if the page gives a due date, else empty. time: HH:MM if it gives a time, else empty. "
+            "deadline_words: copy the exact words on the page that give that date and time, in the page's own language, never translated; else empty. Dates are Indian: day before month. "
+            "needs: everything they must prepare or fill in, up to 8 short items. is_form: true if it is a form to fill in.", lang),
+            f"{'WANTED: ' + wanted[:300] + chr(10) if wanted else ''}PAGE:\nSAID: {page[:DOCUMENT_CHARS]}",
+            obj(is_task={"type": "boolean"}, title=S, summary=S, points={"type": "array", "items": S}, deadline=S, time=S, deadline_words=S,
+                needs={"type": "array", "items": S}, is_form={"type": "boolean"}), max_tokens=3500)
+        quote, squash = str(r.get("deadline_words") or ""), lambda t: re.sub(r"\W+", "", str(t or "").casefold())
+        deadline = clock = None
+        if squash(quote) and squash(quote) in squash(page):      # otherwise the date isn't really on the page, so ask
+            at = page.find(quote)
+            deadline, clock = self.when(quote, r.get("deadline"), r.get("time"))
+            clock = clock or (dates.read_time(page[at:at + len(quote) + 60].split("\n\n")[0], r.get("time")) if at >= 0 else None)
+        elif scripts(quote) - scripts(page) and (guess := self.good_date(r.get("deadline"))):
+            # It translated the words into another script: accept only a date that some line really has.
+            for line in LINES.split(page):
+                if dates.find_day(line, self.today()) == guess:
+                    deadline, clock = guess, dates.read_time(line, r.get("time"))
+                    break
+        texts = lambda key, n, size: [clip(x, size) for x in (r.get(key) or [])[:n] if clip(x, size)]
+        return {"title": clip(r.get("title"), 40) or "form", "summary": clip(r.get("summary"), 600), "deadline": deadline,
+                "time": clock if deadline else None, "needs": texts("needs", 8, 100), "points": texts("points", 6, 240),
+                "is_form": bool(r.get("is_form")), "is_task": bool(r.get("is_task")) or bool(r.get("is_form"))}
+
+    def smaller(self, task, step, why, lang):
+        r = self.ai.ask("smaller", self._system(
+            "The person is stuck. step: one much smaller first action, under 12 words, doable in a few minutes. "
+            "tip: if they are confused, one sentence that makes the task clearer; otherwise empty.", lang, calendar=False),
+            f"TASK: {task['title']}\nSTEP: {step['text']}\nREASON: {why}\nSAID: {task['about']}", obj(step=S, tip=S))
+        if not clip(r.get("step"), 140):
+            raise AIError("smaller: empty")
+        return clip(r["step"], 140), clip(r.get("tip"), 200)
+
+    def reason(self, said, lang):
+        r = self.ai.ask("reason", self._system(
+            "Why are they stuck? too_big, confusing, tired, forgot, or unclear if it isn't one of those.", lang, calendar=False),
+            f"SAID: {said[:500]}", obj(reason={"type": "string", "enum": [*REASONS, "unclear"]}), max_tokens=800)
+        return r.get("reason") if r.get("reason") in REASONS else None
