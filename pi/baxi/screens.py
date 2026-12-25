@@ -210,6 +210,15 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
             reason_icon(d, name, x + 75, y + 34, mine)
             text, size = fit(label(name, lang), 20, 139, 1)
             write(d, (x + 75, y + 82), text[0], size)
+    elif kind == "call":                   # ringing, or talking with the Sarvam voice agent
+        eyes(img, "surprised" if screen["ringing"] else "happy", "idle", openness, look, t, (W / 2, 58), 0.5, mine)
+        for i in range(3):                     # waves beside the face, moving while it rings
+            on = screen["ringing"] and int(t * 3) % 3 >= i
+            for side, start in ((-1, 135), (1, -45)):
+                r = 14 + 13 * i
+                d.arc((W / 2 + side * 100 - r, 58 - r, W / 2 + side * 100 + r, 58 + r), start, start + 90, fill=mine if on else DARK, width=5)
+        block(d, label("calling" if screen["ringing"] else "on_call", lang), 112, 36, 1, mine)
+        block(d, screen["title"] if can_draw(screen["title"]) else "Your task", 164, 26, 2)
     elif kind == "confirm":
         y = block(d, screen["question"], 8, 32, 2 if screen.get("detail") else 3)
         if screen.get("detail"):           # for emails: the real address, so a wrong one is seen
@@ -292,6 +301,7 @@ def samples(lang=EN):
         "10_doing": {"kind": "doing", "what": "code", "minutes": 25},
         "11_paused": {"kind": "paused", "title": task[0], "left": 312},
         "12_drift": {"kind": "drift", "title": task[0], "left": 312},
+        "14_call": {"kind": "call", "ringing": True, "title": task[0]},
     }
 
 

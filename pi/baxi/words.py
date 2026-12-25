@@ -257,6 +257,33 @@ def never_mind(text):
     return bool(_NEVER_MIND.search(unicodedata.normalize("NFC", text or ""))) or (plain(text) and answer(text) in ("no", "later"))
 
 
+_CALL_ME = re.compile(r"\b(call|ring|phone) me\b|\b(mujhe|muje) (call|phone) kar|मुझे (कॉल|फ़ोन|फोन) कर|(ನನಗೆ|ನಂಗೆ) (ಕಾಲ್|ಕರೆ|ಫೋನ್) ಮಾಡ", re.I)
+_START_NOW = re.compile(r"\b(start|begin|do it) (it |this )?(right )?now\b|\blet.?s (start|begin|go|do it)\b|\bi.?(ll| will) (start|begin)\b|"
+                        r"\bshuru (kar|kart)|शुरू कर|ಶುರು ಮಾಡ|ಈಗಲೇ ಮಾಡ", re.I)
+
+
+_NO_CALLS = re.compile(r"\b(stop|don.?t|do not|never|no more) (call|ring|phon)(ing|e|s)?\b|\b(call|phone) (mat|nahi) kar|(कॉल|फ़ोन|फोन) (मत|नहीं|ना|न) कर|(ಕಾಲ್|ಕರೆ|ಫೋನ್) ಮಾಡ(ಬೇಡ|ಬೇಡಿ)", re.I)
+_ALREADY_DONE = re.compile(r"\b(it.?s|its|already) (done|finished|submitted|over)\b|\bi.?(ve| have)? ?(already )?(submitted|finished|completed) (it|that)\b|(हो गया|हो चुका|जमा कर दिया|ಮುಗಿದಿದೆ|ಮುಗಿಸಿದೆ|ಮುಗೀತು)", re.I)
+
+
+def no_calls(text):
+    return bool(_NO_CALLS.search(text))
+
+
+def already_done(text):
+    """In a call: "No, it's done, I submitted it". is_finished() reads any "no" as not finished."""
+    return is_finished(text) or bool(_ALREADY_DONE.search(text)) and "?" not in text
+
+
+def wants_call(text):
+    """"Call me about this", but not "remind me to call me back" or a longer request."""
+    return bool(_CALL_ME.search(text)) and not no_calls(text) and len(tokens(text)) <= 8 and not has_to(text)
+
+
+def starts_now(text):
+    return bool(_START_NOW.search(text)) and answer(text) not in ("no", "later")
+
+
 def wants_break(text):
     return len(tokens(text)) <= 6 and has(text, "break", "rest", "a break", "ब्रेक", "आराम", "aaram", "ಬ್ರೇಕ್", "ವಿರಾಮ", "ವಿಶ್ರಾಂತಿ")
 
@@ -413,6 +440,14 @@ PHRASES = {
     "why": ("No problem. What's stopping you with {title}? Is it too big, confusing, are you tired, or did you forget?",
             "कोई बात नहीं। {title} में क्या रोक रहा है? बहुत बड़ा है, समझ नहीं आ रहा, थके हैं, या भूल गए?",
             "ಪರವಾಗಿಲ್ಲ. {title} ಮಾಡಲು ಏನು ತಡೆಯುತ್ತಿದೆ? ತುಂಬಾ ದೊಡ್ಡದೇ, ಗೊಂದಲವೇ, ಸುಸ್ತಾಗಿದೆಯೇ, ಅಥವಾ ಮರೆತಿರಾ?"),
+    "call_hi": ("Hi {name}, it's Baxi. {title} is still waiting. What's making it hard to start?",
+                "नमस्ते {name}, मैं बैक्सी। {title} अभी बाकी है। शुरू करने में क्या मुश्किल आ रही है?",
+                "ಹಾಯ್ {name}, ನಾನು ಬ್ಯಾಕ್ಸಿ. {title} ಇನ್ನೂ ಬಾಕಿ ಇದೆ. ಶುರು ಮಾಡಲು ಏನು ಕಷ್ಟ ಆಗ್ತಿದೆ?"),
+    "ringing": ("I'm calling you about {title}.", "{title} के लिए आपको call कर रही हूँ।", "{title} ಬಗ್ಗೆ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಿದ್ದೇನೆ."),
+    "no_calls": ("Okay, no more calls today. {title} stays on your list.", "ठीक है, आज और call नहीं करूँगी। {title} लिस्ट में रहेगा।",
+                 "ಸರಿ, ಇವತ್ತು ಇನ್ನು ಕರೆ ಮಾಡಲ್ಲ. {title} ಪಟ್ಟಿಯಲ್ಲಿ ಇರುತ್ತದೆ."),
+    "call_over": ("Thanks for talking. I'll bring up {title} again later.", "बात करने के लिए धन्यवाद। {title} की याद बाद में दिलाऊँगी।",
+                  "ಮಾತಾಡಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದ. {title} ಬಗ್ಗೆ ಆಮೇಲೆ ನೆನಪಿಸುತ್ತೇನೆ."),
     "why_again": ("Is it too big, confusing, are you tired, or did you forget?",
                   "बहुत बड़ा है, समझ नहीं आ रहा, थके हैं, या भूल गए?",
                   "ತುಂಬಾ ದೊಡ್ಡದೇ, ಗೊಂದಲವೇ, ಸುಸ್ತಾಗಿದೆಯೇ, ಅಥವಾ ಮರೆತಿರಾ?"),
@@ -567,6 +602,7 @@ SCREEN = {   # short words drawn on the LCD
     "hi": ("Hi {name}", "नमस्ते {name}", "ನಮಸ್ಕಾರ {name}"),
     "due": ("due {due}", "{due} तक", "{due} ಒಳಗೆ"),
     "yes": ("YES", "हाँ", "ಹೌದು"), "no": ("NO", "नहीं", "ಬೇಡ"),
+    "calling": ("Baxi is calling", "Baxi का call", "Baxi ಕರೆ ಮಾಡುತ್ತಿದೆ"), "on_call": ("On a call", "Call चल रहा है", "ಕರೆಯಲ್ಲಿದೆ"),
     "why": ("What's stopping you?", "क्या रोक रहा है?", "ಏನು ತಡೆಯುತ್ತಿದೆ?"),
     "too_big": ("too big", "बहुत बड़ा", "ತುಂಬಾ ದೊಡ್ಡದು"), "confusing": ("confusing", "समझ नहीं आया", "ಗೊಂದಲ"),
     "tired": ("tired", "थकान", "ಸುಸ್ತು"), "forgot": ("forgot", "भूल गया", "ಮರೆತೆ"),

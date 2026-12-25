@@ -142,3 +142,9 @@ class PracticeAI:
 
     def _reason(self, said, user):
         return {"reason": "unclear"}
+
+    def _after_call(self, said, user):
+        last = [x[8:] for x in user.splitlines() if x.startswith("PERSON: ")][-1]
+        what = ("finished" if words.is_finished(last) else "time" if mentions_time(last) else "start" if words.answer(last) == "yes" or words.starts_now(last)
+                else "stuck" if words.reason(last) else "later")
+        return {"decision": what, "reason": words.reason(last) or "unclear"}

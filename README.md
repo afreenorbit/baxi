@@ -99,6 +99,7 @@ To check every Sarvam product (about ₹1.50): `.\.venv\Scripts\python check_sar
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the parts fit together |
 | [docs/API.md](docs/API.md) | The messages between the laptop and the Pi |
 | [docs/SARVAM.md](docs/SARVAM.md) | Sarvam models, prices and the spending limit |
+| [docs/VOICE_AGENT.md](docs/VOICE_AGENT.md) | Baxi's calls, and how to turn them on |
 | [docs/HARDWARE.md](docs/HARDWARE.md), [WIRING_LCD.md](docs/WIRING_LCD.md), [PI_MICROPHONE.md](docs/PI_MICROPHONE.md) | The robot's parts |
 | [docs/GOOGLE_CALENDAR.md](docs/GOOGLE_CALENDAR.md) | Connecting a calendar |
 | [docs/SAFETY.md](docs/SAFETY.md) | Rules about sending, privacy and secrets |

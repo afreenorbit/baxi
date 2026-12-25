@@ -40,6 +40,8 @@
  #dayList .done .tick{background:var(--mine);color:#1d1204;opacity:1} #now{margin:8px 0 0}
  #work{list-style:none;padding:0;margin:0;font-size:15px} #work li{padding:5px 0;border-top:1px solid var(--line);overflow-wrap:anywhere} #work li:first-child{border:0}
  #work b{color:var(--mine);font-weight:600} #work .old{color:var(--muted)}
+ #call{text-align:center;padding:26px 34px;min-width:min(340px,90vw)} #call h2{font-size:24px;color:var(--mine)} #call .row{justify-content:center;margin-top:16px} #callSaid{min-height:48px;max-width:420px;margin:12px auto 0}
+ #answer{background:#1f8a49;color:#fff} #hangup{background:#c83c37;color:#fff}
  #error{color:#ffb4a8;margin:8px 0 0} dialog{background:var(--card);color:inherit;border:0;border-radius:18px;max-width:min(760px,94vw)}
  dialog::backdrop{background:#000b} video{width:100%;border-radius:12px;display:block;margin-bottom:12px} [hidden]{display:none!important}
 </style>
@@ -75,10 +77,12 @@
     <button class="quiet" id="addContact">Add an email address</button>
   </section>
 </div>
+<dialog id="call" aria-labelledby="callTitle"><h2 id="callTitle">Baxi is calling</h2><p id="callAbout"></p><p id="callSaid" aria-live="polite" hidden></p>
+  <div class="row"><button id="answer">Answer</button><button id="hangup">Not now</button></div></dialog>
 <dialog id="cam"><video id="video" autoplay playsinline muted></video><div class="row"><button class="main" id="snap">Take photo</button><button id="camClose">Cancel</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id), H={'X-Baxi-Page':'1'}, IDLE='Press Talk or Space, in English, Hindi or Kannada';
-let playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false;
+let calls=false, playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false;
 const fail=m=>{$('error').textContent=m||''};
 const status=(t=IDLE,on=false)=>{$('status').textContent=t;$('status').classList.toggle('on',on)};
 function add(parent,tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
@@ -163,6 +167,48 @@ function micOff(send=true){
 $('mic').onclick=()=>rec?micOff():micOn();
 addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!$('cam').open&&!/^(INPUT|BUTTON|A|SUMMARY)$/.test(document.activeElement.tagName)){e.preventDefault();$('mic').click()}});
 
+/* ---------- calls: a Sarvam Voice Agent talks through this page. Baxi decides what to do with what you said ---------- */
+let call=null,ring=null;                         // call: {lines, agent, timer, over} from answering until Baxi has replied
+function ringing(on){
+  if(!on){if(ring){clearInterval(ring.timer);ring.ctx.close();ring=null}return}
+  if(ring)return;const ctx=new AudioContext();
+  const note=(hz,at)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=hz;o.connect(g).connect(ctx.destination);
+    g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.16,at+.03);g.gain.exponentialRampToValueAtTime(.001,at+.7);o.start(at);o.stop(at+.75)};
+  const tune=()=>[523,659,784,659].forEach((hz,i)=>note(hz,ctx.currentTime+i*.22));
+  tune();ring={ctx,timer:setInterval(tune,2400)}}
+function callBox(c){                             // called every second with what Baxi is doing
+  if(call){if(!c&&!call.over&&call.agent)hangUp(false);return}      // someone else walked up, or time is up: stop at once
+  if(c?.state==='ringing'){if(!$('call').open){$('callTitle').textContent='Baxi is calling';$('callAbout').textContent='About: '+c.title;$('callSaid').hidden=true;
+      $('answer').hidden=false;$('answer').disabled=false;$('hangup').textContent='Not now';$('call').showModal();if(playing)playing.pause();micOff(false);fail('');ringing(true)}}
+  else{ringing(false);if($('call').open)$('call').close()}}
+async function answer(){
+  const mine=call={lines:[]};ringing(false);busy++;$('answer').disabled=true;$('callTitle').textContent='Connecting…';
+  try{
+    const r=await fetch('/api/call/answer',{method:'POST',headers:H});if(!r.ok)throw 0;const told=await r.json();
+    const {ConversationAgent,BrowserAudioInterface,InteractionType}=await import('/voice_agents.js');
+    mine.agent=new ConversationAgent({apiKey:'',baseUrl:'/api/voice/',audioInterface:new BrowserAudioInterface(16000),
+      config:{org_id:'baxi',workspace_id:'baxi',app_id:'baxi',user_identifier_type:'custom',user_identifier:'baxi-desk',interaction_type:InteractionType.CALL,
+        input_sample_rate:16000,output_sample_rate:16000,agent_variables:told.variables,initial_language_name:told.language,initial_bot_message:told.hello},
+      transcriptCallback:async m=>{const words=(m.content||'').trim().replace(/Backsy/g,'Baxi');if(!words)return;const me=m.role==='user';mine.lines.push([me?'me':'baxi',words]);
+        bubble(me?'me':'baxi',words);$('callSaid').hidden=false;$('callSaid').textContent=(me?'You: ':'Baxi: ')+words}});
+    await mine.agent.start();
+    if(!await mine.agent.waitForConnect(12))throw 0;
+    if(mine.over)return;
+    $('answer').hidden=true;$('hangup').textContent='Hang up';$('callTitle').textContent='Talking with Baxi';
+    mine.timer=setTimeout(()=>hangUp(),told.seconds*1000);
+    mine.agent.waitForDisconnect().then(()=>{if(call===mine)hangUp()});
+  }catch{if(!mine.over){await hangUp(false);fail("The call didn't connect. You can talk to Baxi here instead.");fetch('/api/call/end',{method:'POST',body:'{"lines":[]}',headers:{...H,'Content-Type':'application/json'}}).catch(()=>{})}}
+}
+async function hangUp(tell=true){
+  const mine=call;if(!mine||mine.over)return;mine.over=true;clearTimeout(mine.timer);
+  if($('call').open)$('call').close();
+  try{await mine.agent?.stop()}catch{}
+  if(tell)await post('call/end',JSON.stringify({lines:mine.lines}),'application/json');
+  busy--;call=null;if(!busy&&!rec)status()}
+$('answer').onclick=answer;
+$('hangup').onclick=()=>{if(call)hangUp();else{ringing(false);$('call').close();say('later')}};
+$('call').addEventListener('cancel',e=>{e.preventDefault();$('hangup').click()});
+
 /* ---------- pages and documents ---------- */
 function show(f){if(!f)return;if(f.size>40*1024*1024){fail('Please keep the file under 40 MB.');return}
   post('notice',f,f.type||'application/octet-stream','',{'X-File-Name':encodeURIComponent(f.name||'photo.jpg')})}
@@ -193,6 +239,7 @@ function draw(tasks){const key=JSON.stringify(tasks);if(key===lastTasks)return;l
     if(t.kind!=='email'&&t.steps.length){const l=add(d,'ol','');t.steps.forEach(s=>add(l,'li',s.text,s.done?'done':''))}
     const row=add(d,'div','','row');
     if(t.prep==='ready')add(row,'button','Start','main').onclick=()=>say("let's start");
+    if(calls&&t.steps.length)add(row,'button','Call me about it').onclick=async()=>{const r=await fetch('/api/call/'+t.id,{method:'POST',headers:H});if(!r.ok)fail("Baxi can't call about that right now.");refresh()};
     if(made)add(row,'button','Copy').onclick=async e=>{await navigator.clipboard.writeText(made);e.target.textContent='Copied'};
     add(row,'button','Mark as finished').onclick=()=>post('close/'+t.id,'')})}
 const DOING={code:'coding',write:'writing',read:'reading',learn:'learning',meeting:'in a meeting',fun:'taking it easy',other:'something else'};
@@ -215,6 +262,7 @@ async function refresh(){try{const r=await fetch('/api/status');if(!r.ok)throw 0
     if(owner&&now!==owner){                       // someone else is here: remove the last person's words and stop reading them aloud
       if(playing)playing.pause();$('chat').replaceChildren();for(const id of ['text','cname','cmail'])$(id).value='';$('contact').hidden=true}
     if(now!==owner)lastTasks='';owner=now;
+    if(calls!==!!s.calls){calls=!!s.calls;lastTasks=''} callBox(s.call);
     $('answers').hidden=!s.yes_no;drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
     $('session').hidden=!s.session;if(s.session){$('left').textContent=Math.floor(s.session.left/60)+':'+String(s.session.left%60).padStart(2,'0');$('step').textContent=(s.session.paused?'Paused while you are away. ':'')+s.session.step}
     const d=s.document;$('doc').hidden=!d;

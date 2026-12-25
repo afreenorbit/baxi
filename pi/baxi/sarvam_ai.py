@@ -40,7 +40,7 @@ DOCUMENTS = {"image/jpeg": "page.jpg", "image/png": "page.png", "application/pdf
 SHOWN = {"saaras": ("Saaras v4", "heard you"), "bulbul": ("Bulbul v4", "spoke"), "document-ai": ("Document AI", "read your page"),
          "sarvam-105b": ("Sarvam 105B", "worked out what to do"), "105b-conversations": ("Sarvam 105B", "talked with you"),
          "translate": ("Sarvam Translate", "translated a message")}
-DECISIONS = {"understand", "calendar", "reason", "notice"}      # the same words should get the same answer
+DECISIONS = {"after_call", "understand", "calendar", "reason", "notice"}      # the same words should get the same answer
 
 
 class AIError(Exception):

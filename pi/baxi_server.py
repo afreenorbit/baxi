@@ -28,6 +28,7 @@ from baxi.mailer import Mailer
 from baxi.sarvam_ai import WORD, AIError, SarvamAI
 from baxi.sound import seconds as wav_seconds
 from baxi.store import Store
+from baxi.voice_agent import VoiceAgent
 from baxi.words import OFTEN_SAID
 
 HERE = Path(__file__).resolve().parent
@@ -170,6 +171,30 @@ def create_app(settings, assistant, ai, display, robot=None):
     def close(task_id):
         return ("", 204) if assistant.close_task(task_id) else abort(400)
 
+    @app.post("/call/<int:task_id>")
+    def call_me(task_id):
+        return ("", 204) if assistant.call_me(task_id) else abort(400, "Baxi can't call about that right now")
+
+    @app.post("/call/answer")
+    def answer_call():
+        told = assistant.answer_call()
+        return jsonify(told) if told else abort(409, "That call is over")
+
+    @app.get("/voice/<path:_>")
+    def call_address(_):
+        """Sarvam's page program asks for its one-time address here, so the key stays on Baxi."""
+        address = assistant.call_address()
+        return (jsonify(address), 200, {"Cache-Control": "no-store"}) if address else abort(503, "The call didn't connect")
+
+    @app.post("/call/end")
+    def end_call():
+        lines = (request.get_json() or {}).get("lines")
+        if not (isinstance(lines, list) and all(isinstance(x, list) and len(x) == 2 and x[0] in ("me", "baxi") and isinstance(x[1], str) for x in lines)):
+            abort(400)
+        show("thinking", 30)
+        line = assistant.end_call([(who, text.strip()[:400]) for who, text in lines[-60:] if text.strip()])
+        return spoken(line) if line else ("", 204)
+
     @app.post("/state")
     def state():
         if request.get_data(as_text=True).strip() == "listening":
@@ -216,6 +241,7 @@ def build(settings, people, **parts):
     assistant = Assistant(settings, store, people, Brain(ai, today, settings.session_minutes),
                           parts.get("mailer") or Mailer(settings), parts.get("calendars", None) or Calendars(people),
                           clock, now, parts.get("start_worker", True))
+    assistant.caller = parts.get("caller") or (VoiceAgent.from_env() if settings.ai == "sarvam" and "ai" not in parts else None)
     display = Display(assistant.current_screen, parts.get("lcd"), clock)
     robot = parts.get("robot")
     if robot:

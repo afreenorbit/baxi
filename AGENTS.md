@@ -53,6 +53,7 @@ once. After changing `INSTRUCTIONS` or `FUNCTIONS`, run a few real tasks in all 
 | `pi/baxi/words.py` | Everything Baxi says in three languages; understands yes, no, reasons, water and mood |
 | `pi/baxi/dates.py` | Days and times in three languages, by fixed rules. They win over the AI |
 | `pi/baxi/brain.py` | AI prompts, and checks on what comes back |
+| `pi/baxi/voice_agent.py` | Baxi's calls, with a Sarvam Voice Agent. See docs/VOICE_AGENT.md |
 | `pi/baxi/sarvam_ai.py` | Sarvam calls, cost records, daily limit |
 | `pi/baxi/agent.py` | The Sarvam Managed Agent: its instructions, its five functions, and the checks on every answer |
 | `pi/baxi/practice_ai.py` | Free stand-in for Sarvam |

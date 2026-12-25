@@ -14,6 +14,8 @@ One Assistant is shared by the web server, the clock (tick) and the worker that 
   "forget this task" -> confirm_forget
   several things in one sentence -> confirm_events (only the calendar part needs a yes)
   "I finished the report" -> ticked, for a moment, so that "no" puts it back
+  ignored twice, a booked time missed, or "call me" -> ringing -> calling (a Sarvam Voice Agent) -> whatever they decided;
+                  a new time still goes through confirm_slots
 
 Safety rules, tested in tests/test_assistant.py:
   1. Nothing is sent, booked or deleted without a clear yes to a question that says exactly what will happen.
@@ -29,12 +31,12 @@ import threading
 from collections import deque
 from dataclasses import dataclass
 
-from . import calendar_voice, dates, words
+from . import calendar_voice, dates, voice_agent, words
 from . import day as days
 from .agent import MINUTES, Job
 from .config import give_colours
 from .mailer import valid_address
-from .sarvam_ai import MAX_PAGES, SHOWN, AIError
+from .sarvam_ai import MAX_PAGES, NAME_ALOUD, SHOWN, AIError
 from .screens import can_draw, screen_language
 from .wellness import Wellness
 from .words import EN, say, say_clock, say_day, say_time
@@ -47,7 +49,9 @@ CONFIRMS = ("confirm_send", "confirm_book", "confirm_slots", "confirm_date", "co
 DID = {"read_page": "read your assignment", "web_search": "searched the web", "save_first_page": "wrote your first page",
        "save_steps": "made small steps", "get_free_times": "checked when you're free", "suggest_times": "picked times to suggest"}
 NEXT = {"read_page": "web_search", "web_search": "save_first_page", "save_first_page": "save_steps", "save_steps": "suggest_times"}
-PRIVATE = ("clock", "reminder", "today", "doing", "paused", "drift")      # screens only their owner may see
+CALL_GAP = 3 * 3600                    # seconds before Baxi calls about the same task again by itself
+MISSED = (5, 45)                       # minutes after a booked time began: nothing started, so Baxi calls
+PRIVATE = ("call", "clock", "reminder", "today", "doing", "paused", "drift")      # screens only their owner may see
 FOCUS = ("code", "write", "read", "learn", "meeting")                    # Baxi doesn't interrupt these with a task
 
 
@@ -97,6 +101,9 @@ class Assistant:
         self.sarvam = deque(maxlen=12)                     # (person, time, product, what it did): shown on the laptop page
         self.pages = {}                                    # task -> the page it came from, in memory only, for the agent
         self.running = {}                                  # person -> jobs being done for them now
+        self.caller = None                                 # the Sarvam Voice Agent, when it's set up (baxi_server.py)
+        self.rang, self.call_next = {}, set()              # task -> when Baxi last called about it; tasks to call about next
+        self.no_calls = {}                                 # person -> the day they told Baxi to stop calling
         if hasattr(brain.ai, "on_use"):
             brain.ai.on_use = lambda product: self._used(*SHOWN[product])
         self.jobs = queue.Queue()
@@ -385,7 +392,9 @@ class Assistant:
                            {"kind": "confirm", "question": words.label("finished", screen_language(c["lang"]))})
                 if not self.company:
                     self._announce("time_up", c["lang"], "happy")
-            elif self.mode in ("offered", "confirm_book", "confirm_slots") and now > self.until:
+            elif self.mode == "calling" and self._watch_call(now):
+                pass
+            elif self.mode in ("offered", "confirm_book", "confirm_slots", "ringing") and now > self.until:
                 task_id = self.ctx["task_id"]
                 self._idle()
                 if self.alone():                           # you were here and ignored it
@@ -455,6 +464,8 @@ class Assistant:
 
     def _bring_up(self, now, what, seconds, still):
         """Offers a task, unless they're busy with something. Ten minutes of "fun" is a good moment to ask."""
+        if self._missed_time():
+            return True
         if what in FOCUS and still < days.STILL and seconds < 50 * 60 and now - self.last_offer < 3600:
             return False
         if what == "fun" and seconds >= 600 and now - self.last_offer >= 600 and self._offer(ignore_gap=True):
@@ -516,6 +527,9 @@ class Assistant:
         self.store.update(task["id"], offered_at=self.clock())
         self.store.log(self.person, "offered", task["id"])
         self.last_offer = self.clock()
+        if (quiet or task["dodges"] >= self.s.dodges_before_why or task["id"] in self.call_next) and not reply and self._can_call(task["id"]):
+            self._ring(task, lang)
+            return True
         if (quiet or task["dodges"] >= self.s.dodges_before_why) and not reply:
             line = self._ask_why(task, lang)
             if quiet:
@@ -649,6 +663,139 @@ class Assistant:
         self.store.log(self.person, "break", self.ctx["task_id"])
         self._idle()
         return self._line("break_ok", lang, "love", minutes=minutes)
+
+    # ------------------------------------------------------------- calls (voice_agent.py) ---
+    def _can_call(self, task_id=None):
+        """Set up, alone, enough of today's money left, and not calling about the same task all day."""
+        most = voice_agent.MINUTES * voice_agent.RUPEES_A_MINUTE
+        return bool(self.caller) and self.alone() and self.no_calls.get(self.person) != self.today() and self.store.spent(self.today().isoformat()) + most <= self.s.daily_rupees and (
+            task_id is None or self.clock() - self.rang.get(task_id, -1e9) >= CALL_GAP)
+
+    def _ring(self, task, lang):
+        now = self.clock()
+        self.rang[task["id"]] = self.last_offer = now
+        self.call_next.discard(task["id"])
+        self.store.update(task["id"], offered_at=now, asked_at=now)
+        self.store.log(self.person, "rang", task["id"])
+        self._set("ringing", 30, task_id=task["id"], lang=lang, title=task["title"])
+        self._show({"kind": "call", "ringing": True, "title": task["title"]})
+
+    def _missed_time(self):
+        """A time they booked for a task has begun, and nothing was started: call about it, once."""
+        day, events = self.events.get(self.person, (None, []))
+        if day != self.today() or not self._can_call():
+            return False
+        for event in events:
+            start, all_day = calendar_voice.starts(event)
+            if all_day or not MISSED[0] <= (self.now() - start).total_seconds() / 60 <= MISSED[1]:
+                continue
+            for task in self.store.open_tasks(self.person):
+                titles = [words.label("work_on", x, title=task["title"].replace("|", " ")) for x in words.LANGUAGES]
+                begun = self.clock() - (task["active"] or -1e9) <= (self.now() - start).total_seconds() + 600      # from 10 minutes before
+                if calendar_voice.name(event) in titles and not begun and self.store.next_step(task["id"]) and self.store.claim(
+                        f"missed:{self.person}:{task['id']}:{start:%Y-%m-%d %H:%M}"):
+                    self._ring(task, task["language"] or self.lang())
+                    return True
+        return False
+
+    def call_me(self, task_id=None):
+        """They asked for a call, on the page or in words, so the 3-hour gap doesn't apply. True if it's ringing."""
+        with self.lock:
+            task = self.store.task(task_id) if task_id else next(iter(self._tasks_in_order()), None) if self.alone() else None
+            if not task or task["person"] != self.person or task["status"] != "open" or not self.store.next_step(task["id"]):
+                return False
+            if self.mode in (*CONFIRMS, "working", "ringing", "calling") or not self._can_call():
+                return False
+            self._ring(task, task["language"] or self.lang())
+            return True
+
+    def answer_call(self):
+        """They picked up. Returns what the voice agent is told, or None. The first minute is counted now."""
+        with self.lock:
+            if self.mode != "ringing" or not self.alone() or not self._can_call():
+                return None
+            c, now = self.ctx, self.clock()
+            task, step, lang = self.store.task(c["task_id"]), self.store.next_step(c["task_id"]), c["lang"]
+            self._set("calling", task_id=task["id"], lang=lang, title=task["title"], began=now, minutes=0, address=False)
+            self._show({"kind": "call", "ringing": False, "title": task["title"]})
+            self._watch_call(now)
+            self.store.log(self.person, "answered", task["id"])
+            self._used("Sarvam Voice Agent", "called you about a task")
+            return {"language": voice_agent.LANGUAGES[lang], "hello": say("call_hi", lang, name=self.person, title=task["title"]).replace("Baxi", NAME_ALOUD[lang]),
+                    "seconds": voice_agent.MINUTES * 60,
+                    "variables": {"person_name": self.person, "task": task["title"], "due": self.due(task, lang) or "no date given",
+                                  "next_step": step["text"], "minutes": str(round(min(step["minutes"], self.s.session_minutes)))}}
+
+    def call_address(self):
+        """The one-time address, once per call and only while it's going on."""
+        with self.lock:
+            if self.mode != "calling" or self.ctx["address"] or not self.alone():
+                return None
+            self.ctx["address"] = True
+        return self.caller.address()                       # not while holding the lock: this waits for the internet
+
+    def _watch_call(self, now):
+        """Counts each started minute as Sarvam does, and gives up on a call that never ended. True while it's going on."""
+        c, passed = self.ctx, now - self.ctx["began"]
+        while c["minutes"] < voice_agent.MINUTES and passed >= c["minutes"] * 60:
+            c["minutes"] += 1
+            self.store.add_spend(self.today().isoformat(), "voice-agent", voice_agent.RUPEES_A_MINUTE)
+        if passed > voice_agent.MINUTES * 60 + 20:
+            self._idle()
+        return True
+
+    def end_call(self, lines):
+        """The call is over. Their own words decide what happens. Nothing is booked here: a new time is asked again."""
+        with self.lock:
+            if self.mode != "calling" or not self.alone():
+                return None
+            task, lang = self.store.task(self.ctx["task_id"]), self.ctx["lang"]
+            for who, text in lines:
+                self._remember("user" if who == "me" else "assistant", text)
+            what, detail = self.brain.after_call(lines, lang)
+            self.store.log(self.person, f"call:{what}", task["id"])
+            if what == "start":
+                return self._start(task["id"], lang)
+            if what == "finished":
+                return self._tick_off(task, lang)
+            if what == "stuck":
+                return self._help(detail, lang)
+            self._idle()
+            if what == "time":
+                return self._time_from_call(task, detail, lang)
+            if what == "no_calls":
+                return self._stop_calling(task, lang)
+            self.store.update(task["id"], dodges=0)        # they talked about it, which is not ignoring it
+            return self._line("call_over", lang, "happy", title=task["title"])
+
+    def _stop_calling(self, task, lang):
+        self.no_calls[self.person] = self.today()
+        self.store.update(task["id"], dodges=0)
+        self._idle()
+        return self._line("no_calls", lang, title=task["title"])
+
+    def _time_from_call(self, task, text, lang):
+        """The time they named, asked again: only a clear yes books it."""
+        day, clock = self.brain.when(text)
+        self.store.update(task["id"], dodges=0)
+        if clock:
+            start = dt.datetime.combine(day or self.today(), clock, self.now().tzinfo)
+            self._set("call_time", 60, task_id=task["id"], lang=lang)      # another time they say now is for this task
+            if start <= self.now():
+                return self._line("past_time", lang)
+            calendar = self.calendars.get(self.person)
+            try:
+                if calendar and not calendar.is_free(start, MINUTES):
+                    return self._line("busy_then", lang)
+            except Exception as e:
+                return self._google_trouble(e, lang)
+            if calendar:
+                return self._ask_slots(task, [start], lang, offer=False)
+        else:
+            start = dt.datetime.combine(day or self.today() + dt.timedelta(days=1), dt.time(6), self.now().tzinfo)
+        self._idle()
+        self.store.update(task["id"], snooze_until=self.clock() + max(0, (start - self.now()).total_seconds()))
+        return self._line("call_over", lang, "happy", title=task["title"])
 
     # ------------------------------------------------------------- ten minutes together ---
     def _start(self, task_id, lang, minutes=None):
@@ -1321,9 +1468,25 @@ class Assistant:
                 task_id = c["task_id"]
                 line = self._put_off(task_id, text, lang, ask=False)
                 self.store.update(task_id, dodges=0)       # they were asked; start counting afresh
+                self.call_next.add(task_id)                # next time, Baxi calls instead of asking the same again
                 return line
             why = why or self.brain.reason(text, lang)
             return self._help(why, lang) if why else self._line("why_again", lang, "love")
+        if mode == "call_time":
+            if dates.mentions_time(text):
+                return self._time_from_call(self.store.task(c["task_id"]), text, lang)
+            self._idle()
+            if words.answer(text) in ("no", "later") or words.never_mind(text):
+                return self._line("later_ok", lang)
+        if mode == "ringing":                              # answered by talking to Baxi instead of picking up
+            if words.no_calls(text):
+                return self._stop_calling(self.store.task(c["task_id"]), lang)
+            if words.answer(text) in ("no", "later"):
+                return self._put_off(c["task_id"], text, lang, ask=False)
+            line = self._ask_why(self.store.task(c["task_id"]), lang)
+            return self._help(words.reason(text), lang) if words.reason(text) else line
+        if mode == "calling":
+            self._idle()                                   # they came back to the page without ending the call
         if mode == "working":
             if words.is_finished(text):
                 return self._finish_step(lang)
@@ -1365,6 +1528,8 @@ class Assistant:
             if words.reason(text) and len(words.tokens(text)) <= 6:
                 self._set("why", 120, task_id=task["id"], lang=lang)
                 return self._help(words.reason(text), lang)
+        if words.wants_call(text) and self.call_me(c.get("task_id")):
+            return self._line("ringing", lang, "happy", title=self.ctx["title"])
         if words.what_now(text) and self.store.open_tasks(self.person):      # name one thing and offer to begin it
             line = self._offer(ignore_gap=True, lang=lang, reply=True)
             if line:
@@ -1621,6 +1786,9 @@ class Assistant:
                 return {**out, "person": None if not self.person else self.person, "mode": "private"}
             out["yes_no"] = self.mode in (*CONFIRMS, "offered", "check_done")
             out["doing"] = self.busy.get(self.person)
+            out["calls"] = self._can_call()
+            if self.mode in ("ringing", "calling"):
+                out["call"] = {"state": self.mode, "title": self.ctx["title"]}
             out["sarvam"] = [{"ago": round(self.clock() - at), "product": product, "did": did}
                              for person, at, product, did in list(self.sarvam) if person == self.person and self.clock() - at < 600]
             what, seconds, still = self.activity.now()

@@ -86,6 +86,8 @@ For a finished email draft, it simply offers to read it. You can also say "it's 
 during a session.
 **Code:** `_dodge`, `_ask_why`, `_help`, `words.reason`, `Brain.smaller`.
 
+If the Sarvam Voice Agent is set up, Baxi can also **call you** about it and talk it through: [VOICE_AGENT.md](VOICE_AGENT.md).
+
 ## 6. Documents
 
 Show Baxi a report or notes and it gives a short summary, then answers questions: "what does the document say about cost?"

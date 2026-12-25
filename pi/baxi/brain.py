@@ -483,3 +483,40 @@ class Brain:
             "Why are they stuck? too_big, confusing, tired, forgot, or unclear if it isn't one of those.", lang, calendar=False),
             f"SAID: {said[:500]}", obj(reason={"type": "string", "enum": [*REASONS, "unclear"]}), max_tokens=800)
         return r.get("reason") if r.get("reason") in REASONS else None
+
+    def after_call(self, lines, lang):
+        """What they decided in a call: (what, detail). what: start, finished, time, stuck, later or no_calls.
+        lines: [(who, words)], who is "me" for the person. The AI only suggests: their own words must show it too."""
+        mine = [t for who, t in lines if who == "me"]
+        timed = next((t for t in reversed(mine) if dates.mentions_time(t) or dates.names_a_day(t)), None)
+        why = next((w for w in map(words.reason, reversed(mine)) if w), None)
+        proof = {"start": any(words.answer(t) == "yes" or words.agrees(t) or words.starts_now(t) for t in mine), "finished": any(map(words.already_done, mine)),
+                 "time": bool(timed), "stuck": True, "later": True}
+        what, last = "later", mine[-1] if mine else ""
+        if any(map(words.no_calls, mine)):
+            return "no_calls", None                        # a fixed rule, never the AI's choice
+        if mine:
+            try:
+                r = self.ai.ask("after_call", self._system(
+                    "PERSON and BAXI just talked on the phone about one task PERSON keeps putting off. First copy PERSON's words that show how it "
+                    "ended into their_words. Then choose the decision those words show. "
+                    "start: they agree to begin now, such as \"okay, let's do it\". "
+                    "time: they say when they will do it, such as \"not now, at 7\" or \"tomorrow morning\". "
+                    "finished: the task is already done. "
+                    "stuck: they agree to nothing, and say it is too big, confusing or they are tired. "
+                    "later: only if none of these fit, such as \"leave it\", or a wrong person. "
+                    "reason: why the task is hard for them, or unclear.", lang, calendar=False),
+                    "CALL:\n" + "\n".join(f"{'PERSON' if who == 'me' else 'BAXI'}: {t}" for who, t in lines)[-6000:],
+                    obj(their_words=S, decision={"type": "string", "enum": list(proof)}, reason={"type": "string", "enum": [*REASONS, "unclear"]}), max_tokens=800)
+                what, why = r.get("decision"), why or (r.get("reason") if r.get("reason") in REASONS else None)
+            except AIError as e:                           # the call still counts: use the fixed rules alone
+                print("AI problem:", e)
+                what = next((w for w in ("time", "finished") if proof[w]), "stuck" if why else "later")
+        if not proof.get(what) or (what == "stuck" and not why):
+            what = "later"
+        if what == "later" and last:                       # clear last words count, even if the AI missed them
+            why = words.reason(last)
+            what = ("time" if dates.mentions_time(last) or dates.names_a_day(last) else "finished" if words.already_done(last)
+                    else "start" if words.starts_now(last) else "stuck" if why else "later")
+            timed = last
+        return what, timed if what == "time" else why if what == "stuck" else None

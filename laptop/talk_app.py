@@ -22,8 +22,8 @@ import link
 
 PORT = 8765
 PASS = ("X-Transcript", "X-Reply", "X-Emotion", "X-Language", "Content-Type")
-GET = {"events", "status", "screen.png", "report"}
-POST = {"talk", "text", "notice", "contact", "state", "close", "new_chat"}
+GET = {"events", "status", "screen.png", "report", "voice"}
+POST = {"call", "talk", "text", "notice", "contact", "state", "close", "new_chat"}
 URL = f"http://localhost:{PORT}"
 BROWSERS = [os.path.expandvars(p) for p in (
     r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe", r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
@@ -48,6 +48,10 @@ def create_app(pi, key, send=requests.request, camera=None, look_again=None):
     @app.get("/")
     def index():
         return send_from_directory(link.HERE / "ui", "index.html")
+
+    @app.get("/voice_agents.js")
+    def voice_agents():                        # Sarvam's own page program for calls, copied here so nothing loads from elsewhere
+        return send_from_directory(link.HERE / "ui", "voice_agents.js")
 
     @app.get("/camera.jpg")
     def webcam():

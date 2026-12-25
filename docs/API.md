@@ -12,6 +12,10 @@ The Pi listens on port 5000. Every route except `/health` needs the header `X-Ba
 | `POST /notice` | JPG, PNG, PDF or Word, up to 40 MB. Optional header `X-File-Name` | Voice |
 | `POST /contact` | `{"name": "Prof. Rao", "email": "..."}` | Voice, or 204 |
 | `POST /close/<id>` | Nothing | 204. Marks your own task as finished |
+| `POST /call/<id>` | Nothing | 204 if Baxi now rings about that task |
+| `POST /call/answer` | Nothing | JSON for the voice agent: `variables`, `language`, `hello`, `seconds`. 409 if nothing is ringing |
+| `GET /voice/...` | | Sarvam's one-time address for this call, once. Never the key |
+| `POST /call/end` | `{"lines": [["me", "..."], ["baxi", "..."]]}` | Voice: what Baxi does next. Nothing is booked without another yes |
 | `POST /state` | `listening` | 204. Baxi looks attentive |
 | `GET /events` | | Voice when Baxi starts talking by itself, or 204 |
 | `GET /status` | | JSON. Tasks, `colour` and `sarvam` (what each Sarvam product just did) appear only when their owner is alone |

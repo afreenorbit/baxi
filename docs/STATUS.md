@@ -40,10 +40,15 @@ also the ones it was checked on (30 of 30 at the end). Real voices, accents and 
   recognised person's calendar.
 - **The page, in a browser:** desktop and phone width.
 
+- **Calls:** ringing, answering, talking, hanging up and booking after a yes, in the browser, with a stand-in for Sarvam's Voice Agents service.
+  Sarvam 105B, the real one, read 34 typed calls (16 English, 9 Hindi, 9 Kannada) and 32 ended as they should. The rules were adjusted on 24 of
+  them. Of the 10 fresh ones, 9 were right, and the other was only put off.
+
 ## Not tested yet
 
 | What | Why it matters |
 | --- | --- |
+| A call with a real Sarvam Voice Agent | It needs the agent and its key first ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | Baxi on the Raspberry Pi | So far it has only run on a laptop |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
 | Talking through the page with a real microphone | Sarvam heard recorded voices, and the silence detector passed its tests, but not together with a person |
