@@ -92,6 +92,7 @@ class Assistant:
         self.board = []                                    # today's list, renewed every second
         self.activity = days.Activity(clock)               # one word from the laptop: what they're busy with
         self.last_offer = -1e9
+        self.named = None                          # (person, task, when): the task Baxi last read out as the next one
         self.booked = {}                                   # person -> (time, events Baxi just added), so "no, on the 26th" can move them
         self.sarvam = deque(maxlen=12)                     # (person, time, product, what it did): shown on the laptop page
         self.pages = {}                                    # task -> the page it came from, in memory only, for the agent
@@ -296,4 +297,302 @@ class Assistant:
         self._set("idle")
         self.idle_since = self.clock()
         self._show({"kind": "face"})
+
+    def _line(self, key, lang, emotion="neutral", **values):
+        return Line(say(key, lang, **values), lang, emotion, person=self.person or "")
+
+    def _announce(self, key, lang=None, emotion="neutral", **values):
+        line = self._line(key, lang or self.lang(), emotion, **values)
+        line.expires = self.clock() + 45
+        self.outbox.append(line)
+
+    def next_line(self):
+        """The next thing Baxi wants to say by itself, or None. Checked again for privacy."""
+        with self.lock:
+            if self.doubt:
+                return None                                # wait until it's clear who is here
+            while self.outbox:
+                line = self.outbox.popleft()
+                if self.clock() < line.expires and (not line.private or (line.person == self.person and not self.company)):
+                    return line
+            return None
+
+    def current_screen(self):
+        """What to draw, in the colour of the person it's for. Called many times a second, so keep it quick."""
+        person, private = self.person, self.company or self.doubt
+        screen = self._screen_now()
+        event, until = self.flash
+        if event and self.clock() < until and self.mode not in CONFIRMS:
+            screen = {**event, "lang": self.lang(), "left": event["starts"] - self.now().timestamp()}
+        if private and screen["kind"] in PRIVATE:
+            screen = {"kind": "face"}
+        if self.doubt and screen["kind"] != "countdown":
+            screen = {"kind": "face"}                      # maybe someone else sat down: show nothing private
+        return {**screen, "colour": self.colours[person]} if person and not private else screen
+
+    def _screen_now(self):
+        now = self.clock()
+        c = self.ctx
+        if self.mode == "working" and "ends" in c:
+            if "paused" in c or now < c.get("drift_until", 0):
+                return {"kind": "paused" if "paused" in c else "drift", "title": c["title"], "left": c.get("paused", c["ends"] - now), "lang": c["lang"]}
+            return {"kind": "countdown", "left": c["ends"] - now, "total": c["minutes"] * 60, "lang": c["lang"]}
+        if self.screen_until and now > self.screen_until:
+            self.screen, self.screen_until = {"kind": "face"}, 0.0
+        if self.screen["kind"] == "face" and self.person and not self.company and self.busy.get(self.person):
+            return {"kind": "working", "what": self.busy[self.person], "lang": self.lang()}
+        if self.screen.get("live"):
+            return {**self.screen, **self._board_screen()}
+        if self.screen["kind"] == "face" and self.mode == "idle" and self.person:
+            what, seconds, still = self.activity.now()
+            if still >= days.STILL:                        # nothing has moved for a while: Baxi dozes too
+                return {**self.screen, "emotion": "sleepy"}
+            at = (now - self.idle_since) % 60              # each minute: the face, what you're doing, your day, the time
+            if at >= 45:
+                title, due = self.next_up or ("", "")
+                return {"kind": "clock", "now": self.now(), "title": title, "due": due, "lang": self.lang()}
+            if at >= 35 and self.board:
+                return {"kind": "today", "lang": self.lang(), **self._board_screen()}
+            if 25 <= at < 35 and what not in ("", "other") and seconds >= 60:
+                return {"kind": "doing", "what": what, "minutes": int(seconds // 60), "lang": self.lang()}
+        return self.screen
+
+    # ------------------------------------------------------------- the clock ---
+    def tick(self):
+        """Runs once a second."""
+        if not self.lock.acquire(blocking=False):
+            return                                         # busy answering; try again next second
+        try:
+            now = self.clock()
+            while self.outbox and now >= self.outbox[0].expires:
+                self.outbox.popleft()                      # nobody was listening: don't let it block new lines
+            if self.person and now - max(self.face_at, self.moved_at) > self.s.away_after:
+                self.store.log(self.person, "left")
+                self._leave()
+                return
+            if not self.person:
+                return
+            if self.person and now - self.face_at > self.s.away_after and self.mode != "working":
+                self._hide()                               # movement, but no face for a while
+            if self.alone() and self.mode in ("idle", "ticked"):
+                self.board = self._items(screen_language(self.lang()))
+            if self.mode == "working" and self._watch_session(now):
+                pass
+            elif self.mode == "working" and now >= self.ctx["ends"]:
+                c = self.ctx
+                self._set("check_done", 180, **c)
+                self._show({"kind": "face"} if self.company else
+                           {"kind": "confirm", "question": words.label("finished", screen_language(c["lang"]))})
+                if not self.company:
+                    self._announce("time_up", c["lang"], "happy")
+            elif self.mode in ("offered", "confirm_book", "confirm_slots") and now > self.until:
+                task_id = self.ctx["task_id"]
+                self._idle()
+                if self.alone():                           # you were here and ignored it
+                    self._dodge(task_id)
+            elif self.mode == "confirm_send" and now > self.until:
+                lang = self.ctx["lang"]
+                self._idle()
+                self._announce("not_sent", lang)
+            elif self.mode not in ("idle", "working") and self.until and now > self.until:
+                self._idle()
+            elif self.mode == "idle" and self.alone() and not self.outbox and not self.reading_day and self.current_screen()["kind"] not in ("done", "today"):
+                info, lang, after = self.pending.get(self.person, (None, None, 0))
+                what, seconds, still = self.activity.now()
+                if what == "meeting":
+                    pass                                   # never talk over a meeting
+                elif self.day_told.get(self.person) != self.today() and self.now().hour >= 5:
+                    self._new_day()                        # still here from last night
+                elif info and now >= after:
+                    del self.pending[self.person]
+                    self._check_date(info, lang)
+                elif self._recap():
+                    pass
+                elif self.offer_after_day:
+                    self.offer_after_day = False
+                    self._offer()
+                elif not self._bring_up(now, what, seconds, still) and self.s.nudges:
+                    key = self.wellness.nudge(self.person, self.sat_since)
+                    if key:
+                        self._announce("nudge_" + key, emotion={"mood": "love", "late": "sleepy"}.get(key, "happy"))
+                        self._remember("assistant", self.outbox[-1].text)
+                task = next(iter(self._tasks_in_order()), None) if self.mode == "idle" else None
+                on_screen = screen_language(self.lang())
+                self.next_up = (task["title"], self.due(task, on_screen)) if task else None
+        finally:
+            self.lock.release()
+
+    def _watch_session(self, now):
+        """During the minutes together: pauses the timer while you're away, and asks once if you've drifted.
+        True if there is nothing more to do this second."""
+        c = self.ctx
+        what, seconds, still = self.activity.now()
+        quiet = now - max(self.face_at, self.moved_at)
+        if "paused" in c:
+            if quiet > 3:
+                return True
+            c["ends"] = now + c.pop("paused")
+            if not self.company:
+                self._announce("back", c["lang"], "happy", minutes=max(1, math.ceil((c["ends"] - now) / 60)))
+            return True
+        if quiet >= days.AWAY and (not what or still >= days.AWAY) and now < c["ends"]:
+            c["paused"] = c["ends"] - now + quiet          # from when you got up
+            return True
+        if what == "fun" and seconds >= days.DRIFT and self.alone() and now >= c.get("drift_next", 0) and now < c["ends"]:
+            c["drift_until"], c["drift_next"] = now + 10, now + days.DRIFT_AGAIN
+            self.store.log(self.person, "drifted", c["task_id"])
+            self._announce("drift", c["lang"], "sad", title=c["title"])
+        return False
+
+    def _recap(self):
+        """Once, in the evening: how much of today's list is done."""
+        done = sum(i["mark"] == "done" for i in self.board)
+        if self.now().hour < 20 or not done or done == len(self.board) or not self.store.claim(f"recap:{self.person}:{self.today()}"):
+            return False
+        self._show_board(20)
+        self._announce("recap", emotion="happy", done=done, n=len(self.board))
+        return True
+
+    def _bring_up(self, now, what, seconds, still):
+        """Offers a task, unless they're busy with something. Ten minutes of "fun" is a good moment to ask."""
+        if what in FOCUS and still < days.STILL and seconds < 50 * 60 and now - self.last_offer < 3600:
+            return False
+        if what == "fun" and seconds >= 600 and now - self.last_offer >= 600 and self._offer(ignore_gap=True):
+            return True
+        return self._offer(only_new=True) or self._offer(only_quiet=True)
+
+    def activity_seen(self, kind, still):
+        """One word from the laptop, every few seconds. No titles, no pictures."""
+        with self.lock:
+            if self.person and kind in days.KINDS:
+                self.activity.report(kind, max(0.0, float(still)))
+
+    # ------------------------------------------------------------- offering a task ---
+    def _is_quiet(self, task):
+        """Offered before, but nothing has happened for longer than QUIET_RULE allows."""
+        if not task["offered_at"] or task["prep"] not in ("ready", "failed"):
+            return False
+        days = 10_000 if not task["deadline"] else (dt.date.fromisoformat(task["deadline"]) - self.today()).days
+        if days < -2:
+            return False                                   # long over: asking again would only nag
+        hours = next(h for limit, h in QUIET_RULE if days <= limit)
+        return self.clock() - max(task["active"] or task["created"], task["asked_at"] or 0) >= hours * 3600
+
+    def _tasks_in_order(self):
+        """Work that is due comes before the day's list, even before older things left on it."""
+        today = self.today().isoformat()
+        return sorted(self.store.open_tasks(self.person), key=lambda t: t["kind"] in days.LIST or not t["deadline"] or t["deadline"] > today)
+
+    def _choose(self, only_new=False, ignore_gap=False, only_quiet=False):
+        now = self.clock()
+        for task in self._tasks_in_order():
+            if task["prep"] in ("new", "sending", "unknown") or now < (task["snooze_until"] or 0):
+                continue
+            if (only_new and task["offered_at"]) or (only_quiet and not self._is_quiet(task)):
+                continue
+            if task["kind"] in days.LIST and ((task["deadline"] or "") > self.today().isoformat() or
+                                              (only_new and now - self.last_offer < self.s.offer_gap)):
+                continue                                   # a list is brought up one thing at a time, on its day
+            if not ignore_gap and task["offered_at"] and now - task["offered_at"] < self.s.offer_gap:
+                continue
+            slot = task["draft"].get("slot")
+            if slot and dt.datetime.fromisoformat(slot) <= self.now():
+                self.store.update(task["id"], prep="new", draft={})   # that free time has passed: find another
+                self.jobs.put(("task", task["id"]))
+                continue
+            if any(dt.datetime.fromisoformat(s) <= self.now() for s in task["draft"].get("slots", [])):
+                task["draft"]["slots"] = [s for s in task["draft"]["slots"] if dt.datetime.fromisoformat(s) > self.now()]
+                self.store.update(task["id"], draft=task["draft"])
+            return task
+        return None
+
+    def _offer(self, only_new=False, ignore_gap=False, lang=None, reply=False, only_quiet=False):
+        """Brings up ONE task. Returns the Line (or True when announced), or None."""
+        task = self._choose(only_new, ignore_gap, only_quiet)
+        if not task:
+            return None
+        quiet = self._is_quiet(task)
+        lang = lang or task["language"] or self.lang()     # the language they told it in: its steps are in it too
+        self.store.update(task["id"], offered_at=self.clock())
+        self.store.log(self.person, "offered", task["id"])
+        self.last_offer = self.clock()
+        if (quiet or task["dodges"] >= self.s.dodges_before_why) and not reply:
+            line = self._ask_why(task, lang)
+            if quiet:
+                line.text = say("quiet", lang, title=task["title"]) + " " + line.text
+        else:
+            line = self._offer_line(task, lang)
+        if reply:
+            return line
+        line.expires = self.clock() + 45
+        self.outbox.append(line)
+        return True
+
+    def _offer_line(self, task, lang):
+        draft, name = task["draft"], self.person
+        on_screen = screen_language(lang)
+        self._set("offered", self.s.offer_wait, task_id=task["id"], lang=lang)
+        self._show({"kind": "greeting", "name": name, "title": task["title"], "due": self.due(task, on_screen)})
+        if task["kind"] == "email" and draft.get("body"):
+            return self._line("offer_email", lang, "happy", name=name)
+        if draft.get("slot"):
+            when = dt.datetime.fromisoformat(draft["slot"])
+            self._set("confirm_book", self.s.offer_wait, task_id=task["id"], lang=lang, slot=draft["slot"],
+                      minutes=draft["minutes"], title=task["title"], offer=True)
+            self._show({"kind": "confirm", "question": words.label(
+                "book", on_screen, when=say_time(when, self.today(), on_screen))})
+            return self._line("offer_time", lang, "happy", name=name, title=task["title"], minutes=draft["minutes"],
+                              when=say_time(when, self.today(), lang))
+        if draft.get("slots") and self.calendars.get(name):
+            return self._ask_slots(task, [dt.datetime.fromisoformat(s) for s in draft["slots"]], lang)
+        step = self.store.next_step(task["id"])
+        started = any(s["done_at"] for s in self.store.steps(task["id"]))
+        if task["kind"] == "todo":
+            return self._line("offer_todo", lang, "happy", name=name, title=task["title"])
+        key = "offer_next" if started or not draft else "offer_form" if draft.get("needs") else "offer_work"
+        return self._line(key, lang, "happy", name=name, title=task["title"], step=step["text"], minutes=step["minutes"])
+
+    def _ask_slots(self, task, starts, lang, offer=True):
+        """The Sarvam agent has started a task and picked times. They are read out, and booked only after a clear yes."""
+        shown = screen_language(lang)
+        self._set("confirm_slots", self.s.offer_wait, task_id=task["id"], lang=lang, slots=starts, title=task["title"])
+        self._show({"kind": "confirm", "question": words.label("book", shown, when=say_time(starts[0], self.today(), shown)) if len(starts) == 1
+                    else words.label("add_events", shown, n=len(starts)),
+                    "times": [say_time(x, self.today(), shown) for x in starts] if len(starts) > 1 else []})
+        when = f" {say('and', lang)} ".join(say_time(x, self.today(), lang, full=not offer) for x in starts)
+        if not offer:
+            return self._line("ask_add", lang, title=words.label("work_on", lang, title=task["title"]), minutes=MINUTES, when=when)
+        return self._line("offer_slots" if task["draft"].get("first_bit") else "offer_slots_steps", lang, "happy", name=self.person,
+                          title=task["title"], n=len(self.store.steps(task["id"])), when=when, minutes=MINUTES)
+
+    def _other_time(self, text, lang):
+        """"No, at 6 instead": a different time for the task, asked again before anything is booked."""
+        c, first = self.ctx, self.ctx["slots"][0]
+        day, clock = self.brain.when(text)
+        start = dt.datetime.combine(day or first.date(), clock or first.time(), self.now().tzinfo)
+        if start <= self.now():
+            return self._line("past_time", lang)
+        try:
+            if not self.calendars.get(self.person).is_free(start, MINUTES):
+                return self._line("busy_then", lang)
+        except Exception as e:
+            return self._google_trouble(e, lang)
+        return self._ask_slots(self.store.task(c["task_id"]), [start], lang, offer=False)
+
+    def _book_slots(self, lang):
+        """After a clear yes: exactly the times that were read out."""
+        c, calendar = self.ctx, self.calendars.get(self.person)
+        self._idle()
+        if not self.alone() or not calendar:
+            return self._line("not_changed", lang)
+        title = words.label("work_on", lang, title=c["title"].replace("|", " "))
+        booked = [x for x in c["slots"] if x > self.now() and calendar.add(f"{title}|{x:%Y-%m-%d %H:%M}|{MINUTES}", self.now())[0]]
+        self._just_booked([{"title": title, "start": x, "minutes": MINUTES} for x in booked])
+        self.store.log(self.person, "booked", c["task_id"])
+        self.jobs.put(("events", self.person))
+        if len(booked) < len(c["slots"]):
+            return self._line("dates_some", lang, "sad", done=len(booked), n=len(c["slots"]))
+        self._forget_slots(c["task_id"])
+        self._show({"kind": "done", "text": words.label("dates_done", screen_language(lang), n=len(booked))}, 8)
+        return self._line("booked", lang, "happy", title=title, when=f" {say('and', lang)} ".join(say_time(x, self.today(), lang) for x in booked))
 
