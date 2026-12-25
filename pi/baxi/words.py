@@ -162,6 +162,49 @@ def forgets_document(text):
                "यह document भूल जाओ", "document हटा दो", "ಈ document ಮರೆತುಬಿಡು", "ದಾಖಲೆ ಮರೆತುಬಿಡು")
 
 
+_SPLIT = re.compile(r"[,;]|\b(?:and|also|then|plus|aur|phir|mattu|amele)\b|(?<!\S)(?:और|फिर|साथ ही|ಮತ್ತು|ಆಮೇಲೆ|ಹಾಗೂ)(?!\S)", re.I)
+_ASKING = re.compile(r"^\W*(what|which|how|when|show|read|tell|kya|क्या|कौन|ಏನು|ಯಾವ)\b", re.I)
+_PLANS = re.compile(r"\bto-?\s?dos?\b|\bmy (list|goals?|plan)\b|\b(want|like|plan|going|have|need) to (learn|study|revise|practi[sc]e)\b|\blearn\b|\b(seekh|sikh)|"
+                    r"सीखना|सीखूँ|सूची|लिस्ट|ಕಲಿಯ|ಕಲಿತ|ಪಟ್ಟಿ", re.I)
+
+
+def several(text):
+    """True if this may hold more than one thing to do, or is a plan for the day: worth asking the AI to split it."""
+    text = unicodedata.normalize("NFC", text or "")
+    return not _ASKING.search(text) and (bool(_PLANS.search(text)) or (len(pieces(text)) >= 2 and len(tokens(text)) >= 6))
+
+
+_SAME_THING = re.compile(r"\b(it|that|this|them)\W*$|\b(avoid\w*|putting)\b|टाल|ಮುಂದೂಡ", re.I)      # "..., I keep avoiding it"
+
+
+def pieces(text):
+    """The parts of a sentence that could each be a separate thing to do."""
+    parts = [p.strip() for p in _SPLIT.split(text) if len(tokens(p)) >= 2]
+    return parts[:1] + [p for p in parts[1:] if not _SAME_THING.search(p)]
+
+
+_SMALL = _words("a an the my to of on in at by for and or is it do up with")
+
+
+def named(text, titles, whole=True):
+    """Which one of these titles they mean, or None if it's none of them or more than one fits as well.
+    whole: at least half of the title must be there. Otherwise half of `text` is enough."""
+    said, best = tokens(text), []
+    for i, title in enumerate(titles):
+        mine = [w for w in tokens(title) if w not in _SMALL]
+        hit = sum(any(w == s or (len(w) > 4 and len(s) > 4 and w[:5] == s[:5]) for s in said) for w in mine)
+        size = len(mine) if whole else len([w for w in said if w not in _SMALL])
+        if size and hit * 2 >= size:
+            best.append((hit / size, hit, i))
+    best.sort(reverse=True)
+    return best[0][2] if best and (len(best) == 1 or best[0][:2] > best[1][:2]) else None
+
+
+def asks(text):
+    """"Is the report done?" is a question, not news."""
+    return bool(re.match(r"\W*(is|are|did|was|have i|when|what|how|kya|क्या)\b", text or "", re.I))
+
+
 def wants_break(text):
     return len(tokens(text)) <= 6 and has(text, "break", "rest", "a break", "ब्रेक", "आराम", "aaram", "ಬ್ರೇಕ್", "ವಿರಾಮ", "ವಿಶ್ರಾಂತಿ")
 
@@ -361,6 +404,29 @@ PHRASES = {
     "due_item": ("{title}, due", "{title}, देना है", "{title}, ಕೊಡಬೇಕು"),
     "day_due": ("{title} is due today, so let's start with that.", "{title} आज ही देना है, तो पहले वही करें।",
                 "{title} ಇಂದೇ ಕೊಡಬೇಕು, ಅದನ್ನೇ ಮೊದಲು ಮಾಡೋಣ."),
+    "day_busy": ("It's a full day, so let's take one thing at a time.", "आज काफ़ी काम है, तो एक-एक करके करते हैं।",
+                 "ಇಂದು ತುಂಬಾ ಕೆಲಸ ಇದೆ, ಒಂದೊಂದಾಗಿ ಮಾಡೋಣ."),
+    "day_free": ("Hi {name}! Your day is free. What's one thing you'd like to get done?",
+                 "नमस्ते {name}! आज का दिन खाली है। कौन सा एक काम करना चाहेंगे?",
+                 "ನಮಸ್ಕಾರ {name}! ಇಂದು ಬಿಡುವಿದೆ. ಯಾವ ಒಂದು ಕೆಲಸ ಮಾಡಲು ಇಷ್ಟ?"),
+    "listed": ("Got it. On your list: {items}.", "ठीक है। सूची में डाल दिया: {items}।", "ಸರಿ. ಪಟ್ಟಿಗೆ ಸೇರಿಸಿದೆ: {items}."),
+    "ask_events": ("Shall I put {items} on your calendar?", "{items} कैलेंडर में डाल दूँ?", "{items} ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಸೇರಿಸಲೇ?"),
+    "events_added": ("Done. I've added {items}.", "हो गया। {items} जोड़ दिया।", "ಆಯಿತು. {items} ಸೇರಿಸಿದೆ."),
+    "ticked": ("Nice, {title} is done. {left} left today.", "बढ़िया, {title} हो गया। आज {left} बाकी हैं।",
+               "ಚೆನ್ನಾಗಿದೆ, {title} ಮುಗಿಯಿತು. ಇಂದು {left} ಬಾಕಿ."),
+    "all_done": ("{title} is done, and that's everything for today. Well done!", "{title} हो गया, और आज का सब काम पूरा। शाबाश!",
+                 "{title} ಮುಗಿಯಿತು, ಇಂದಿನ ಎಲ್ಲಾ ಕೆಲಸ ಆಯಿತು. ಶಭಾಷ್!"),
+    "which_done": ("Which one did you finish?", "कौन सा काम पूरा हुआ?", "ಯಾವ ಕೆಲಸ ಮುಗಿಯಿತು?"),
+    "offer_todo": ("{name}, next on your list: {title}. Shall we do it now?", "{name}, सूची में अगला: {title}। अभी करें?",
+                   "{name}, ಪಟ್ಟಿಯಲ್ಲಿ ಮುಂದಿನದು: {title}. ಈಗ ಮಾಡೋಣವೇ?"),
+    "drift": ("Still on {title}? Come back when you're ready, or say you need a break.",
+              "अभी भी {title} पर हैं? जब तैयार हों लौट आइए, या कहिए कि आराम चाहिए।",
+              "ಇನ್ನೂ {title} ಮಾಡುತ್ತಿದ್ದೀರಾ? ಸಿದ್ಧವಾದಾಗ ಬನ್ನಿ, ಅಥವಾ ವಿರಾಮ ಬೇಕು ಎಂದು ಹೇಳಿ."),
+    "back": ("Welcome back. I paused the timer: {minutes} minutes left.", "फिर से स्वागत है। मैंने टाइमर रोक दिया था: {minutes} मिनट बाकी।",
+             "ಮತ್ತೆ ಸ್ವಾಗತ. ಟೈಮರ್ ನಿಲ್ಲಿಸಿದ್ದೆ: {minutes} ನಿಮಿಷ ಬಾಕಿ."),
+    "recap": ("You finished {done} of {n} things today. The rest can wait for tomorrow.", "आज आपने {n} में से {done} काम पूरे किए। बाकी कल देखेंगे।",
+              "ಇಂದು {n} ರಲ್ಲಿ {done} ಕೆಲಸ ಮುಗಿಸಿದ್ದೀರಿ. ಉಳಿದದ್ದು ನಾಳೆ ನೋಡೋಣ."),
+    "reopened": ("Okay, {title} is back on your list.", "ठीक है, {title} फिर से सूची में है।", "ಸರಿ, {title} ಮತ್ತೆ ಪಟ್ಟಿಯಲ್ಲಿದೆ."),
     "ask_dates": ("I read it and found {n} dates. {items}. Shall I put them all on your calendar?",
                   "मैंने पढ़ लिया। इसमें {n} तारीखें हैं। {items}। सब कैलेंडर में डाल दूँ?",
                   "ಓದಿದೆ. ಇದರಲ್ಲಿ {n} ದಿನಾಂಕಗಳಿವೆ. {items}. ಎಲ್ಲವನ್ನೂ ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಸೇರಿಸಲೇ?"),
@@ -438,6 +504,16 @@ SCREEN = {   # short words drawn on the LCD
     "tired": ("tired", "थकान", "ಸುಸ್ತು"), "forgot": ("forgot", "भूल गया", "ಮರೆತೆ"),
     "count": ("{done} of {total} done", "{total} में से {done} पूरे", "{total} ರಲ್ಲಿ {done} ಆಯಿತು"),
     "date_ok": ("Due {due}?", "{due} तक?", "{due} ಒಳಗೆ?"),
+    "due_short": ("Due", "आज", "ಇಂದು"),
+    "look_due": ("Deadline day", "आज जमा करना है", "ಇಂದು ಕೊನೆಯ ದಿನ"), "look_busy": ("Busy day", "व्यस्त दिन", "ಬಿಡುವಿಲ್ಲದ ದಿನ"),
+    "look_learn": ("Learning day", "सीखने का दिन", "ಕಲಿಕೆಯ ದಿನ"), "look_free": ("Free day", "खाली दिन", "ಬಿಡುವಿನ ದಿನ"),
+    "look_done": ("All done!", "सब हो गया!", "ಎಲ್ಲಾ ಆಯಿತು!"), "look_plain": ("Today", "आज", "ಇಂದು"),
+    "one_thing": ("One small thing?", "एक छोटा काम?", "ಒಂದು ಸಣ್ಣ ಕೆಲಸ?"),
+    "do_code": ("coding", "कोडिंग", "ಕೋಡಿಂಗ್"), "do_write": ("writing", "लिखना", "ಬರವಣಿಗೆ"), "do_read": ("reading", "पढ़ना", "ಓದು"),
+    "do_learn": ("learning", "सीखना", "ಕಲಿಕೆ"), "do_meeting": ("in a meeting", "मीटिंग में", "ಮೀಟಿಂಗ್‌ನಲ್ಲಿ"),
+    "do_fun": ("taking it easy", "आराम", "ವಿಶ್ರಾಂತಿ"), "minutes": ("{n} min", "{n} मिनट", "{n} ನಿಮಿಷ"),
+    "paused": ("Paused", "रुका हुआ", "ನಿಲ್ಲಿಸಿದೆ"), "still_on": ("Still on {title}?", "{title} चल रहा है?", "{title} ಮಾಡುತ್ತಿದ್ದೀರಾ?"),
+    "add_events": ("Add {n} events?", "{n} event जोड़ूँ?", "{n} event ಸೇರಿಸಲೇ?"),
     "all_dates": ("Add all {n} dates?", "सभी {n} तारीखें जोड़ूँ?", "ಎಲ್ಲಾ {n} ದಿನಾಂಕ ಸೇರಿಸಲೇ?"),
     "dates_done": ("{n} dates added", "{n} तारीखें जोड़ीं", "{n} ದಿನಾಂಕ ಸೇರಿಸಿದೆ"),
     "more": ("+{n} more", "+{n} और", "+{n} ಇನ್ನೂ"),
