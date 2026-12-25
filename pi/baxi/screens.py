@@ -74,6 +74,21 @@ def write(d, xy, text, size, fill=WHITE):
         x += font(s, size).getlength(t)
 
 
+def day_row(d, y, clock, title, colour):
+    """One line of the day: the time in the person's colour, then what it is."""
+    left = 16
+    if clock:
+        x = left
+        for s, t in runs(clock):
+            d.text((x, y), t, font=font(s, 20), fill=colour, anchor="ls")
+            x += font(s, 20).getlength(t)
+        left = max(x + 12, 114)
+    text, size = fit(title if can_draw(title) else "Your event", 22, W - 12 - left, 1)
+    for s, t in runs(text[0]):
+        d.text((left, y), t, font=font(s, size), fill=WHITE, anchor="ls")
+        left += font(s, size).getlength(t)
+
+
 def fit(text, size, max_width, max_lines):
     """Wraps text, shrinking it until it fits. Cuts with ... only at the smallest size."""
     while True:
@@ -193,6 +208,13 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
             y = block(d, screen["title"] if can_draw(screen["title"]) else "Your next task", 150, 24, 1)
             if screen.get("due"):
                 block(d, label("due", lang, due=screen["due"]), y + 2, 20, 1, GREY)
+    elif kind == "today":                  # the day's events; wide eyes when something is due
+        eyes(img, "surprised" if screen.get("urgent") else "happy", state, openness, look, t, (W / 2, 38), 0.36, mine)
+        write(d, (W / 2, 96), screen["day"], 26, mine)
+        for i, (clock, title) in enumerate(screen["items"][:3]):
+            day_row(d, 134 + i * 34, clock, title, mine)
+        if len(screen["items"]) > 3:
+            write(d, (W / 2, 229), label("more", lang, n=len(screen["items"]) - 3), 16, GREY)
     elif kind == "reminder":               # an event is about to start, with the minutes left
         minutes = max(0, math.ceil(screen["left"] / 60))
         eyes(img, "surprised", "idle", openness, look, t, (W / 2, 40), 0.36, mine)
@@ -219,6 +241,8 @@ def samples(lang=EN):
         "6_working": {"kind": "working", "what": "reading"},
         "7_clock": {"kind": "clock", "now": dt.datetime(2030, 1, 7, 16, 25), "title": task[0], "due": task[1]},
         "8_reminder": {"kind": "reminder", "title": "Project review with Prof. Rao", "left": 1190},
+        "9_today": {"kind": "today", "day": {EN: "Today", HI: "आज", KN: "ಇಂದು"}[lang], "urgent": True,
+                    "items": [("10 AM", "Lab quiz"), ("2:30 PM", "Project meeting"), ("5 PM", task[0])]},
     }
 
 
@@ -226,7 +250,7 @@ if __name__ == "__main__":
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "screens")
     out.mkdir(parents=True, exist_ok=True)
     languages = [x for x in (EN, HI, KN) if screen_language(x) == x]
-    sheet = Image.new("RGB", (8 * 330 + 10, len(languages) * 250 + 10), (90, 90, 90))
+    sheet = Image.new("RGB", (len(samples()) * 330 + 10, len(languages) * 250 + 10), (90, 90, 90))
     for row, lang in enumerate(languages):
         for col, (name, s) in enumerate(samples(lang).items()):
             picture = render({**s, "lang": lang}, t=1.0)
@@ -236,7 +260,7 @@ if __name__ == "__main__":
     sheet.save(out / "all_screens.png")
     from .config import COLOURS
     trio = [("Afreen", "DBMS assignment", "Friday"), ("Abhishek", "Internship form", "Monday"), ("Akshay", "Physics lab report", "tomorrow")]
-    sheet = Image.new("RGB", (8 * 330 + 10, 3 * 250 + 10), (90, 90, 90))
+    sheet = Image.new("RGB", (len(samples()) * 330 + 10, 3 * 250 + 10), (90, 90, 90))
     for row, (name, title, due) in enumerate(trio):
         for col, s in enumerate(samples().values()):
             own = {"name": name, "title": title, "due": due} if s["kind"] == "greeting" else {}
