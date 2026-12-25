@@ -102,3 +102,9 @@ def test_yes_with_the_action_is_a_yes_only_to_that_action(said):
 @pytest.mark.parametrize("said", ["yes add milk", "yes but add milk", "हाँ मत डालो", "don't add it", "add it", "yes, add it?"])
 def test_the_action_alone_or_anything_more_is_not_a_yes(said):
     assert words.answer(said, strict=True, doing="add") != "yes"
+
+
+@pytest.mark.parametrize("said,yes", [("What should I do now?", True), ("what's next", True), ("What do I do first?", True), ("अब क्या करूँ?", True), ("ab kya karu", True),
+                                      ("ಈಗ ಏನು ಮಾಡಲಿ?", True), ("what should I do about my friend", False), ("What can I cook tonight?", False)])
+def test_asking_what_to_do_now(said, yes):
+    assert words.what_now(said) is yes
