@@ -894,3 +894,281 @@ class Assistant:
         at, events = self.booked.get(self.person, (-1e9, []))
         return events if self.clock() - at < 900 else []
 
+    def _just_booked(self, events):
+        self.booked[self.person] = (self.clock(), events)
+
+    def _move(self, text, title, lang, moves=None):
+        """"I said the 26th, not today": moves events Baxi just added, or one they name. Read out first, and only after a clear yes."""
+        recent, calendar = self._recent(), self.calendars.get(self.person)
+        moves = moves or (self.brain.moves(text, lang, recent) if recent else [])
+        if not moves and title:
+            try:
+                found = calendar.find_coming(title, self.now())
+            except Exception as e:
+                return self._google_trouble(e, lang)
+            events = []
+            for e in found:
+                start, ends = calendar_voice.starts(e)[0], e.get("end", {}).get("dateTime")
+                long = (dt.datetime.fromisoformat(ends.replace("Z", "+00:00")) - start).total_seconds() // 60 if ends else 30
+                if not e.get("recurringEventId") and not e.get("attendees"):      # one event of their own, nobody else's plans
+                    events.append({"title": calendar_voice.name(e), "start": start, "minutes": max(5, int(long))})
+            moves = self.brain.moves(text, lang, events) if events else []
+        if not moves:
+            return self._line("move_which", lang)
+        if any(start <= self.now() for _, start in moves):
+            return self._line("past_time", lang)
+        shown = screen_language(lang)
+        self._set("confirm_move", self.s.confirm_wait, lang=lang, moves=moves)
+        self._show({"kind": "confirm", "question": words.label("move_event", shown, title=moves[0][0]["title"]) if len(moves) == 1
+                    else words.label("move_events", shown, n=len(moves)), "times": [say_time(x, self.today(), shown) for _, x in moves]})
+        return self._line("ask_move", lang, items=self._moves(moves, lang))
+
+    def _moves(self, moves, lang):
+        return "; ".join(say("move_item", lang, title=e["title"], old=say_time(e["start"], self.today(), lang),
+                             new=say_time(start, self.today(), lang)) for e, start in moves)
+
+    def _do_move(self, lang):
+        """After a clear yes: adds the new time first, and removes the old one only if that worked, so nothing is ever lost."""
+        moves, calendar = self.ctx["moves"], self.calendars.get(self.person)
+        self._idle()
+        if not self.alone() or not calendar:
+            return self._line("not_changed", lang)
+        done = []
+        try:
+            for event, start in moves:
+                title = event["title"].replace("|", " ")
+                old = calendar.find_day(event["start"].date(), title, f"{event['start']:%H:%M}")
+                if len(old) == 1 and calendar.add(f"{title}|{start:%Y-%m-%d %H:%M}|{event['minutes']}", self.now())[0] and calendar.delete_selected(old[0])[0]:
+                    done.append((event, start))
+        except Exception as e:
+            print("Calendar problem:", type(e).__name__)
+        kept = [e for e in self._recent() if not any(e is x for x, _ in done)]
+        self._just_booked(kept + [{**e, "start": start} for e, start in done])
+        self.jobs.put(("events", self.person))
+        if len(done) < len(moves):
+            return self._line("move_part", lang, "sad")
+        self.store.log(self.person, "calendar:move")
+        self._show({"kind": "done", "text": words.label("moved", screen_language(lang))}, 8)
+        return self._line("moved", lang, "happy", items=self._moves(done, lang))
+
+    def _on_day(self, day, events, lang):
+        """Everything on one day: what's in their calendars, and the tasks due then."""
+        shown, when = screen_language(lang), say_day(day, self.today(), lang)
+        due = [t["title"] for t in self.store.open_tasks(self.person) if t["deadline"] == day.isoformat()]
+        items = [self._event(e, lang) for e in events[:8]] + [say("due_item", lang, title=t) for t in due]
+        if not items:
+            return self._line("no_events", lang, when=when)
+        self._idle()
+        self._show_day([self._item(e, shown) for e in events] + [(words.label("due_short", shown), t) for t in due], day)
+        return self._line("events_on", lang, when=when[0].upper() + when[1:], items="; ".join(items))
+
+    def _whats_on(self, day, tasks, lang):
+        """"Do I have any work tomorrow?" It never says nothing is on without looking in their calendars."""
+        calendar = self.calendars.get(self.person)
+        look = lambda d: calendar.find_day(d, everything=True) if calendar else []
+        try:
+            if day and day != self.today():
+                return self._on_day(day, look(day), lang)
+            events = [e for e in look(self.today()) if calendar_voice.starts(e)[1] or calendar_voice.starts(e)[0] >= self.now()]
+            if not events and not tasks and calendar:      # nothing left today: say what tomorrow brings
+                tomorrow = self.today() + dt.timedelta(days=1)
+                line = self._on_day(tomorrow, look(tomorrow), lang)
+                line.text = say("no_events", lang, when=say_day(self.today(), self.today(), lang)) + " " + line.text
+                return line
+        except Exception as e:
+            return self._google_trouble(e, lang)
+        if not tasks:
+            return self._on_day(self.today(), events, lang) if events else self._line("no_tasks", lang, "happy")
+        self._idle()
+        self._show_board(20)
+        self.named = (self.person, tasks[0]["id"], self.clock())
+        line = self._line("tasks", lang, n=len(tasks), title=tasks[0]["title"])
+        if events:
+            line.text = self._on_day(self.today(), events, lang).text + " " + line.text
+        return line
+
+    def _ask_add(self, got, lang, text=""):
+        shown = screen_language(lang)
+        days = dates.find_days(text, self.today()) if text and not words.corrects(text) else []
+        if 2 <= len(days) <= 5 and got["start"].date() in days:          # "on the 26th and 29th": one on each day
+            events = [e for e in ({**got, "start": dt.datetime.combine(d, got["start"].timetz())} for d in days) if e["start"] > self.now()]
+            self._set("confirm_events", self.s.confirm_wait, lang=lang, events=events)
+            self._show({"kind": "confirm", "question": words.label("add_events", shown, n=len(events)),
+                        "times": [say_time(e["start"], self.today(), shown) for e in events]})
+            return self._line("ask_events", lang, items="; ".join(self._when(e, lang) for e in events))
+        self._set("confirm_add", self.s.confirm_wait, lang=lang, **got)
+        self._show({"kind": "confirm", "question": words.label("add_event", shown, title=got["title"],
+                                                               when=say_time(got["start"], self.today(), shown))})
+        return self._line("ask_add", lang, title=got["title"], minutes=got["minutes"],
+                          when=say_time(got["start"], self.today(), lang, full=True))
+
+    def _event(self, event, lang):
+        start, all_day = calendar_voice.starts(event)
+        return calendar_voice.name(event) + ("" if all_day else ", " + say_clock(start, lang))
+
+    def _ask_delete(self, event, lang):
+        start, all_day = calendar_voice.starts(event)
+        when = lambda x: say_day(start.date(), self.today(), x) if all_day else say_time(start, self.today(), x)
+        shown, title = screen_language(lang), calendar_voice.name(event)
+        self._set("confirm_delete", self.s.confirm_wait, lang=lang, event=event, title=title)
+        self._show({"kind": "confirm", "question": words.label("delete_event", shown, title=title, when=when(shown))})
+        line = self._line("ask_delete", lang, title=title, when=when(lang))
+        note = " ".join(t for t, on in (("Only this one will be removed, not the whole series.", event.get("recurringEventId")),
+                                        ("The guests may be told.", event.get("attendees"))) if on)
+        line.text = f"{self.brain.ai.translate(note, lang)} {line.text}".strip()
+        return line
+
+    def _google_trouble(self, error, lang):
+        from .gcal import failure_message
+        print("Calendar problem:", type(error).__name__)
+        return Line(self.brain.ai.translate(failure_message(error), lang), lang, "sad", person=self.person or "")
+
+    def _change_calendar(self, lang):
+        """After a clear yes: does exactly what was read out, once."""
+        c, mode, calendar = self.ctx, self.mode, self.calendars.get(self.person)
+        self._idle()
+        if not self.alone() or not calendar:
+            return self._line("not_changed", lang)
+        if mode == "confirm_add":
+            ok, sentence = calendar.add(f"{c['title']}|{c['start']:%Y-%m-%d %H:%M}|{c['minutes']}", self.now())
+            line = self._line("booked", lang, "happy", title=c["title"], when=say_time(c["start"], self.today(), lang))
+        else:
+            ok, sentence = calendar.delete_selected(c["event"])
+            line = self._line("event_deleted", lang, "happy", title=c["title"])
+        if ok:
+            if mode == "confirm_add":
+                self._just_booked([{k: c[k] for k in ("title", "start", "minutes")}])
+            self.store.log(self.person, "calendar:" + mode[8:])
+            self.jobs.put(("events", self.person))
+            return line
+        return Line(self.brain.ai.translate(sentence, lang), lang, "sad", person=self.person)
+
+    def remind(self, person, event, minutes):
+        """20 and 5 minutes before an event. Returns False if it can't be said privately now."""
+        with self.lock:
+            if person != self.person or not self.alone():
+                return False
+            self.flash = ({"kind": "reminder", "title": event["title"], "starts": event["start"].timestamp()}, self.clock() + 60)
+            if self.activity.now()[0] == "meeting":
+                return True                                # on the screen only
+            self._announce("remind" if minutes else "remind_now", emotion="surprised", title=event["title"], minutes=minutes)
+            return True
+
+    def help_pressed(self):
+        """The optional button on the robot. It asks; it never contacts anyone."""
+        with self.lock:
+            if self.person:
+                self._announce("help_button", emotion="love")
+
+    def new_chat(self):
+        with self.lock:
+            if self.alone():
+                self.history.pop(self.person, None)
+                self._idle()
+
+    # ------------------------------------------------------------- photos and documents ---
+    def notice(self, data, mime, name=""):
+        """A photo, PDF or Word file from the laptop. Reading happens in the background, on the Pi."""
+        with self.lock:
+            lang = self.lang()
+            if not self.person:
+                return self._line("who", lang)
+            if not self.alone():
+                return self._line("company" if self.company else "who", lang)
+            if self.busy.get(self.person) == "reading":
+                return self._line("doc_reading", lang)
+            self.busy[self.person] = "reading"
+            if self.mode == "idle":
+                self._show({"kind": "face"})               # which turns into "reading your page..."
+            said, at = self.said
+            wanted = said if said and self.clock() - at < 180 else ""
+            self.jobs.put(("notice", self.person, data, mime, lang, name, wanted))
+            return self._line("notice_wait", lang, "happy")
+
+    def _check_date(self, info, lang):
+        """Always checks the date aloud before saving it."""
+        if info.get("dates") and self.calendars.get(self.person):
+            n, shown = len(info["dates"]), screen_language(lang)
+            self._set("confirm_dates", 180, lang=lang, info=info)
+            self._show({"kind": "confirm", "question": words.label("all_dates", shown, n=n)})
+            self._announce("ask_dates", lang, "happy", n=n, items="; ".join(self._dated(x, lang) for x in info["dates"]))
+            return
+        self._set("confirm_date", 180, lang=lang, info=info)
+        if info["deadline"]:
+            shown = screen_language(lang)
+            self._show({"kind": "confirm", "question": words.label("date_ok", shown, due=self._full(info, shown))})
+            self._announce("notice_date", lang, "happy", summary=info["summary"], due=self._full(info, lang))
+            if self.calendars.get(self.person):
+                self.outbox[-1].text += " " + say("also_calendar", lang)
+        else:
+            self._announce("notice_no_date", lang, "neutral", summary=info["summary"])
+
+    def _dated(self, item, lang):
+        when = say_day(item["day"], self.today(), lang, full=True)
+        return f"{item['title']}, {when}" + (f", {say_clock(dt.datetime.combine(item['day'], item['time']), lang)}" if item["time"] else "")
+
+    def _save_dates(self, lang):
+        """After a clear yes: every date goes on the calendar, and the page becomes one task."""
+        info, calendar = self.ctx["info"], self.calendars.get(self.person)
+        first = next((x for x in info["dates"] if x["day"] == info["deadline"]), info["dates"][0])
+        self._set("idle")
+        results = [calendar.add(f"{x['title'].replace('|', ' ')}|{x['day']} {x['time'] or dt.time(9):%H:%M}|30", self.now())[0]
+                   for x in info["dates"]]
+        task_id = self.store.add_task(self.person, first["title"], "form" if info["is_form"] else "work",
+                                      about=info["summary"] + " Needs: " + "; ".join(info["needs"]), deadline=first["day"].isoformat(),
+                                      language=lang, due_time=f"{first['time']:%H:%M}" if first["time"] else None)
+        self.store.update(task_id, draft={"needs": info["needs"]}, on_calendar=int(all(results)))
+        self.pages[task_id] = info.get("page", "")
+        self._added(task_id, lang)
+        self.store.log(self.person, "calendar:add")
+        self.jobs.put(("events", self.person))
+        if not all(results):
+            return self._line("dates_some", lang, "sad", done=sum(results), n=len(results))
+        self._show({"kind": "done", "text": words.label("dates_done", screen_language(lang), n=len(results))}, 8)
+        return self._line("dates_added", lang, "happy", n=len(results), title=first["title"])
+
+    def _full(self, info, lang):
+        """The whole date, and the time if the page gave one, so a wrong one is noticed."""
+        if info["time"]:
+            return say_time(dt.datetime.combine(info["deadline"], info["time"]), self.today(), lang, full=True)
+        return say_day(info["deadline"], self.today(), lang, full=True)
+
+    def _save_notice(self, deadline, lang, to_calendar=False):
+        info = self.ctx["info"]
+        self._set("idle")
+        clock = info["time"] if deadline else None
+        task_id = self.store.add_task(self.person, info["title"], "form" if info["is_form"] else "work",
+                                      about=info["summary"] + " Needs: " + "; ".join(info["needs"]),
+                                      deadline=deadline.isoformat() if deadline else None, language=lang,
+                                      due_time=f"{clock:%H:%M}" if clock else None)
+        self.store.update(task_id, draft={"needs": info["needs"]})
+        self.pages[task_id] = info.get("page", "")
+        line = self._added(task_id, lang)
+        calendar = self.calendars.get(self.person) if to_calendar and deadline else None
+        if calendar:
+            ok, _ = calendar.add(f"{info['title'].replace('|', ' ')} due|{deadline} {clock or dt.time(17):%H:%M}|30", self.now())
+            if ok:
+                self.store.update(task_id, on_calendar=1)
+            line.text += " " + say("on_calendar" if ok else "not_booked", lang)
+        return line
+
+    def _document(self, text, lang):
+        """Anything asked about the file they shared."""
+        doc = self.documents.get(self.person)
+        if not doc:
+            return self._line("doc_reading" if self.busy.get(self.person) == "reading" else "doc_none", lang)
+        if words.asks_received(text):                      # Baxi knows this for certain, so no AI is needed
+            return self._line("doc_have", lang, "happy", title=doc["name"])
+        line = self._line("doc_have", lang, "happy", title=doc["name"])
+        line.text = self.brain.about_document(doc, text, lang)
+        return line
+
+    def _forget_task(self, lang):
+        task = self.store.task(self.ctx["task_id"])
+        self._idle()
+        self.store.forget(task["id"])
+        line = self._line("forgotten", lang)
+        if task["on_calendar"]:
+            line.text += " " + say("event_stays", lang)
+        return line
+
