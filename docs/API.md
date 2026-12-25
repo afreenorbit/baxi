@@ -6,6 +6,7 @@ The Pi listens on port 5000. Every route except `/health` needs the header `X-Ba
 | Route | Send | Get back |
 | --- | --- | --- |
 | `POST /seen` | `{"names": ["Afreen"], "unknown": 0}` | `{"person": "Afreen"}` |
+| `POST /activity` | `{"kind": "code", "still": 3}`. `kind` is one of `code write read learn meeting fun other`; `still` is seconds without a key or mouse | 204 |
 | `POST /talk` | WAV, 0.3 to 120 seconds | Voice |
 | `POST /text` | Plain text | Voice |
 | `POST /notice` | JPG, PNG, PDF or Word, up to 40 MB. Optional header `X-File-Name` | Voice |
@@ -23,7 +24,7 @@ The Pi listens on port 5000. Every route except `/health` needs the header `X-Ba
 (what it says), `X-Emotion` and `X-Language`. If speech fails, the body is empty and the headers still arrive.
 
 The laptop page uses the same routes through `http://localhost:8765/api/...`. `talk_app.py` adds the key. It
-refuses requests from other websites, so none can press YES for you, and it doesn't pass on `/seen`.
+refuses requests from other websites, so none can press YES for you, and it doesn't pass on `/seen` or `/activity`.
 
 Try it on the Pi:
 

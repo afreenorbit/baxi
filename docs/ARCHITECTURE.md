@@ -5,6 +5,7 @@ LAPTOP                                      RASPBERRY PI                        
 webcam -> face_to_pi.py --- names --------> /seen ---+
              (n key) ------ notice photo -> /notice  |
                                                      v
+activity.py (optional) ---- one word -----> /activity
 browser page <-> talk_app.py -- voice ----> /talk -> assistant.py <-> brain.py -> Sarvam AI
   mic, speaker,             <-- voice ----- /events    |   |   |
   live screen               <-- picture --- /screen    |   |   +--> mailer.py, gcal.py
@@ -34,6 +35,8 @@ One lock protects the shared state. The display only reads it.
 | `confirm_send`, `confirm_book` | A clear yes | Sends or books, then `idle` |
 | `choose_event` | Which of several events | `confirm_delete` |
 | `confirm_add`, `confirm_delete`, `confirm_forget` | A clear yes | Changes the calendar or removes the task |
+| `confirm_events` | A clear yes to several events | Adds them |
+| `which_done`, `ticked` | Which task you finished; or "no" to put it back | `idle` |
 | `working` | The timer, "done" or "stop" | `check_done` |
 | `check_done` | "Did you finish?" | `idle` or `offered` |
 | `why` | One of four reasons | `offered`, with a smaller step |

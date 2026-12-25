@@ -23,6 +23,10 @@ Real email is off until `BAXI_SEND_EMAIL=on`.
   face alone takes up to 4 seconds to do the same, because turning your head can also look "Unknown".
 - **Faces:** pictures stay on the laptop. The Pi gets names and a count of unknown people. Get everyone's
   permission before training on their face.
+- **What you're doing on the laptop:** off unless you start `laptop/activity.py`. It looks at the name of the window in front, turns it into
+  one word there (`code`, `write`, `read`, `learn`, `meeting`, `fun`, `other`) and forgets the name. The Pi gets that word and how long nothing
+  was touched. No pictures of the screen, no names, no typing. Baxi keeps only the current word, in memory, and drops it when you leave; if you drift
+  during a session it notes the time, not what you were doing. None of it goes to Sarvam.
 - **Notices, speech and drafts** go to Sarvam when `BAXI_AI=sarvam`. Tell people that.
 - **Shared files** go to Sarvam, which may keep them for up to 8 days. Baxi keeps only the words, in memory, until it restarts.
 - **The diary** (water, mood, notes) stays on the Pi, and only its owner can open it.
