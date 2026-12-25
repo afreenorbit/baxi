@@ -19,7 +19,7 @@ Every screen changes to match the person it recognises: their name, tasks, langu
 5. **If you put it off twice, it asks why** (too big, confusing, tired or forgot) and offers a smaller step.
 
 It also reads PDFs, Word files and photos, puts every deadline in them on your calendar after a yes, answers questions about
-them, adds and deletes calendar events by voice, shows you your day when you sit down, reminds you before events, chats, and keeps a small private diary of water, mood and breaks.
+them, adds and deletes calendar events by voice, keeps your list for the day, starts each day with a different screen, notices when you drift or leave, reminds you before events, chats, and keeps a small private diary of water, mood and breaks.
 
 ## What runs where
 
@@ -27,6 +27,7 @@ them, adds and deletes calendar events by voice, shows you your day when you sit
 | --- | --- |
 | Tasks, reminders, timers, screens, Sarvam AI, email, calendar | **Face recognition** with the laptop webcam, because the Pi camera isn't working |
 | LCD and presence sensor | Microphone and speaker, passed straight to and from the Pi |
+| Your day, sessions, noticing when you drift | Optional: one word about what you're doing, such as "code" or "fun" |
 
 The laptop sends the Pi names, not pictures. The only files sent are pages you choose to show Baxi.
 
@@ -54,7 +55,8 @@ in a file called `.env` in this folder, then:
 ```
 
 It spends Sarvam credits, up to about ₹5 (`--rupees` changes that). Emails are never really sent from here.
-To see the screens change between people, type a name such as `Akshay` in the same window and press Enter.
+To see the screens change, type one of these in the same window and press Enter: a name such as `Akshay`, `nobody`, `doing fun 60`,
+or `day 2030-01-07 09:00` to jump ahead.
 
 To check every Sarvam product (about ₹1.30): `.\.venv\Scripts\python check_sarvam.py`
 
