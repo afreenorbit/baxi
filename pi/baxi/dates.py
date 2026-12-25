@@ -60,8 +60,26 @@ _ENGLISH_MONTHS = {m[:n] for m in ("january february march april may june july a
                    for n in (3, len(m))} | {"sept"}
 
 
+_EACH = re.compile(r"(?<![\d:./-])(\d{1,2})(?:st|nd|rd|th)\b")                                    # "26th and 29th", "26 और 29 तारीख"
+_PAIR = re.compile(r"(?<!\d)(\d{1,2})\s*(?:,|and|aur|mattu|और|ಮತ್ತು)\s*\d{1,2}\s*(?:वीं|ನೇ|th)?\s*(?:तारीख|तारिख|tareekh|tarikh|ತಾರೀಖ|ತಾರೀಕ)")
+
+
 def find_day(text, today):
     """The one day this text names, or None if it names none or several. A date wins over a weekday."""
+    dates, near = _named(text, today)
+    found = dates or near
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def find_days(text, today):
+    """Every day this text names, soonest first: "on the 26th and 29th"."""
+    dates, near = _named(text, today)
+    clean = _clean(text)
+    return sorted(dates | near | {_next_date(int(n), today) for n in _EACH.findall(clean) + _PAIR.findall(clean)
+                                  if not any(d.day == int(n) for d in dates)} - {None})
+
+
+def _named(text, today):
     text, dates, near = _clean(text), set(), set()
     dates |= {_date(int(y), int(m), int(d)) for y, m, d in _ISO.findall(text)}
     text = _ISO.sub(" ", text)
@@ -92,8 +110,7 @@ def find_day(text, today):
                 day = _date(year or today.year, n, number)
                 dates.add(_date(today.year + 1, n, number) if day and not year and day < today else day)
     dates.discard(None)
-    found = dates or near
-    return found.pop() if len(found) == 1 else None
+    return dates, near
 
 
 def names_a_day(text):
