@@ -149,23 +149,62 @@ Baxi rings -> you press Answer -> the page asks Baxi for a one-time address -> B
 
 ## Your own phone
 
-Sarvam bills this by use, from your credits: ₹59 for a number for 30 days as a launch offer (the standard price is ₹159), ₹3.50 a started minute, and ₹0.20 for each started 30 seconds on the line.
-All without GST. The number renews by itself every 30 days, at the standard price once the offer ends.
+Do [Set it up, once](#set-it-up-once) first. Then rent a number for Baxi to call from. It takes a few minutes, and there's no monthly plan:
+**Pay As You Go** is enough, even though the page says "Free plan".
 
-**To stop paying for the number,** release it before the date under **Renews At**: on [Phone numbers](https://indus.sarvam.ai/samvaad/deploy/phone-numbers),
-open **Sarvam Vobiz**, archive the number, then release it. Archiving alone may not stop the renewal, so check that it shows under **Released**.
-The button stops working then, and you can't count on getting the same number back.
+### What it costs
 
-1. In Voice Agents, open [Phone numbers](https://indus.sarvam.ai/samvaad/deploy/phone-numbers). Under **Rent from Sarvam**, press **Get started**.
-2. Choose **Individual** or **Business** and finish the identity check yourself. An individual needs a PAN or Aadhaar.
-3. Buy a number.
-4. Fill in `.env`:
+Everything comes out of your Sarvam credits, where 1 credit is ₹1. Prices are without GST and can change.
+
+| What | Price |
+| --- | --- |
+| The number | ₹59 for 30 days as a launch offer. The standard price is ₹159 |
+| Talking | ₹3.50 for each started minute |
+| The phone line | ₹0.20 for each started 30 seconds |
+| A call you don't pick up | Free |
+
+### 1. Get a number
+
+1. Open [Phone numbers](https://indus.sarvam.ai/samvaad/deploy/phone-numbers) in Voice Agents.
+2. Under **Rent from Sarvam**, press **Get started**.
+3. Choose **Individual** (PAN or Aadhaar) or **Business** (PAN and GST), and finish the identity check. The account's owner has to do this.
+4. Press **Buy number**. Any number in the list works and they cost the same. Numbers that start with +9180 are from Karnataka.
+5. Click the circle next to one, then **Buy number**. It should show as **Active**.
+
+### 2. Connect it to Baxi
+
+1. On the same page, open **Sarvam Vobiz** and press **View details**. Copy the **Connection ID**.
+2. Fill in `.env`:
 
 | In `.env` | What to put |
 | --- | --- |
-| `SARVAM_PHONE_CONNECTION` | Open **Sarvam Vobiz**, press **View details** and copy the **Connection ID** |
-| `SARVAM_PHONE_NUMBER` | The number you rented, like `+918012345678` |
-| `SARVAM_VOICE_VERSION` | The committed version to call with, like `2`. Empty means 1 |
-| `BAXI_PHONE_AFREEN` | Afreen's own cell phone, with the country code. For Akshay it's `BAXI_PHONE_AKSHAY`, and so on |
+| `SARVAM_PHONE_CONNECTION` | The Connection ID |
+| `SARVAM_PHONE_NUMBER` | The number you rented, with +91 and no spaces |
+| `SARVAM_VOICE_VERSION` | The agent's newest **Committed** version, only the number, like `2`. Empty means 1 |
+| `BAXI_PHONE_AFREEN` | Afreen's own cell phone, like `+919876543210`. For Akshay it's `BAXI_PHONE_AKSHAY`, and so on |
 
-Only put in someone's number if they agreed to be called. Restart Baxi after changing `.env`.
+Only put in someone's number if they agreed to be called. Never commit `.env`.
+
+### 3. Try it
+
+1. Restart Baxi: `python run_on_laptop.py --real --rupees 60`.
+2. Sit in front of it alone and press **Call my cell phone** under **Today**.
+
+| Problem | What to do |
+| --- | --- |
+| There's no button | Check that all the values above are filled in, that your number starts with +91, and that Baxi sees you alone |
+| "A call could cost ₹11.7..." | Start Baxi with a higher `--rupees` |
+| "Baxi called you a moment ago" | Wait 2 minutes |
+| "I can't call your phone right now" | Sarvam refused. Check the Connection ID, the version and your credits |
+| It says old things | You changed the agent. Commit it, then raise `SARVAM_VOICE_VERSION` |
+
+### Stop paying for the number
+
+It renews by itself every 30 days, at the standard price once the offer ends. The date is under **Renews At**. Before that day:
+
+1. Open **Sarvam Vobiz** on the Phone numbers page.
+2. Press **···** at the end of the number's row, then **Archive**.
+3. Open the **Archived** tab and release the number.
+4. Check that it shows under **Released**. Archiving alone may not stop the charge.
+
+**Call my cell phone** stops working then, and you may not get the same number back. Calls on the page keep working.

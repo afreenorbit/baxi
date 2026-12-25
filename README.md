@@ -19,6 +19,8 @@ Every screen changes to match the person it recognises: their name, tasks, langu
 5. **If you put it off twice, it asks why** (too big, confusing, tired or forgot) and offers a smaller step.
 
 It can also **call you** about a task you keep avoiding, with a Sarvam Voice Agent ([how to turn it on](docs/VOICE_AGENT.md)).
+Press **Call my cell phone** and it rings your real phone, tells you your day and sends you back to work
+([how to get a number](docs/VOICE_AGENT.md#your-own-phone)).
 
 It takes your viva: three spoken questions from your own document, with a score and one topic to revise.
 
@@ -34,6 +36,7 @@ them, adds and deletes calendar events by voice, keeps your list for the day, st
 | **Managed Agents** | Starts the work by itself: searches, writes, splits it into steps, picks free times |
 | **Document AI** | Reads assignments, notices and forms |
 | **Bulbul v4** | Speaks, and always asks before anything is booked or sent |
+| **Voice Agents** | Calls you about a task you avoid, on the page or on your own phone |
 | **105B Conversations, Translate** | Friendly talk, and calendar messages in your language |
 
 The page shows each of them working, live. More in [docs/SARVAM.md](docs/SARVAM.md).
