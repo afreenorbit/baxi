@@ -1,0 +1,245 @@
+"""Draws every LCD screen as a 320x240 picture. Pure drawing: no hardware and no decisions.
+
+A screen is a dict such as {"kind": "greeting", "name": "Afreen", "title": "...", "due": "..."}.
+Preview every screen on any computer:  python -m baxi.screens some_folder
+"""
+import datetime as dt
+import math
+import os
+import sys
+from functools import lru_cache
+from pathlib import Path
+
+from PIL import Image, ImageColor, ImageDraw, ImageFont, features
+
+from .face import EYE_COLOUR, H, W, draw_face
+from .words import EN, HI, KN, REASONS, label
+
+WHITE, GREY, GREEN, RED, DARK = (245, 245, 245), (165, 165, 165), (40, 170, 90), (200, 60, 55), (48, 48, 52)
+FONTS = {   # first file that exists wins; add your own with BAXI_FONT_LATIN / _DEVA / _KNDA
+    "latin": ["/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+              "C:/Windows/Fonts/NIRMALAB.TTF", "C:/Windows/Fonts/arialbd.ttf"],
+    "deva": ["/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf", "C:/Windows/Fonts/NIRMALAB.TTF"],
+    "knda": ["/usr/share/fonts/truetype/noto/NotoSansKannada-Bold.ttf", "C:/Windows/Fonts/NIRMALAB.TTF"],
+}
+
+
+@lru_cache(maxsize=None)
+def font_path(script):
+    options = [os.environ.get(f"BAXI_FONT_{script.upper()}", "")] + FONTS[script]
+    return next((p for p in options if p and Path(p).is_file()), None)
+
+
+@lru_cache(maxsize=None)
+def font(script, size):
+    path = font_path(script)
+    return ImageFont.truetype(path, size) if path else ImageFont.load_default(size)
+
+
+def script_of(ch):
+    return "deva" if "\u0900" <= ch <= "\u097f" else "knda" if "\u0c80" <= ch <= "\u0cff" else "latin"
+
+
+def can_draw(text):
+    """Hindi and Kannada letters join up. Without Raqm and a proper font they come out broken."""
+    scripts = {script_of(c) for c in text} - {"latin"}
+    return not scripts or (features.check("raqm") and all(font_path(s) for s in scripts))
+
+
+def screen_language(lang):
+    return lang if can_draw(label("yes", lang)) else EN
+
+
+def runs(text):
+    """'DBMS ಕೆಲಸ' -> [('latin', 'DBMS '), ('knda', 'ಕೆಲಸ')], so each part gets a font that has it."""
+    out = []
+    for ch in text:
+        s = out[-1][0] if out and (not ch.isalnum() and script_of(ch) == "latin" or ch in "\u200c\u200d") else script_of(ch)
+        if out and out[-1][0] == s:
+            out[-1][1] += ch
+        else:
+            out.append([s, ch])
+    return out
+
+
+def width(text, size):
+    return sum(font(s, size).getlength(t) for s, t in runs(text))
+
+
+def write(d, xy, text, size, fill=WHITE):
+    """One line, centred on x, with y as the baseline."""
+    x = xy[0] - width(text, size) / 2
+    for s, t in runs(text):
+        d.text((x, xy[1]), t, font=font(s, size), fill=fill, anchor="ls")
+        x += font(s, size).getlength(t)
+
+
+def fit(text, size, max_width, max_lines):
+    """Wraps text, shrinking it until it fits. Cuts with ... only at the smallest size."""
+    while True:
+        lines, line = [], ""
+        for word in text.split():
+            trial = f"{line} {word}".strip()
+            if line and width(trial, size) > max_width:
+                lines.append(line)
+                line = word
+            else:
+                line = trial
+        lines.append(line)
+        if len(lines) <= max_lines and all(width(x, size) <= max_width for x in lines):
+            return lines, size
+        if size <= 16:
+            lines = lines[:max_lines]
+            last = lines[-1]
+            while last and width(last + "...", size) > max_width:
+                last = last[:-1]
+            lines[-1] = last + "..."
+            return lines, size
+        size -= 2
+
+
+def block(d, text, top, size, max_lines, fill=WHITE, max_width=W - 24):
+    lines, size = fit(text, size, max_width, max_lines)
+    y = top
+    for ln in lines:
+        y += round(size * 1.25)
+        write(d, (W / 2, y), ln, size, fill)
+    return y
+
+
+def eyes(img, emotion, state, openness, look, t, centre, scale, colour):
+    small = draw_face(emotion, state, openness, look, t, colour).resize((round(W * scale), round(H * scale)), Image.LANCZOS)
+    # keep only the eyes, so the black around them doesn't cover the text
+    part = small.crop((0, round(small.height * 0.18), small.width, round(small.height * 0.82)))
+    img.paste(part, (round(centre[0] - part.width / 2), round(centre[1] - part.height / 2)))
+
+
+def tick(d, cx, cy, r):
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=GREEN)
+    d.line([(cx - r * .45, cy), (cx - r * .1, cy + r * .38), (cx + r * .5, cy - r * .35)], fill=WHITE,
+           width=max(4, round(r * .2)), joint="curve")
+
+
+def reason_icon(d, name, cx, cy, c):
+    if name == "too_big":              # a mountain
+        d.polygon([(cx - 30, cy + 18), (cx - 4, cy - 22), (cx + 22, cy + 18)], fill=c)
+        d.polygon([(cx + 2, cy + 18), (cx + 18, cy - 6), (cx + 34, cy + 18)], fill=tuple(int(v * .75) for v in c))
+    elif name == "confusing":
+        d.text((cx, cy), "?", font=font("latin", 46), fill=c, anchor="mm")
+    elif name == "tired":              # a moon and Zs
+        d.ellipse((cx - 26, cy - 20, cx + 14, cy + 20), fill=c)
+        d.ellipse((cx - 12, cy - 26, cx + 24, cy + 10), fill=DARK)
+        d.text((cx + 18, cy - 8), "z", font=font("latin", 22), fill=c, anchor="mm")
+        d.text((cx + 30, cy - 18), "z", font=font("latin", 16), fill=c, anchor="mm")
+    else:                              # forgot: an empty thought bubble
+        d.rounded_rectangle((cx - 28, cy - 20, cx + 28, cy + 10), 14, outline=c, width=4)
+        for i in (-12, 0, 12):
+            d.ellipse((cx + i - 3, cy - 8, cx + i + 3, cy - 2), fill=c)
+        d.ellipse((cx - 20, cy + 12, cx - 12, cy + 20), fill=c)
+
+
+def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t=0.0):
+    kind = screen["kind"]
+    mine = ImageColor.getrgb(screen["colour"]) if screen.get("colour") else EYE_COLOUR
+    if kind == "face":
+        return draw_face(emotion, state, openness, look, t, mine)
+    lang = screen_language(screen.get("lang", EN))
+    img = Image.new("RGB", (W, H), (0, 0, 0))
+    d = ImageDraw.Draw(img)
+    if kind == "greeting":
+        eyes(img, "happy" if state != "listening" else "neutral", state, openness, look, t, (W / 2, 40), 0.36, mine)
+        block(d, label("hi", lang, name=screen["name"]), 72, 34, 1, mine)
+        y = 122
+        if screen.get("title"):
+            y = block(d, screen["title"] if can_draw(screen["title"]) else "Your next task", y, 28, 2)
+        if screen.get("due"):
+            block(d, label("due", lang, due=screen["due"]), y + 4, 22, 1, GREY)
+    elif kind == "countdown":
+        left, total = max(0, screen["left"]), max(1, screen["total"])
+        box = (W / 2 - 106, H / 2 - 106, W / 2 + 106, H / 2 + 106)
+        d.arc(box, 0, 360, fill=DARK, width=16)
+        colour = mine if left > 60 or left > total * .2 else GREEN
+        if left:
+            d.arc(box, -90, -90 + 360 * left / total, fill=colour, width=16)
+        eyes(img, "neutral", "idle", openness, look, t, (W / 2, 88), 0.34, mine)
+        secs = math.ceil(left)
+        write(d, (W / 2, 172), f"{secs // 60}:{secs % 60:02d}", 52)
+    elif kind == "why":
+        block(d, label("why", lang), 0, 24, 1)
+        for i, name in enumerate(REASONS):
+            x, y = 6 + (i % 2) * 157, 42 + (i // 2) * 99
+            d.rounded_rectangle((x, y, x + 151, y + 93), 14, fill=DARK)
+            reason_icon(d, name, x + 75, y + 34, mine)
+            text, size = fit(label(name, lang), 20, 139, 1)
+            write(d, (x + 75, y + 82), text[0], size)
+    elif kind == "confirm":
+        y = block(d, screen["question"], 8, 32, 2 if screen.get("detail") else 3)
+        if screen.get("detail"):           # for emails: the real address, so a wrong one is seen
+            block(d, screen["detail"], y + 4, 20, 1, GREY)
+        for x, key, colour in ((14, "yes", GREEN), (166, "no", RED)):
+            d.rounded_rectangle((x, 156, x + 140, 226), 16, fill=colour)
+            write(d, (x + 70, 206), label(key, lang), 40)
+    elif kind == "done":
+        eyes(img, "happy", "idle", 1, (0, 0), t, (112, 78), 0.6, mine)
+        tick(d, 262, 78, 34)
+        block(d, screen.get("text") or label("count", lang, done=screen["done"], total=screen["total"]), 140, 38, 2)
+    elif kind == "working":
+        eyes(img, "neutral", "thinking", openness, look, t, (W / 2, 90), 0.62, mine)
+        block(d, label(screen["what"], lang) + "." * (1 + int(t * 2) % 3), 160, 26, 1, GREY)
+    elif kind == "clock":                  # resting: the time and what's next
+        eyes(img, emotion, state, openness, look, t, (W / 2, 40), 0.36, mine)
+        write(d, (W / 2, 138), screen["now"].strftime("%I:%M").lstrip("0"), 72, mine)
+        if screen.get("title"):
+            y = block(d, screen["title"] if can_draw(screen["title"]) else "Your next task", 150, 24, 1)
+            if screen.get("due"):
+                block(d, label("due", lang, due=screen["due"]), y + 2, 20, 1, GREY)
+    elif kind == "reminder":               # an event is about to start, with the minutes left
+        minutes = max(0, math.ceil(screen["left"] / 60))
+        eyes(img, "surprised", "idle", openness, look, t, (W / 2, 40), 0.36, mine)
+        block(d, label("in_minutes", lang, minutes=minutes) if minutes else label("now", lang), 70, 46, 1, mine)
+        block(d, screen["title"] if can_draw(screen["title"]) else "Your event", 140, 28, 2)
+    else:
+        raise ValueError(kind)
+    if screen.get("colour"):               # a strip in the person's colour, on every screen
+        d.rectangle((0, H - 5, W, H), fill=mine)
+    return img
+
+
+def samples(lang=EN):
+    lang = screen_language(lang)
+    task = {EN: ("DBMS assignment", "Friday", "Prof. Rao"), HI: ("DBMS असाइनमेंट", "शुक्रवार", "Prof. Rao"),
+            KN: ("DBMS ಅಸೈನ್‌ಮೆಂಟ್", "ಶುಕ್ರವಾರ", "Prof. Rao")}[lang]
+    from .words import say
+    return {
+        "1_greeting": {"kind": "greeting", "name": "Afreen", "title": task[0], "due": task[1]},
+        "2_countdown": {"kind": "countdown", "left": 443, "total": 600},
+        "3_why": {"kind": "why"},
+        "4_confirm": {"kind": "confirm", "question": say("ask_send", lang, to=task[2]), "detail": "rao@college.example"},
+        "5_done": {"kind": "done", "done": 2, "total": 4},
+        "6_working": {"kind": "working", "what": "reading"},
+        "7_clock": {"kind": "clock", "now": dt.datetime(2030, 1, 7, 16, 25), "title": task[0], "due": task[1]},
+        "8_reminder": {"kind": "reminder", "title": "Project review with Prof. Rao", "left": 1190},
+    }
+
+
+if __name__ == "__main__":
+    out = Path(sys.argv[1] if len(sys.argv) > 1 else "screens")
+    out.mkdir(parents=True, exist_ok=True)
+    languages = [x for x in (EN, HI, KN) if screen_language(x) == x]
+    sheet = Image.new("RGB", (8 * 330 + 10, len(languages) * 250 + 10), (90, 90, 90))
+    for row, lang in enumerate(languages):
+        for col, (name, s) in enumerate(samples(lang).items()):
+            picture = render({**s, "lang": lang}, t=1.0)
+            sheet.paste(picture, (10 + col * 330, 10 + row * 250))
+            if lang == EN:
+                picture.save(out / f"{name}.png")
+    sheet.save(out / "all_screens.png")
+    from .config import COLOURS
+    trio = [("Afreen", "DBMS assignment", "Friday"), ("Abhishek", "Internship form", "Monday"), ("Akshay", "Physics lab report", "tomorrow")]
+    sheet = Image.new("RGB", (8 * 330 + 10, 3 * 250 + 10), (90, 90, 90))
+    for row, (name, title, due) in enumerate(trio):
+        for col, s in enumerate(samples().values()):
+            own = {"name": name, "title": title, "due": due} if s["kind"] == "greeting" else {}
+            sheet.paste(render({**s, **own, "colour": COLOURS[row]}, t=1.0), (10 + col * 330, 10 + row * 250))
+    sheet.save(out / "each_person.png")
+    print("Saved to", out, "| Hindi and Kannada drawing:", "ready" if len(languages) == 3 else "NOT ready, English will be used")
