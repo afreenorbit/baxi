@@ -1468,3 +1468,183 @@ class Assistant:
             return self._line("saved_due", lang, "happy", title=task["title"], due=self.due(task, lang))
         return self._line("saved", lang, "happy", title=task["title"])
 
+    def close_task(self, task_id):
+        """'Mark as finished' on the laptop page, for example after checking the Sent folder."""
+        with self.lock:
+            task = self.store.task(task_id)
+            if not self.alone() or not task or task["person"] != self.person or task["prep"] == "sending":
+                return False
+            self.store.update(task_id, status="done", active=self.clock())
+            self.store.log(self.person, "closed", task_id)
+            self.board = self._items(screen_language(self.lang()))
+            if self.ctx.get("task_id") == task_id:
+                self._idle()
+            return True
+
+    # ------------------------------------------------------------- the worker: starts without you ---
+    def _work(self):
+        while True:
+            self.run_job(self.jobs.get())
+
+    def run_job(self, job):
+        person = job[1] if job[0] in ("notice", "today", "events") else (self.store.task(job[1]) or {}).get("person")
+        with self.lock:
+            self.running[person] = self.running.get(person, 0) + 1
+        try:
+            if job[0] == "task":
+                self.prepare(job[1])
+            elif job[0] == "today":
+                self._read_day(person)
+            elif job[0] == "events":
+                self.read_events(person)
+            else:
+                self._read_notice(*job[1:])
+        except Exception as e:
+            print("Worker problem:", type(e).__name__, e if isinstance(e, AIError) else "")
+        finally:
+            with self.lock:
+                self.running[person] -= 1
+                if self.jobs.empty() and not self.running[person]:
+                    self.busy.pop(person, None)
+
+    def _read_notice(self, person, data, mime, lang, name, wanted):
+        read = False
+        try:
+            page, pages = self.brain.ai.read_document(data, mime, lang)
+            if len(page.split()) < 4:
+                raise AIError("notice: almost no text found")
+            # Kept before anything else, so Baxi never denies having a file it has read.
+            doc = {"name": name or say("doc_name", lang), "text": page, "pages": pages, "points": [], "summary": ""}
+            self.documents[person], read = doc, True
+            info = self.brain.notice(page, lang, wanted)
+            doc.update(points=info["points"], summary=info["summary"])
+            info["page"] = page
+            if info["is_task"]:
+                try:
+                    info["dates"] = self.brain.all_dates(page, lang)
+                except AIError as e:                       # the one main date still works
+                    print("AI problem:", e)
+        except AIError as e:
+            print("AI problem:", e)
+            with self.lock:
+                if self.person == person:
+                    if read:
+                        self._announce("doc_kept", lang)
+                    else:
+                        key = f"err_{e.kind}"
+                        self._announce(key if key in words.PHRASES else "notice_failed", lang, "sad")
+            return
+        with self.lock:
+            if info["is_task"]:
+                self.pending[person] = (info, lang, 0)     # tick() brings it up when they're free and alone
+            elif self.person == person:
+                self._announce("doc_read", lang, "happy", summary=info["summary"])
+                if pages and pages > MAX_PAGES:
+                    self.outbox[-1].text += " " + say("doc_long", lang, pages=pages, n=MAX_PAGES)
+
+    def prepare(self, task_id):
+        """Does the first bit of a task. If the AI fails, the task still works as one plain step."""
+        task = self.store.task(task_id)
+        if not task or task["prep"] != "new" or task["status"] != "open":
+            return
+        lang, minutes = task["language"], self.s.session_minutes
+        draft, steps, prep = dict(task["draft"]), [{"text": task["title"], "minutes": minutes}], "ready"
+        try:
+            if task["kind"] == "email":
+                draft.update(self.brain.email(task, task["person"], lang))
+            elif task["kind"] == "time":
+                slot = self._find_slot(task)
+                if slot:
+                    draft.update(slot=slot.isoformat(), minutes=30)
+                else:
+                    prep = "failed"
+            else:
+                job = self._agent(task, lang)
+                if job:
+                    draft.update(sources=job.sources, slots=[x.isoformat() for x in job.times])
+                    draft["first_bit"], steps = job.first_page, job.steps or steps
+                if not job or not job.steps:               # no agent, or it didn't finish: one plain question each instead
+                    first, steps = self.brain.plan(task, lang)
+                    draft["first_bit"] = draft.get("first_bit") or first
+        except Exception as e:
+            print("Could not prepare a task:", type(e).__name__, e if isinstance(e, AIError) else "")
+            prep = "failed"
+        self.store.set_steps(task_id, steps)
+        self.store.update(task_id, draft=draft, prep=prep)
+        self.store.log(task["person"], f"prepared:{prep}", task_id)
+
+    def _agent(self, task, lang):
+        """Hands an assignment, report or form to the Sarvam agent. Returns the Job with what it made, or None if there's no agent."""
+        run, person = getattr(self.brain.ai, "run_agent", None), task["person"]
+        if not run or task["kind"] not in ("work", "form"):
+            return None
+        calendar, free = self.calendars.get(person), None
+        if calendar:
+            try:
+                free = calendar.free_times(MINUTES, self.now(), self._before(task))
+            except Exception as e:                         # no internet or an old sign-in: start the work anyway
+                print("Calendar problem:", type(e).__name__)
+        job = Job(task, lang, self.now(), self.s.session_minutes, self.pages.pop(task["id"], ""), free)
+
+        def step(name, detail):
+            self._used("Sarvam agent", DID[name] + (f": {detail}" if detail else ""), person)
+            if name in NEXT and self.busy.get(person) != "reading":
+                self.busy[person] = NEXT[name]
+        self._used("Sarvam agent", f"started on {task['title']}", person)
+        try:
+            run(job, step)
+        except AIError as e:                               # keep whatever it had already saved
+            print("AI problem:", e)
+            self._used("Sarvam agent", "stopped early, so Baxi finished the plan itself", person)
+        return job
+
+    def _before(self, task):
+        """When a task is due, as a moment, or None."""
+        if not task["deadline"]:
+            return None
+        clock = dt.time.fromisoformat(task["due_time"]) if task["due_time"] else dt.time(21)
+        return dt.datetime.combine(dt.date.fromisoformat(task["deadline"]), clock, self.now().tzinfo)
+
+    def _find_slot(self, task):
+        calendar = self.calendars.get(task["person"])
+        if not calendar:
+            return None
+        return calendar.free_slot(30, self.now(), self._before(task))
+
+    # ------------------------------------------------------------- for the laptop page ---
+    def status(self):
+        with self.lock:
+            out = {"person": self.person, "mode": self.mode, "company": self.company, "tasks": []}
+            if self.person and not self.company and not self.doubt:
+                out["colour"] = self.colours[self.person]
+            if not self.alone():
+                return {**out, "person": None if not self.person else self.person, "mode": "private"}
+            out["yes_no"] = self.mode in (*CONFIRMS, "offered", "check_done")
+            out["doing"] = self.busy.get(self.person)
+            out["sarvam"] = [{"ago": round(self.clock() - at), "product": product, "did": did}
+                             for person, at, product, did in list(self.sarvam) if person == self.person and self.clock() - at < 600]
+            what, seconds, still = self.activity.now()
+            out["activity"] = {"kind": what, "minutes": int(seconds // 60), "still": still >= days.STILL} if what else None
+            out["day"] = {"look": days.look(self.board), "items": [{k: i[k] for k in ("id", "clock", "title", "mark", "kind")} for i in self.board]}
+            if self.mode == "working":
+                left = self.ctx.get("paused", self.ctx["ends"] - self.clock())
+                out["session"] = {"left": max(0, round(left)), "paused": "paused" in self.ctx,
+                                  "step": next((s["text"] for s in self.store.steps(self.ctx["task_id"]) if s["id"] == self.ctx["step_id"]), "")}
+            doc = self.documents.get(self.person)
+            if doc:
+                out["document"] = {k: doc[k] for k in ("name", "pages", "points", "summary")}
+            today = self.wellness.day(self.person, self.today(), self.sat_since)
+            out["today"] = {k: today[k] for k in ("water", "mood", "sitting", "breaks")}
+            for t in self.store.open_tasks(self.person):
+                out["tasks"].append({"due": self.due(t, EN)}
+                                    | {k: t[k] for k in ("id", "title", "kind", "deadline", "prep", "recipient", "draft")}
+                                    | {"steps": [{"text": s["text"], "done": bool(s["done_at"])}
+                                                 for s in self.store.steps(t["id"])]})
+            if self.mode == "need_address":
+                out["need_address"] = self.store.task(self.ctx["task_id"])["recipient"]
+            return out
+
+    def report(self):
+        """The weekly wellness page, only for the person sitting here alone."""
+        with self.lock:
+            return self.wellness.report(self.person, self.sat_since) if self.alone() else None
