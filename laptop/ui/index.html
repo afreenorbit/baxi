@@ -30,11 +30,11 @@
  .msg{max-width:88%;padding:9px 14px;border-radius:14px;overflow-wrap:anywhere;white-space:pre-wrap;background:var(--card)}
  .msg.me{align-self:flex-end;background:var(--raise)}
  .side{display:flex;flex-direction:column;gap:14px} .card{background:var(--card);border-radius:16px;padding:16px 18px} .card p{margin:0 0 10px;color:var(--muted)}
- #session{display:flex;gap:18px;align-items:center;border:2px solid var(--mine)} #left{font-size:38px;font-weight:700;color:var(--mine);font-variant-numeric:tabular-nums}
+ #viva{border:2px solid var(--mine)} #viva #vivaQuestion{color:var(--text);font-size:19px} #session{display:flex;gap:18px;align-items:center;border:2px solid var(--mine)} #left{font-size:38px;font-weight:700;color:var(--mine);font-variant-numeric:tabular-nums}
  #drop{border:2px dashed var(--line)} #drop.over{border-color:var(--mine)} #drop small{display:block;margin-top:10px;color:var(--muted)}
  details{border-top:1px solid var(--line);padding:10px 0} details:first-child{border:0} summary{cursor:pointer;font-weight:600}
  pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;margin:6px 0 10px} .done{opacity:.6;text-decoration:line-through} ul,ol{margin:6px 0 10px;padding-left:22px}
- #day h2{display:flex;justify-content:space-between} #day h2 span{color:var(--muted);font-weight:400;font-size:15px} #dayList{list-style:none;padding:0;margin:0}
+ #day h2,#viva h2{display:flex;justify-content:space-between} #day h2 span,#viva h2 span{color:var(--muted);font-weight:400;font-size:15px} #dayList{list-style:none;padding:0;margin:0}
  #dayList li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)} #dayList li:first-child{border:0}
  #dayList time{color:var(--mine);min-width:64px;font-variant-numeric:tabular-nums} #dayList .tick{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid var(--mine);background:none;flex:none;color:var(--mine)}
  #dayList .done .tick{background:var(--mine);color:#1d1204;opacity:1} #now{margin:8px 0 0}
@@ -49,7 +49,7 @@
 <div class="app">
   <main>
     <div class="faces"><img id="screen" alt="Live copy of Baxi's screen">
-      <figure id="you" hidden><img id="webcam" alt="Your webcam, with the names Baxi recognises"><figcaption>What Baxi sees. Stays on this laptop. <button class="quiet" id="again" title="Someone else sat down? Baxi looks again.">Change face</button></figcaption></figure></div>
+      <figure id="you" hidden><img id="webcam" alt="Your webcam"><figcaption>What Baxi sees. Stays on this laptop. <button class="quiet" id="again" title="Someone else sat down? Baxi looks again.">Change face</button></figcaption></figure></div>
     <p id="status" role="status"></p>
     <div id="talk"><button class="main" id="mic">Talk</button>
       <form id="typed"><input type="text" id="text" aria-label="Type to Baxi" placeholder="or type and press Enter" autocomplete="off"></form></div>
@@ -59,6 +59,8 @@
   </main>
   <section class="side" aria-label="Your work">
     <div class="card" id="session" hidden><div id="left"></div><div><p id="step"></p><div class="row"><button class="main" data-say="done">I finished it</button><button data-say="stop">Stop</button></div></div></div>
+    <div class="card" id="viva" hidden><h2>Viva <span id="vivaCount"></span></h2><p id="vivaQuestion"></p>
+      <div class="row"><button data-say="I don't know">I don't know</button><button data-say="Repeat the question">Repeat</button><button class="quiet" data-say="Stop the viva">Stop</button></div></div>
     <div class="card" id="sarvam" hidden><h2>Sarvam at work</h2><ul id="work" aria-live="polite"></ul></div>
     <div class="card" id="contact" hidden><h2 id="contactTitle"></h2>
       <form class="row"><input type="text" id="cname" aria-label="Name" placeholder="Name, like Prof. Rao" required>
@@ -66,7 +68,7 @@
     <div class="card" id="day" hidden><h2>Today <span id="dayCount"></span></h2><ul id="dayList"></ul><p id="now"></p></div>
     <div class="card"><h2>Your tasks</h2><div id="tasks"></div></div>
     <div class="card" id="doc" hidden><h2 id="docName"></h2><p id="docInfo"></p><ul id="docPoints"></ul>
-      <div class="row"><button class="main" data-say="Summarise this document">Sum it up</button><button class="quiet" data-say="Forget this document">Forget it</button></div></div>
+      <div class="row" id="docButtons"><button class="main" data-say="Take my viva">Take my viva</button><button data-say="Summarise this document">Sum it up</button><button class="quiet" data-say="Forget this document">Forget it</button></div></div>
     <div class="card" id="drop"><h2>Show Baxi a page</h2><p>A notice, form, assignment or report. PDF, Word or a photo.</p>
       <div class="row"><button class="main" id="camera">Use camera</button><button id="pick">Choose a file</button></div>
       <small>Sarvam reads it and may keep it for up to 8 days. Baxi remembers the words only until it restarts.</small>
@@ -113,14 +115,15 @@ $('fresh').onclick=()=>{$('chat').replaceChildren();post('new_chat','')};
 const SILENCE = 5000;    // this long without speech means you've finished
 const NO_SPEECH = 10000; // nothing said at all: stop without sending
 class SilenceWatch {
-  // Compares each moment with the quietest one in the last 4 seconds, so a steady fan counts as silence.
+  // The room is the quietest moment of the last 4 seconds until you start, and of the last 15 after that, so your own voice is never taken for
+  // the room. Starting takes a clear voice; going on takes much less, because people get softer towards the end of a sentence.
   constructor(now) { this.start = this.lastVoice = now; this.spoke = false; this.run = 0; this.recent = []; }
   hear(loudness, now) {
     this.recent.push([now, loudness]);
-    while (now - this.recent[0][0] > 4000) this.recent.shift();
-    const room = Math.min(0.02, Math.max(0.0015, Math.min(...this.recent.map((r) => r[1]))));
-    this.run = loudness > Math.max(0.006, room * 3) ? this.run + 1 : 0;
-    if (this.run >= 3) { this.spoke = true; this.lastVoice = now; }   // a single click or tap is not speech
+    while (now - this.recent[0][0] > (this.spoke ? 15000 : 4000)) this.recent.shift();
+    const room = Math.min(0.02, Math.max(0.001, Math.min(...this.recent.map((r) => r[1]))));
+    this.run = loudness > (this.spoke ? Math.max(0.002, room * 1.7) : Math.max(0.005, room * 2.5)) ? this.run + 1 : 0;
+    if (this.run >= (this.spoke ? 2 : 3)) { this.spoke = true; this.lastVoice = now; }   // a single click or tap is not speech
     this.quiet = now - this.lastVoice;
     if (this.spoke) return this.quiet >= SILENCE ? "finished" : "";
     return now - this.start >= NO_SPEECH ? "nothing" : "";
@@ -128,7 +131,13 @@ class SilenceWatch {
 }
 
 /* ---------- microphone: recorded here as 16 kHz WAV, understood through the Pi ---------- */
-let rec=null;
+let rec=null, piMic=null;                          // piMic: what the microphone on the Pi is doing, or null if it has none
+function drawMic(state){const was=piMic;piMic=state;if(rec||(!state&&!was))return;
+  const on=state==='open'||state==='hearing';$('mic').classList.toggle('on',on);$('mic').textContent=state==='hearing'?'Send':on?'Stop':'Talk';
+  if(busy||playing||other)return;
+  status(state==='open'?'Listening… just speak to Baxi':state==='hearing'?'Hearing you…':state==='thinking'||state==='send'?'Thinking…':state==='ear'?'Say “Hello Baxi”, or press Talk':undefined,!!state&&state!=='off'&&state!=='ear')}
+async function piTalk(){if(playing)playing.pause();fail('');
+  await fetch('/api/mic',{method:'POST',body:piMic==='hearing'?'send':piMic==='open'?'off':'on',headers:H}).catch(()=>fail("Can't reach Baxi"));refresh()}
 async function micOn(){
   if(rec||busy)return;if(playing)playing.pause();fail('');
   const r=rec={chunks:[]};
@@ -152,7 +161,7 @@ function micOff(send=true){
   const r=rec;if(!r?.watch)return;rec=null;clearTimeout(r.timer);r.stream.getTracks().forEach(t=>t.stop());
   const rate=r.ctx.sampleRate;r.ctx.close();$('mic').classList.remove('on');$('mic').textContent='Talk';status();
   if(send===false||!r.watch.spoke){fail("I didn't hear anything. Press Talk to try again.");return}
-  const all=r.chunks.reduce((a,c)=>a+c.length,0),n=Math.min(all,Math.ceil(((r.watch.lastVoice-r.watch.start)/1000+.8)*rate));   // leave out the silence at the end
+  const all=r.chunks.reduce((a,c)=>a+c.length,0),n=Math.min(all,Math.ceil(((r.watch.lastVoice-r.watch.start)/1000+1.2)*rate));   // leave out the silence at the end
   const v=new DataView(new ArrayBuffer(44+n*2)),s=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
   s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
   v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*2,true);
@@ -160,7 +169,7 @@ function micOff(send=true){
   if(practice)fail("Practice mode can't hear words, so please type.");
   post('talk',new Blob([v]),'audio/wav');
 }
-$('mic').onclick=()=>rec?micOff():micOn();
+$('mic').onclick=()=>piMic&&!rec?piTalk():rec?micOff():micOn();
 addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!$('cam').open&&!/^(INPUT|BUTTON|A|SUMMARY)$/.test(document.activeElement.tagName)){e.preventDefault();$('mic').click()}});
 
 /* ---------- pages and documents ---------- */
@@ -217,14 +226,21 @@ async function refresh(){try{const r=await fetch('/api/status');if(!r.ok)throw 0
     if(now!==owner)lastTasks='';owner=now;
     $('answers').hidden=!s.yes_no;drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
     $('session').hidden=!s.session;if(s.session){$('left').textContent=Math.floor(s.session.left/60)+':'+String(s.session.left%60).padStart(2,'0');$('step').textContent=(s.session.paused?'Paused while you are away. ':'')+s.session.step}
+    drawMic(s.mic||null);
+    const v=s.viva;$('viva').hidden=!v;$('docButtons').hidden=!!v;       // other buttons would be taken as an answer
+    if(v){$('vivaCount').textContent='question '+v.n+' of '+v.total+' '+v.marks.map(m=>({right:'✓',partly:'½',wrong:'✗'}[m])).join(' ');$('vivaQuestion').textContent=v.question}
     const d=s.document;$('doc').hidden=!d;
     if(d){$('docName').textContent=d.name;$('docInfo').textContent=(d.pages?d.pages+(d.pages===1?' page. ':' pages. '):'')+'Ask about it in your own words.';$('docPoints').replaceChildren();d.points.forEach(p=>add($('docPoints'),'li',p))}
     const t=s.today;$('todayCard').hidden=!t;if(t)$('today').textContent=`${t.water} glasses of water · ${t.sitting} min at the desk · ${t.breaks} breaks · mood ${t.mood?t.mood+' of 5':'not given'}`;
     if(s.need_address&&s.need_address!==waitingName){$('contactTitle').textContent='What is the email address for '+s.need_address+'?';$('contact').hidden=false;$('cname').value=s.need_address;$('cmail').focus()}
     waitingName=s.need_address||'';
   }catch{$('mode').textContent="can't reach Baxi"}}
-async function listen(){for(;;){try{if(!rec&&!busy&&!playing){const r=await fetch('/api/events');if(r.status===200){busy++;refresh();await hear(r);busy--;if(!busy&&!rec)status()}}}catch{}await new Promise(r=>setTimeout(r,1000))}}
-(function picture(){const i=new Image();i.onload=()=>{$('screen').src=i.src;setTimeout(picture,250)};i.onerror=()=>setTimeout(picture,2000);i.src='/api/screen.png?'+Date.now()})();
+/* ---------- only one page speaks: the newest, or the one you click ---------- */
+const PAGE=Math.random().toString(36).slice(2);let other=false;
+async function claim(){try{await fetch('/page',{method:'POST',body:PAGE,headers:H});other=false;status()}catch{}}
+for(const e of ['pointerdown','keydown'])addEventListener(e,()=>{if(other)claim()},true);
+async function listen(){await claim();for(;;){try{if(other)status('Baxi is talking in another window. Click here to use this one.');else if(!rec&&!busy&&!playing){const r=await fetch('/api/events?wait=1&page='+PAGE);if(r.status===409){other=true;if(playing)playing.pause();continue}if(r.status===200){while(rec||busy||playing)await new Promise(r=>setTimeout(r,100));busy++;refresh();await hear(r);busy--;if(!busy&&!rec)status()}else if(r.status!==204)throw 0;await new Promise(r=>setTimeout(r,50));continue}}catch{}await new Promise(r=>setTimeout(r,500))}}
+(function picture(){const i=new Image();i.onload=()=>{$('screen').src=i.src;setTimeout(picture,120)};i.onerror=()=>setTimeout(picture,2000);i.src='/api/screen.png?'+Date.now()})();
 (function mirror(){const i=new Image();i.onload=()=>{$('webcam').src=i.src;$('you').hidden=false;setTimeout(mirror,100)};i.onerror=()=>{$('you').hidden=true;setTimeout(mirror,2000)};i.src='/camera.jpg?'+Date.now()})();
 $('again').onclick=async()=>{$('again').disabled=true;status('Looking again…',true);try{await fetch('/camera/again',{method:'POST',headers:H})}catch{}setTimeout(()=>{$('again').disabled=false;status()},3000)};
 status();setInterval(refresh,1000);refresh();listen();

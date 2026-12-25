@@ -15,6 +15,7 @@ import threading
 import time
 
 import cv2
+import numpy as np
 import requests
 
 import face_id
@@ -64,33 +65,96 @@ class Keeper:
         return [self.name], 0
 
 
-def mirror(frame, results, width=640):
-    """The webcam picture as a JPEG for the laptop page: like a mirror, with a box and a name on each face."""
-    h, w = frame.shape[:2]
-    scale = width / w
-    view = cv2.flip(cv2.resize(frame, (width, round(h * scale))), 1)
-    boxes = []
-    for r in results:
-        x, y, bw, bh = r["box"]
-        boxes.append({"name": "Someone" if r["name"] == face_id.UNKNOWN else r["name"], "known": r["name"] != face_id.UNKNOWN,
-                      "box": [round(v * scale) for v in (w - x - bw, y, bw, bh)]})
-    for b in boxes:
-        x, y, bw, bh = b["box"]
-        colour = (90, 200, 60) if b["known"] else (60, 60, 220)
-        (tw, th), _ = cv2.getTextSize(b["name"], cv2.FONT_HERSHEY_SIMPLEX, .8, 2)
-        top = max(0, y - th - 14)
-        cv2.rectangle(view, (x, y), (x + bw, y + bh), colour, 3)
-        cv2.rectangle(view, (x, top), (x + tw + 12, top + th + 14), colour, -1)
-        cv2.putText(view, b["name"], (x + 6, top + th + 6), cv2.FONT_HERSHEY_SIMPLEX, .8, (255, 255, 255), 2, cv2.LINE_AA)
+FROZEN = 4.0                                    # seconds of exactly the same picture: not a live camera
+
+
+def pictures(open_camera, say=print, pause=time.sleep, tries=None, clock=time.monotonic):
+    """Webcam pictures for ever. If the camera fails, stops, or another app has it, says so and opens it again.
+
+    While another app has the webcam, Windows can hand out one black picture for ever, so a frozen picture counts as a failure too."""
+    told = None
+    while tries is None or tries > 0:
+        tries = tries and tries - 1
+        source, why = None, "another app may be using it"
+        try:
+            source, missed, before, changed = open_camera(), 0, None, clock()
+            while missed < 2 and clock() - changed < FROZEN:
+                frame = source.read(timeout=4)
+                missed = missed + 1 if frame is None else 0
+                if frame is None:
+                    changed = clock()           # `missed` counts these
+                    continue
+                now = frame[::8, ::8].copy()    # a live camera always has a little noise
+                if before is None or not np.array_equal(now, before):
+                    changed = clock()
+                    if told and before is not None:
+                        say("Webcam is back.")
+                        told = None
+                before = now
+                yield frame
+            why = source.error or why
+        except Exception as e:                  # GeneratorExit is not an Exception, so stopping still works
+            why = str(e) or type(e).__name__
+        finally:
+            if source:
+                source.close()
+        if why != told:
+            say(f"No picture from the webcam ({why}). Close other apps or tabs that use the camera. Trying again...")
+            told = why
+        pause(3)
+
+
+def mirror(frame, width=640):
+    """The webcam picture as a JPEG for the laptop page: like a mirror, with nothing drawn on your face. The page says who Baxi sees."""
+    view = cv2.flip(cv2.resize(frame, (width, round(frame.shape[0] * width / frame.shape[1]))), 1)
     if frame.mean() < 25 and frame.std() < 6:
         cv2.putText(view, "No light. Is the camera covered?", (60, view.shape[0] // 2), cv2.FONT_HERSHEY_SIMPLEX, .9, (255, 255, 255), 2, cv2.LINE_AA)
     return cv2.imencode(".jpg", view, [cv2.IMWRITE_JPEG_QUALITY, 75])[1].tobytes()
 
 
+class Eyes:
+    """The webcam for the laptop page: tells the Pi who is there, and shows you a plain picture of yourself."""
+
+    def __init__(self, reporter, camera="0", say=lambda text: print(text, flush=True)):
+        self.reporter, self.camera, self.say = reporter, camera, say
+        self.keeper, self.newest, self.at, self.asked = Keeper(), None, -1e9, -1e9
+        self.seen, self.seen_at = ([], 0), -1e9
+
+    def run(self):
+        engine, smoother, last = face_id.FaceID(det_width=480), face_id.Smoother(), None
+        self.say("Starting the webcam. Knows: " + ", ".join(engine.names))
+        for frame in pictures(lambda: face_id.open_source(self.camera, (1280, 720)), say=self.say):
+            last = self.look(frame, smoother.update(engine.identify(frame)), last)
+
+    BLINK = 2.0                             # a face can be missed for a moment, when you look down or lean out of the picture
+
+    def look(self, frame, results, last=None, now=None):
+        now = time.monotonic() if now is None else now
+        names, unknown = self.keeper.update(results)
+        if names or unknown:
+            self.seen, self.seen_at = (names, unknown), now
+        elif now - self.seen_at < self.BLINK:
+            names, unknown = self.seen
+        self.reporter.latest, self.reporter.latest_at = {"names": names, "unknown": unknown}, time.monotonic()
+        self.newest = mirror(frame) if time.monotonic() - self.asked < 5 else None      # only while the page is open
+        self.at = time.monotonic()
+        if (names, unknown) != last:
+            self.say("Webcam sees: " + (", ".join(names + ["someone"] * unknown) or "nobody"))
+        return names, unknown
+
+    def picture(self):
+        """The newest picture, kept in memory only, and never an old one."""
+        self.asked = time.monotonic()
+        return self.newest if time.monotonic() - self.at < 3 else None
+
+    def again(self):
+        self.keeper.again()
+
+
 class Reporter:
     """Sends the newest result once a second without slowing the video down."""
 
-    def __init__(self, pi, key, post=requests.post, every=0.8):
+    def __init__(self, pi, key, post=lambda url, **how: link.send("POST", url, **how), every=0.8):
         self.pi, self.headers, self.post, self.every = pi, {"X-Baxi-Key": key}, post, every
         self.latest, self.latest_at, self.message = None, 0.0, "connecting to Baxi..."
         self.running = True
@@ -136,7 +200,6 @@ def main():
     args = p.parse_args()
     try:
         engine = face_id.FaceID(det_width=480, sim_threshold=args.threshold)
-        source = face_id.open_source(args.camera, (1280, 720))
     except (FileNotFoundError, RuntimeError) as e:
         sys.exit(str(e))
     reporter = Reporter(link.pi_address(args.pi), link.key())
@@ -144,16 +207,12 @@ def main():
     smoother = face_id.Smoother()
     print("Knows:", ", ".join(engine.names), "| sending names to", reporter.pi, flush=True)
     try:
-        while True:
-            frame = source.read(timeout=5)
-            if frame is None:
-                print("No picture from the camera:", source.error or "waiting", flush=True)
-                continue
+        for frame in pictures(lambda: face_id.open_source(args.camera, (1280, 720)), say=lambda text: print(text, flush=True)):
             results = smoother.update(engine.identify(frame))
             reporter.update(results)
             if args.no_window:
                 continue
-            view = face_id.draw_results(frame.copy(), results)
+            view = frame.copy()
             for i, text in enumerate((reporter.message, "n = photograph a notice   q = quit")):
                 for colour, thick in (((0, 0, 0), 4), ((255, 255, 0), 2)):
                     cv2.putText(view, text, (10, 28 + 30 * i), cv2.FONT_HERSHEY_SIMPLEX, .7, colour, thick, cv2.LINE_AA)
@@ -171,7 +230,6 @@ def main():
         pass
     finally:
         reporter.running = False
-        source.close()
         cv2.destroyAllWindows()
 
 

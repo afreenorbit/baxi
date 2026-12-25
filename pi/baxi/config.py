@@ -22,12 +22,15 @@ class Settings:
     tz: ZoneInfo = ZoneInfo("Asia/Kolkata")
     session_minutes: float = 10    # one "start with me" session
     offer_gap: float = 20 * 60     # seconds before the same task is brought up again
+    settle: float = 10 * 60        # after you sit down: hello and talk only. Tasks wait this long, unless you ask
     offer_wait: float = 90         # an offer with no answer for this long counts as a dodge
+    viva_wait: float = 240         # a viva stops after this long without an answer
     confirm_wait: float = 60       # a yes/no question is cancelled after this long
     away_after: float = 120        # seconds without your face (or movement) = you left
     face_fresh: float = 60         # your face must be this recent before anything is sent
     dodges_before_why: int = 2
     break_minutes: float = 10      # "I need a break": Baxi calls you after this long
+    wake: bool = False             # the Pi's microphone also listens for "hello Baxi" while someone it knows is there
     nudges: bool = True            # water, eyes, stretching, mood and bedtime reminders
 
 
@@ -57,6 +60,8 @@ def load(env=None) -> Settings:
     s.tz = ZoneInfo(env.get("BAXI_TZ", "Asia/Kolkata"))
     s.session_minutes = float(env.get("BAXI_SESSION_MINUTES", s.session_minutes))
     s.offer_gap = 60 * float(env.get("BAXI_OFFER_GAP_MINUTES", s.offer_gap / 60))
+    s.settle = 60 * float(env.get("BAXI_SETTLE_MINUTES", s.settle / 60))
+    s.wake = env.get("BAXI_WAKE", "on").strip().lower() != "off"
     s.nudges = env.get("BAXI_NUDGES", "on").strip().lower() != "off"
     return s
 

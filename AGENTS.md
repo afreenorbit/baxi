@@ -5,7 +5,7 @@ Read this first, then [docs/STATUS.md](docs/STATUS.md). [README.md](README.md) e
 ## Rules that must not break
 
 1. **Nothing is sent, booked or deleted without a clear yes.** Yes is matched by the fixed word lists in
-   `pi/baxi/words.py`, never by the AI. Unclear means no.
+   `pi/baxi/words.py`, never by the AI. Unclear means no. The whole sentence "add it to my calendar" also answers "Shall I add it?"; "add it" alone doesn't.
 2. **That yes counts only while the task's owner is recognised and alone.**
 3. **What is sent is exactly the draft and address that were shown.** An address comes only from what
    the person typed on the laptop page, never from speech, photos or the AI.
@@ -64,7 +64,8 @@ once. After changing `INSTRUCTIONS` or `FUNCTIONS`, run a few real tasks in all 
 | `pi/baxi/store.py` | SQLite: tasks, steps, contacts, history, diary, spending |
 | `pi/baxi/mailer.py`, `config.py`, `presence.py` | Email; settings, people and colours; movement sensor |
 | `pi/hardware/` | Lights, head, button, robot speaker, clock. All off until `hardware_settings.json` turns them on |
-| `pi/pi_audio.py` | Microphone and speaker on the Pi, for when they work |
+| `pi/pi_audio.py`, `pi/baxi/mic.py` | Microphone on the Pi, with the voice on the laptop (`--laptop`) or on the Pi; when the mic is open |
+| `pi/baxi/touch.py`, `pi/touch_setup.py` | The LCD's touch layer. Off until its pins are set up |
 | `laptop/face_to_pi.py`, `face_id.py`, `face_models/` | Webcam to names; `n` photographs a notice |
 | `laptop/activity.py` | Optional: turns the window in front into one word, such as `code` or `fun` |
 | `laptop/talk_app.py`, `ui/index.html` | Microphone, speaker, documents and live screen in the browser |

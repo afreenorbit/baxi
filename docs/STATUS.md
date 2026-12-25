@@ -30,6 +30,19 @@ a report in Kannada), and the laptop page with typed Hindi and a photographed no
 **Not an accuracy score:** the voices were Bulbul's, not people's, and the 30 sentences used to improve understanding were
 also the ones it was checked on (30 of 30 at the end). Real voices, accents and noisy rooms are untested.
 
+## Tested on the robot
+
+With a Raspberry Pi 5 (2 GB), a USB microphone, real Sarvam, and the laptop as camera, page and speaker:
+
+- **A spoken viva in English:** Baxi recognised Akshay, asked three questions from a PDF about cricket, and heard every answer through the Pi's microphone,
+  hands-free.
+- **Touch** was set up with the four crosses, and **the presence sensor** answered on GPIO 24. Wiring: [WIRING_LCD.md](WIRING_LCD.md).
+
+Typed on a laptop with real Sarvam and a page of cricket notes: Baxi answered questions that joined two facts, said when something wasn't in the notes, ran vivas in
+English and Hindi, and caught a wrong number. It bent a fact once and called one question a viva request; both were changed afterwards.
+
+Not a measure of accuracy: one person, one quiet session.
+
 ## Tested on a laptop, free
 
 - **Automatic tests:** behaviour, screens, routes, email results, calendar, documents, diary, dates and hardware logic. They
@@ -44,9 +57,11 @@ also the ones it was checked on (30 of 30 at the end). Real voices, accents and 
 
 | What | Why it matters |
 | --- | --- |
-| Baxi on the Raspberry Pi | So far it has only run on a laptop |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
 | Talking through the page with a real microphone | Sarvam heard recorded voices, and the silence detector passed its tests, but not together with a person |
+| Viva in Hindi and Kannada, and how fair the marks are | Only one English viva so far |
+| The YES, NO and reason buttons on the LCD during real use | The crosses worked; the buttons have automatic tests only |
+| Waking up on "hello" or "Baxi" | Automatic tests only. How often it misses its name, or wakes by mistake, is unknown |
 | `activity.py` during a real working day | Its word lists were only checked on sample window names |
 | Sending a real email | Only a fake mail server was used |
 | Reading more than the main calendar, with a real account | It needs a new sign-in. Only tested with a stand-in for Google |

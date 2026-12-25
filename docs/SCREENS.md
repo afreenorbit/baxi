@@ -16,6 +16,7 @@
 | You're busy on the laptop (optional) | ![doing](screens/10_doing.png) | `doing` |
 | You left during a session | ![paused](screens/11_paused.png) | `paused` |
 | You drifted during a session | ![drift](screens/12_drift.png) | `drift` |
+| It takes your viva | ![viva](screens/14_viva.png) | `viva` |
 | An event is about to start | ![reminder](screens/8_reminder.png) | `reminder` |
 | Nothing going on | Baxi's animated face | `face` |
 

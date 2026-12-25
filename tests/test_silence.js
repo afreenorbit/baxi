@@ -28,4 +28,13 @@ near(listen([[1, 0], [0.4, 0.05], [10, 0]]), "finished", 6.4, "one short word");
 near(listen([[30, 0]]), "nothing", 10, "nothing said");
 near(listen([[2, 0], [0.06, 0.3], [30, 0]]), "nothing", 10, "a mouse click is not speech");
 near(listen([[40, 0.05]]), "", 40, "long talking is never cut");
+// A soft voice that rises and falls, with no pause at all: only the end is silence.
+for (const [voice, room, name] of [[0.025, 0.002, "a normal voice"], [0.012, 0.002, "far away"], [0.025, 0.006, "with a fan"]]) {
+  const w = new SilenceWatch(0); let result = "", at = 0;
+  for (let k = 0, now = 0; now < 30000 && !result; k++, now += 60) {
+    const v = now > 2000 && now < 14000 ? voice * (0.35 + 0.65 * Math.abs(Math.sin(k / 3.1))) * (0.55 + 0.45 * Math.sin(k / 27)) : 0;
+    result = w.hear(Math.hypot(room * (0.9 + 0.2 * Math.abs(Math.sin(k * 1.7))), v), now); at = now / 1000;
+  }
+  assert(result === "finished" && at > 17.5 && at < 20, `long sentence, ${name}: ${result} ${at}`); console.log("ok long sentence without a pause,", name, at.toFixed(1) + "s");
+}
 console.log("ALL PASSED");

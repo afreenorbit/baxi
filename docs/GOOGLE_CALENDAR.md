@@ -39,10 +39,14 @@ to jump ahead and see what Baxi does on that day.
 
 On the laptop, in the project folder:
 ```powershell
-scp laptop\google_token_Afreen.json baxi@baxi.local:/home/baxi/baxi2_data/afreen_google_token.json
+scp laptop\google_token_Afreen.json baxi@baxi.local:/home/baxi/baxi2_data/
 ```
-On the Pi, `chmod 600 ~/baxi2_data/afreen_google_token.json`, and put that path in `calendar_token` for the same person in
-`~/baxi2/people.json`. Each person needs their own token. Restart Baxi and ask "what's on my calendar today?".
+On the Pi, with Baxi stopped:
+```bash
+~/baxi-venv/bin/python ~/baxi2/connect_calendar.py Afreen
+```
+It tries the sign-in and only then uses it. (Baxi also finds the file by itself when it starts, and says whose calendar is connected.) Reminders come 20 and 5 minutes before an event, and when it starts. Each person needs their own
+token. Start Baxi and ask "what's on my calendar today?".
 
 Then delete the `google_token` files and `google_client.json` from the laptop. They work like passwords.
 To disconnect Baxi later, remove its access at myaccount.google.com/permissions.

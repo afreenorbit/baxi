@@ -29,10 +29,10 @@ def ready(robot, *said):
 
 
 # ------------------------------------------------------------------ the list ---
-def test_a_new_day_with_nothing_on_it_asks_for_one_thing(robot):
+def test_a_new_day_with_nothing_on_it_is_only_a_warm_hello(robot):
     robot.sit("Afreen")
-    assert robot.screen()["kind"] == "today" and robot.screen()["look"] == "free"
-    assert "one thing" in robot.said()
+    assert robot.hello == "Good morning, Afreen! It's so good to see you. How are you feeling?" and robot.said() == ""
+    assert robot.screen()["kind"] == "greeting" and "title" not in robot.screen()
 
 
 def test_a_plan_becomes_a_list_on_the_screen(robot):
@@ -99,10 +99,11 @@ def test_each_day_starts_with_its_own_screen(robot):
             robot.store.update(1, status="done")
             robot.calendar.day = [event(str(h), f"Class {h}", h, START.date() + dt.timedelta(days=2)) for h in (11, 13, 15)]
         robot.sit("Afreen")
-        looks.append((robot.screen()["look"], robot.a.next_line().emotion))
+        line = robot.a.next_line()
+        looks.append((robot.screen().get("look"), line and line.emotion))
         robot.leave()
         robot.t += 86400 - 134
-    assert looks == [("free", "happy"), ("due", "surprised"), ("busy", "neutral")]
+    assert looks == [(None, None), ("due", "surprised"), ("busy", "neutral")]
 
 
 def test_someone_still_here_after_midnight_gets_the_new_day(robot):

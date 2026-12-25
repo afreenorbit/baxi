@@ -108,3 +108,16 @@ def test_the_action_alone_or_anything_more_is_not_a_yes(said):
                                       ("ಈಗ ಏನು ಮಾಡಲಿ?", True), ("what should I do about my friend", False), ("What can I cook tonight?", False)])
 def test_asking_what_to_do_now(said, yes):
     assert words.what_now(said) is yes
+
+
+@pytest.mark.parametrize("text, clock", [("a meeting at 0000", "00:00"), ("at 0930", "09:30"), ("1745 hours", "17:45"), ("room 1204", None), ("in 2026", None), ("exam at 2030", "20:30")])
+def test_four_digit_times(text, clock):
+    from baxi.dates import read_time
+    got = read_time(text)
+    assert (got and f"{got:%H:%M}") == clock
+
+
+@pytest.mark.parametrize("text, yes", [("26th December, 2026, 12 AM", True), ("26 may at 5", True), ("march on", False), ("in Dec", True), ("5 pm", False)])
+def test_english_months_name_a_day(text, yes):
+    from baxi.dates import names_a_day
+    assert names_a_day(text) == yes

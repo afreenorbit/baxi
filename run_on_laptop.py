@@ -53,7 +53,7 @@ logging.getLogger("werkzeug").setLevel(logging.WARNING)
 read_env_file()
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-    settings = Settings(data_dir=Path(folder), key="laptop", session_minutes=2, offer_gap=30, offer_wait=45,
+    settings = Settings(data_dir=Path(folder), key="laptop", session_minutes=2, settle=45, offer_gap=30, offer_wait=45,
                         break_minutes=1, ai="sarvam" if args.real else "practice", daily_rupees=args.rupees)
     people = {"Afreen": Person("Afreen"), "Abhishek": Person("Abhishek", "hi-IN"), "Akshay": Person("Akshay", "kn-IN")}
     people[args.person] = Person(args.person, args.language)
@@ -118,18 +118,21 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
 
     def watch_faces():
         import face_id
-        from face_to_pi import mirror
+        from face_to_pi import mirror, pictures
         engine, smoother, last = face_id.FaceID(det_width=480), face_id.Smoother(), None
-        source = face_id.open_source(args.camera, (1280, 720))
-        print("Webcam on. Knows:", ", ".join(engine.names), flush=True)
-        while True:
-            frame = source.read(timeout=5)
-            if frame is None:
+        problem = None
+        print("Starting the webcam. Knows:", ", ".join(engine.names), flush=True)
+        for frame in pictures(lambda: face_id.open_source(args.camera, (1280, 720)), say=lambda text: print(text, flush=True)):
+            try:
+                results = smoother.update(engine.identify(frame))
+            except Exception as e:                         # one bad picture must not end face recognition
+                if str(e) != problem:
+                    problem = str(e)
+                    print("Skipped a webcam picture:", problem, flush=True)
                 continue
-            results = smoother.update(engine.identify(frame))
             wanted = time.monotonic() - camera["asked"] < 5       # only while the page is open
             seen = keeper.update(results)
-            camera.update(seen=seen, picture=mirror(frame, results) if wanted else None, at=time.monotonic())
+            camera.update(seen=seen, picture=mirror(frame) if wanted else None, at=time.monotonic())
             if camera["seen"] != last:
                 last = camera["seen"]
                 print("Webcam sees:", ", ".join(last[0] + ["someone"] * last[1]) or "nobody", flush=True)

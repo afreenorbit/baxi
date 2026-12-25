@@ -62,6 +62,10 @@ python hardware/rtc.py --write
 Writing works only when the Pi's own time is right. Until a battery is fitted and a real power cut is tested, leave
 `battery_backup_verified` as `false` and don't install `rtc_restore.service.example`.
 
+## Presence sensor
+
+OUT goes to pin 11 (GPIO 17) or pin 18 (GPIO 24). `~/baxi-venv/bin/python ~/baxi2/find_sensor.py` finds out which and saves it.
+
 ## Touch sensor
 
 Pick a free 3.3 V pin, put it in the settings, then `python hardware/try_part.py touch --hardware`. Nothing happens on a touch yet.

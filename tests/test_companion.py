@@ -230,3 +230,16 @@ def test_new_chat(desk):
     web = desk.app.test_client()
     desk.say("hello there")
     assert web.post("/new_chat").status_code == 204 and desk.a.mode == "idle"
+
+
+def test_a_feeling_during_a_timer_gets_a_real_answer(desk, monkeypatch):
+    desk.say("I need to write the lab report")
+    desk.work()
+    desk.say("let's start")
+    desk.say("yes")
+    assert desk.a.mode == "working"
+    seen = {}
+    monkeypatch.setattr(desk.ai, "chat", lambda messages, n=0: seen.update(system=messages[0]["content"]) or "[love] I'm sorry you feel sad. Do you want to talk?")
+    assert "sorry you feel sad" in desk.say("I am really sad right now") and desk.a.mode == "working"
+    assert "the timer is running" in seen["system"]
+    assert "stopped the timer" in desk.say("stop")

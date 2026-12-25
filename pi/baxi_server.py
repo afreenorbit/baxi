@@ -10,8 +10,10 @@ import atexit
 import datetime as dt
 import hmac
 import io
+import logging
 import os
 import re
+import signal
 import threading
 import time
 from pathlib import Path
@@ -19,16 +21,19 @@ from urllib.parse import quote, unquote
 
 from flask import Flask, Response, abort, jsonify, request
 
+from baxi import net
 from baxi.assistant import Assistant
 from baxi.brain import Brain
 from baxi.config import load, load_people
 from baxi.day import KINDS
 from baxi.display import Display
 from baxi.mailer import Mailer
+from baxi.mic import KEEP, Mic
 from baxi.sarvam_ai import WORD, AIError, SarvamAI
+from baxi.screens import touched
 from baxi.sound import seconds as wav_seconds
 from baxi.store import Store
-from baxi.words import OFTEN_SAID
+from baxi.words import OFTEN_SAID, calls_baxi, tokens
 
 HERE = Path(__file__).resolve().parent
 MAX_FILE = 40 * 1024 * 1024
@@ -49,9 +54,16 @@ class Calendars(dict):
         super().__init__()
         self.people = people
 
+    def token(self, name):
+        """Their sign-in file: the one in people.json, or google_token_Akshay.json in Baxi's data folder."""
+        if name not in self.people:
+            return ""
+        path = os.path.expanduser(self.people[name].calendar_token or f"{os.environ.get('BAXI_DATA', '~/baxi2_data')}/google_token_{name}.json")
+        return path if os.path.isfile(path) else ""
+
     def get(self, name, default=None):
-        if name not in self and name in self.people and self.people[name].calendar_token:
-            path = os.path.expanduser(self.people[name].calendar_token)
+        path = self.token(name)
+        if name not in self and path:
             try:
                 from baxi.gcal import Calendar
                 self[name] = Calendar(token_path=path)
@@ -65,6 +77,8 @@ def create_app(settings, assistant, ai, display, robot=None):
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_FILE
     voice_lock = threading.Lock()
+    mic = app.mic = Mic()                      # the microphone on the Pi, if pi_audio.py --laptop is running
+    mic.wake, mic.anyone = settings.wake, assistant.alone
 
     @app.before_request
     def check_key():
@@ -78,15 +92,19 @@ def create_app(settings, assistant, ai, display, robot=None):
         if robot:
             robot.set_state(state, seconds)
 
-    def spoken(line, heard=""):
-        """Turns a Line into sound, with the words in headers for captions."""
+    def voice(line):
         with voice_lock:
             try:
                 wav = ai.speak(line.text, line.lang)
-                seconds = wav_seconds(wav)
+                return wav, wav_seconds(wav)
             except AIError as e:               # no voice, but the caption still shows
                 print("AI problem:", e)
-                wav, seconds = b"", 3
+                return b"", 3
+
+    def spoken(line, heard="", made=None):
+        """Turns a Line into sound, with the words in headers for captions."""
+        wav, seconds = made or voice(line)
+        mic.spoke(seconds if wav else 0, assistant.alone())
         display.feel(line.emotion, seconds + 3)
         show("speaking", seconds + .5)
         if robot and wav:
@@ -115,6 +133,11 @@ def create_app(settings, assistant, ai, display, robot=None):
         assistant.activity_seen(kind, still)
         return "", 204
 
+    def hear(wav):
+        me = assistant.person                  # their own names and task titles help Saaras hear them right
+        mine = [*assistant.store.contact_names(me), *(t["title"] for t in assistant.store.open_tasks(me)[:20])] if me else []
+        return ai.transcribe(wav, ["Baxi", *assistant.people, *mine, *OFTEN_SAID], assistant.lang())
+
     @app.post("/talk")
     def talk():
         show("thinking", 30)
@@ -124,14 +147,87 @@ def create_app(settings, assistant, ai, display, robot=None):
                 raise ValueError
         except Exception:
             abort(400, "Send a WAV of 0.3 to 120 seconds")
-        me = assistant.person                  # their own names and task titles help Saaras hear them right
-        mine = [*assistant.store.contact_names(me), *(t["title"] for t in assistant.store.open_tasks(me)[:20])] if me else []
         try:
-            text, lang = ai.transcribe(wav, ["Baxi", *assistant.people, *mine, *OFTEN_SAID], assistant.lang())
+            text, lang = hear(wav)
         except AIError as e:
             print("AI problem:", e)
             return spoken(assistant._trouble(e, assistant.lang()))
         return spoken(assistant.heard(text, lang), text)
+
+    @app.post("/pi_talk")
+    def pi_talk():
+        """Heard by the microphone on the Pi. The laptop page collects the answer from /events and plays it."""
+        wav, me, wake = request.get_data(), assistant.person, request.args.get("wake") == "1"
+        try:
+            if not 0.3 <= wav_seconds(wav) <= 120:
+                raise ValueError
+        except Exception:
+            abort(400, "Send a WAV of 0.3 to 120 seconds")
+        mic.thinking = True
+        if not wake:
+            show("thinking", 30)
+        took, at = [], time.monotonic()
+        def lap():
+            took.append(round(time.monotonic() - at - sum(took), 1))
+        try:
+            try:
+                text, lang = hear(wav)
+                lap()
+                if wake:                                   # the mic was only listening for its name
+                    text = calls_baxi(text)
+                    if text is None:
+                        mic.not_for_me()                   # not kept, shown or answered
+                        return "", 204
+                    show("thinking", 30)
+                elif not tokens(text) and ai.spends_money:             # a door or a fan, not words: say nothing
+                    show("idle", 0)
+                    mic.missed()
+                    return "", 204
+                line = assistant.called(lang) if wake and not text else assistant.heard(text, lang)
+                text = text or ("Hello Baxi" if wake else "")
+                lap()
+            except AIError as e:
+                print("AI problem:", e)
+                if wake:
+                    mic.not_for_me(trouble=True)
+                    return "", 204
+                text, line = "", assistant._trouble(e, assistant.lang())
+            made = voice(line)
+            lap()
+            mic.waiting.append((mic.clock(), me, line, text, made))
+        finally:
+            mic.thinking = False
+        return jsonify(heard=text, reply=line.text, seconds=took)
+
+    def tap(x, y):
+        """A touch on the LCD: a button says its word, exactly like the buttons on the laptop page. Anywhere else is Talk."""
+        screen = assistant.current_screen()
+        if screen["kind"] in ("confirm", "why"):
+            said = touched(screen, x, y)
+            if said and assistant.clock() - assistant.shown_at >= 0.7 and not mic.thinking:
+                me, mic.thinking = assistant.person, True
+                try:
+                    line = assistant.heard(said)
+                    mic.waiting.append((mic.clock(), me, line, said, voice(line)))
+                finally:
+                    mic.thinking = False
+        elif mic.here():
+            now = mic.state()
+            mic.press("send" if now == "hearing" else "off" if now == "open" else "on")
+    app.tap = tap
+
+    @app.route("/mic", methods=["GET", "POST"])
+    def microphone():
+        """GET: the microphone program asks if it may listen. POST on, off or send: the Talk button."""
+        if request.method == "GET":
+            return jsonify(state=mic.poll(request.args.get("hearing") == "1"))
+        what = request.get_data(as_text=True).strip()
+        if what not in ("on", "off", "send"):
+            abort(400)
+        mic.press(what)
+        if what == "on":
+            show("listening", 10)
+        return "", 204
 
     @app.post("/text")
     def text():
@@ -172,18 +268,34 @@ def create_app(settings, assistant, ai, display, robot=None):
 
     @app.post("/state")
     def state():
-        if request.get_data(as_text=True).strip() == "listening":
+        what = request.get_data(as_text=True).strip()
+        if what == "listening":
             show("listening", 30)
+        elif what == "page":
+            mic.waiting.clear()
+            assistant.fresh_page()
         return "", 204
 
     @app.get("/events")
     def events():
-        line = assistant.next_line()
-        return spoken(line) if line else ("", 204)
+        """The next thing to say. With ?wait=8 it stays open that long, so an answer reaches the laptop the moment it's ready."""
+        until = time.monotonic() + min(10, max(0, request.args.get("wait", 0, float)))
+        while True:
+            while mic.waiting:                             # answers to what the Pi's microphone heard
+                at, person, line, heard, made = mic.waiting.popleft()
+                if mic.clock() - at < KEEP and person == assistant.person and not assistant.company:
+                    return spoken(line, heard, made)
+            if not (mic.here() and mic.state() in ("hearing", "send", "thinking")):        # never talk over them
+                line = assistant.next_line()
+                if line:
+                    return spoken(line)
+            if time.monotonic() >= until:
+                return "", 204
+            time.sleep(0.1)
 
     @app.get("/status")
     def status():
-        return jsonify({**assistant.status(), "ai": settings.ai, "sends_email": settings.send_email,
+        return jsonify({**assistant.status(), "mic": mic.state() if mic.here() else None, "ai": settings.ai, "sends_email": settings.send_email,
                         "spent_today": round(assistant.store.spent(assistant.today().isoformat()), 2)})
 
     @app.get("/screen.png")
@@ -217,6 +329,7 @@ def build(settings, people, **parts):
                           parts.get("mailer") or Mailer(settings), parts.get("calendars", None) or Calendars(people),
                           clock, now, parts.get("start_worker", True))
     display = Display(assistant.current_screen, parts.get("lcd"), clock)
+    display.someone = lambda: bool(assistant.person)
     robot = parts.get("robot")
     if robot:
         robot.on_help = assistant.help_pressed
@@ -279,15 +392,39 @@ def main():
     except Exception as e:
         print("Presence sensor not available, using only the camera:", type(e).__name__)
         display.asleep = False
+    try:
+        from baxi import touch
+        pins = touch.load()
+        if pins:
+            touch.Touch(pins, app.tap).start()
+            print("Touch is on.")
+    except Exception as e:
+        print("Touch not available:", type(e).__name__, e)
     forever("Clock", assistant.tick, 1)
     forever("Calendar", lambda: watch_calendar(assistant, assistant.now), 20)
     display.start()
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)      # not a line for every picture and question
+    connected = [name for name in assistant.people if getattr(assistant.calendars, "token", lambda _: "")(name)]
+    print("Google Calendar:", ", ".join(connected) or "nobody has signed in yet (docs/GOOGLE_CALENDAR.md)")
     print(f"Baxi is ready | AI: {settings.ai} | email: {'REAL' if settings.send_email else 'practice'}")
     host = "0.0.0.0"
     if not settings.key:
         host = "127.0.0.1"
         print("BAXI_KEY is not set, so only this computer can connect. See docs/SETUP_PI.md")
-    app.run(host=host, port=int(os.environ.get("BAXI_PORT", 5000)), threaded=True)
+    def quit_now(*_):                          # the window was closed, or the Pi is shutting down: the same as Ctrl+C
+        raise KeyboardInterrupt
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), quit_now)
+    if settings.ai == "sarvam":
+        net.remember("api.sarvam.ai", "chat.sarvamclaw.sarvam.ai")
+    try:
+        app.run(host=host, port=int(os.environ.get("BAXI_PORT", 5000)), threaded=True)
+    finally:                                   # Ctrl+C: everything is already saved, so leave before the drawing and touch threads trip up
+        display.stop()
+        robot.close()
+        print("Baxi stopped.", flush=True)
+        os._exit(0)
 
 
 if __name__ == "__main__":

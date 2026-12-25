@@ -1,5 +1,7 @@
 """Use a Pi USB microphone for BAXI input and an optional Pi audio device for output.
 
+    python pi_audio.py --laptop      the Pi listens, and the laptop page talks (start_pi.sh runs this)
+
 Requires alsa-utils (arecord/aplay). Run alongside baxi_server.py. No laptop app
 is needed for capture. Without --output, replies and reminders print as text.
 """
@@ -7,10 +9,13 @@ import argparse
 from array import array
 from collections import deque
 import io
+import json
 import math
 import os
+import re
 import subprocess
 import sys
+import threading
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
@@ -117,6 +122,136 @@ def deliver(headers, audio, output):
         play(audio, output)
 
 
+# ---------------------------------------------------------- the Pi listens, the laptop talks ---
+SLICE_MS = 60
+SLICE_BYTES = RATE * SLICE_MS // 1000 * 2
+
+
+class SilenceWatch:
+    """Notices when someone has stopped talking. The same rules as SilenceWatch in laptop/ui/index.html. Loudness is 0 to 1, times are seconds.
+
+    The room is the quietest moment of the last 4 seconds until you start, and of the last 15 after that, so your own voice is never taken
+    for the room. Starting takes a clear voice; going on takes much less, because people get softer towards the end of a sentence."""
+
+    def __init__(self, now, silence=5.0):
+        self.voice_at, self.silence, self.spoke, self.run, self.recent, self.loudest = now, silence, False, 0, deque(), 0.0
+
+    def hear(self, loudness, now):
+        self.recent.append((now, loudness))
+        while now - self.recent[0][0] > (15 if self.spoke else 4):
+            self.recent.popleft()
+        self.room = min(0.02, max(0.001, min(x for _, x in self.recent)))
+        self.loudest = max(self.loudest, loudness)
+        level = max(0.002, self.room * 1.7) if self.spoke else max(0.005, self.room * 2.5)
+        self.run = self.run + 1 if loudness > level else 0
+        if self.run >= (2 if self.spoke else 3):           # a single click or tap is not speech
+            self.spoke, self.voice_at = True, now
+        return self.spoke and now - self.voice_at >= self.silence
+
+
+def find_microphone():
+    """The first microphone plugged into the Pi, by name, so its number may change."""
+    listed = subprocess.run(["arecord", "-l"], capture_output=True, text=True).stdout
+    m = re.search(r"^card \d+: (\S+) \[.*?\], device (\d+):", listed, re.M)
+    return f"plughw:CARD={m[1]},DEV={m[2]}" if m else None
+
+
+class Turns:
+    """Cuts one turn of speech out of the sound, but only while the server says the mic is open."""
+
+    def __init__(self, silence=5.0, longest=60.0):
+        self.silence, self.longest, self.woke, self.levels = silence, longest, False, ""
+        self.reset()
+
+    def reset(self):
+        self.watch, self.pcm, self.now, self.lead = None, [], 0.0, deque(maxlen=8)
+
+    @property
+    def hearing(self):
+        return bool(self.watch and self.watch.spoke)
+
+    def add(self, piece, state):
+        """A WAV when someone has finished talking, otherwise None."""
+        if state not in ("open", "hearing", "send", "ear") or (state == "open" and self.hearing and self.confirmed):
+            self.reset()                                   # shut, or shut and opened again: forget what was heard
+        if state in ("off", "thinking"):
+            return None
+        self.now += SLICE_MS / 1000
+        self.watch = self.watch or SilenceWatch(self.now, self.silence)
+        # Quick to notice a bare "hello Baxi", but as patient as ever with a whole sentence that starts with it.
+        greeting = state == "ear" and len(self.pcm) * SLICE_MS / 1000 - (self.now - self.watch.voice_at) < 2
+        self.watch.silence = min(1.0, self.silence) if greeting else self.silence
+        done = self.watch.hear(rms(piece) / 32768, self.now)
+        if not self.hearing:
+            self.confirmed = False
+            self.lead.append(piece)
+            return None
+        if not self.pcm:
+            self.pcm.extend(self.lead)
+        self.pcm.append(piece)
+        self.confirmed = self.confirmed or state in ("hearing", "send")
+        if not (done or state == "send" or len(self.pcm) * SLICE_MS / 1000 >= (30 if state == "ear" else self.longest)):
+            return None
+        self.woke = state == "ear"
+        self.levels = f"voice {self.watch.loudest:.3f}, room {self.watch.room:.3f}"
+        quiet = max(0, int((self.now - self.watch.voice_at - 1.2) * 1000 / SLICE_MS))      # leave out the silence at the end
+        wav = wav_from_pcm(b"".join(self.pcm[:len(self.pcm) - quiet]))
+        self.reset()
+        return wav
+
+
+def listen_for_laptop(server, device, silence):
+    """Runs until stopped. Sound leaves this program only while the mic is open, and only for one turn at a time."""
+    turns, shared = Turns(silence), {"state": "off", "hearing": False, "told": None}
+
+    def ask():
+        while True:
+            try:
+                _, _, body = call(server, f"/mic?hearing={int(shared['hearing'])}", timeout=4)
+                shared["state"] = json.loads(body)["state"]
+                shared["told"] = None
+            except (OSError, ValueError) as error:         # the server is starting, or has stopped
+                shared["state"] = "off"
+                if shared["told"] is None and not isinstance(getattr(error, "reason", None), ConnectionRefusedError):
+                    print("Microphone: can't reach Baxi:", error, flush=True)
+                shared["told"] = True
+            time.sleep(0.2)
+
+    def send(wav, woke):
+        try:
+            status, _, body = call(server, "/pi_talk" + "?wake=1" * woke, wav, timeout=120)
+            if status != 200:
+                return None if woke else print("(only noise)", flush=True)
+            got = json.loads(body)
+            print(f"({(len(wav) - 44) / 2 / RATE:.1f}s of sound, {turns.levels})", flush=True)
+            print("You:", got["heard"] or "(no words) Baxi said: " + got["reply"], flush=True)
+            if got["heard"]:
+                print("BAXI:", got["reply"], flush=True)
+            if len(got["seconds"]) == 3:
+                print("     to hear {}s, think {}s, make the voice {}s".format(*got["seconds"]), flush=True)
+        except (OSError, ValueError, KeyError) as error:
+            print("Microphone: that didn't reach Baxi:", error, flush=True)
+
+    threading.Thread(target=ask, daemon=True).start()
+    while True:
+        recorder = subprocess.Popen(["arecord", "-q", "-D", device, "-f", "S16_LE", "-r", str(RATE), "-c", "1", "-t", "raw"],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            while len(piece := recorder.stdout.read(SLICE_BYTES)) == SLICE_BYTES:
+                wav = turns.add(piece, shared["state"])
+                shared["hearing"] = turns.hearing
+                if wav:
+                    shared["state"] = "thinking"           # don't start another turn before the server says so
+                    threading.Thread(target=send, args=(wav, turns.woke), daemon=True).start()
+            time.sleep(1)                                  # when Baxi is being stopped, this program ends here, without a message
+            print("Microphone stopped:", recorder.stderr.read().decode(errors="replace").strip() or "no sound", "- trying again", flush=True)
+        finally:
+            recorder.kill()
+            recorder.wait()
+        turns.reset()
+        time.sleep(3)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server", default="http://127.0.0.1:5000")
@@ -125,6 +260,8 @@ def main():
     parser.add_argument("--threshold", type=int, default=550,
                         help="Voice trigger RMS level; adjust after testing the mic (default 550)")
     parser.add_argument("--max-seconds", type=int, default=12)
+    parser.add_argument("--laptop", action="store_true", help="listen here, and let the laptop page do the talking")
+    parser.add_argument("--silence", type=float, default=5.0, help="with --laptop: seconds of silence that end your turn (default 5)")
     parser.add_argument("--list-devices", action="store_true")
     parser.add_argument("--record-test", metavar="WAV_FILE",
                         help="Capture one utterance locally without sending it")
@@ -142,6 +279,16 @@ def main():
         with open(args.play_test, "rb") as file:
             play(file.read(), args.output)
         print("Playback test finished")
+        return
+    if args.laptop:
+        device = args.input or find_microphone()
+        if not device:
+            sys.exit("No microphone found on the Pi, so the laptop's own microphone is used.")
+        print("Microphone on the Pi:", device, "| Baxi talks on the laptop | waits for", f"{max(1.0, args.silence):g} quiet seconds", flush=True)
+        try:
+            listen_for_laptop(args.server.rstrip("/"), device, max(1.0, args.silence))
+        except KeyboardInterrupt:
+            pass
         return
     if not args.input:
         parser.error("--input is required for capture")

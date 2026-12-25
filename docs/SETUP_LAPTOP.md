@@ -20,6 +20,14 @@ Make a file called `key.txt` in the `laptop` folder holding only the `BAXI_KEY` 
 
 ## 2. Start
 
+Camera, page and speaker on the laptop, everything else on the Pi:
+
+```powershell
+.\.venv\Scripts\python laptop\talk_app.py --face
+```
+
+Or, with the face program in a window of its own:
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\laptop\start_laptop.ps1
 ```
