@@ -1,0 +1,88 @@
+# Continuing Baxi
+
+Read this first, then [docs/STATUS.md](docs/STATUS.md). [README.md](README.md) explains the idea.
+
+## Rules that must not break
+
+1. **Nothing is sent, booked or deleted without a clear yes.** Yes is matched by the fixed word lists in
+   `pi/baxi/words.py`, never by the AI. Unclear means no.
+2. **That yes counts only while the task's owner is recognised and alone.**
+3. **What is sent is exactly the draft and address that were shown.** An address comes only from what
+   the person typed on the laptop page, never from speech, photos or the AI.
+4. **Never send twice.** `Store.claim_send` lets one attempt through. After a dropped connection, tell
+   the person to check their Sent folder. Don't retry.
+5. **Tasks are private.** Show and speak them only to their owner, alone. The first sight of another known face hides them.
+6. **The laptop only recognises faces and passes sound along.** All other work belongs on the Pi.
+7. **Be honest.** Never say something was sent, saved or booked unless it was. A draft must not hold facts the person never said (`brain.invented`). Never show practice
+   mode as Sarvam, or report its results as accuracy.
+
+If you change behaviour covered by a rule, add a test for it first.
+
+## Ask the owner before you
+
+- run anything with `BAXI_AI=sarvam`, `run_on_laptop.py --real` or `check_sarvam.py`, because it spends credits (say the likely cost)
+- set `BAXI_SEND_EMAIL=on`
+- push or publish anything
+
+Never open, print or commit `.env`, `*.env`, `key.txt`, Google token or client files, `people.json`, or
+`laptop/face_models/baxi_face_model.npz` and `face_training/` photos (real people's faces).
+
+## Sarvam
+
+Before changing a Sarvam call, read https://docs.sarvam.ai/api/developer-tools/build-with-ai.md and
+follow its "Instructions for AI agents". Look up models and parameters there, not from memory.
+
+Learned from real calls: Sarvam 105B is fast and steady with **plain lines and `reasoning_effort="none"`**, but often breaks or
+stops early on long JSON answers. So plans use `write` (plain text), and only short decisions use `ask` (JSON). Practice mode can't
+show such problems, so after changing a prompt, run a few real sentences in all three languages.
+
+## Where things are
+
+| File | Job |
+| --- | --- |
+| `pi/baxi_server.py` | Starts everything on the Pi; web routes; calendar reminders |
+| `pi/baxi/assistant.py` | **The behaviour**: who's here, offers, approvals, timers. Start here |
+| `pi/baxi/words.py` | Everything Baxi says in three languages; understands yes, no, reasons, water and mood |
+| `pi/baxi/dates.py` | Days and times in three languages, by fixed rules. They win over the AI |
+| `pi/baxi/brain.py` | AI prompts, and checks on what comes back |
+| `pi/baxi/sarvam_ai.py` | Sarvam calls, cost records, daily limit |
+| `pi/baxi/practice_ai.py` | Free stand-in for Sarvam |
+| `pi/baxi/calendar_voice.py`, `gcal.py` | One checked calendar request; Google Calendar itself |
+| `pi/baxi/wellness.py` | Water, mood, notes, sitting time, gentle reminders, weekly page |
+| `pi/baxi/sound.py` | Makes quiet recordings louder, cuts long ones |
+| `pi/baxi/screens.py`, `display.py`, `face.py`, `lcd.py` | Draw the LCD screens; keep them moving |
+| `pi/baxi/store.py` | SQLite: tasks, steps, contacts, history, diary, spending |
+| `pi/baxi/mailer.py`, `config.py`, `presence.py` | Email; settings, people and colours; movement sensor |
+| `pi/hardware/` | Lights, head, button, robot speaker, clock. All off until `hardware_settings.json` turns them on |
+| `pi/pi_audio.py` | Microphone and speaker on the Pi, for when they work |
+| `laptop/face_to_pi.py`, `face_id.py`, `face_models/` | Webcam to names; `n` photographs a notice |
+| `laptop/talk_app.py`, `ui/index.html` | Microphone, speaker, documents and live screen in the browser |
+| `run_on_laptop.py` | The whole thing on one computer: practice, or `--real` |
+| `check_sarvam.py` | One small real request to every Sarvam product |
+
+## Commands (from this folder)
+
+```powershell
+.\.venv\Scripts\pip install pytest
+.\.venv\Scripts\python -m pytest -q tests
+node tests\test_silence.js
+.\.venv\Scripts\python run_on_laptop.py
+```
+
+Tests need no key, robot or internet. To redraw the preview pictures, run this from `pi`:
+`python -m baxi.screens ../docs/screens`.
+
+## Common changes
+
+- **New sentence:** add all three languages to `PHRASES` in `words.py`. A test checks that none is missing.
+- **New screen:** add a `kind` to `render()`, using `mine` for the person's colour, and to `samples()` in `screens.py`, then to `docs/SCREENS.md`.
+- **New Sarvam call:** add it to `sarvam_ai.py` with its price, to `practice_ai.py`, and to `check_sarvam.py`.
+- **New kind of task:** add it in `brain.understand`, `Assistant.prepare` and `Assistant._offer_line`.
+- **New person:** add a photo folder in `face_training/Dataset/`, run the notebook there (it saves the model
+  into `laptop/face_models/`), and add the same name to `people.json` on the Pi.
+
+## Style
+
+Plain words, short functions, few packages. Comments explain why. Don't write work dates in code or
+docs. Update `docs/STATUS.md` when something is really tested on the robot. Don't add AI credit
+lines to commits.
