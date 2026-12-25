@@ -39,6 +39,11 @@ stops early on long JSON answers. So plans use `write` (plain text), and only sh
 is quick and reliable for splitting one sentence into several requests, but its "copied words" may be the whole sentence, so times are checked. Practice mode can't
 show such problems, so after changing a prompt, run a few real sentences in all three languages.
 
+**The Sarvam agent may only read, search and suggest.** Never give it a function that books, sends or deletes. `agent.Job` checks each answer, and the yes
+stays in `Assistant`. Learned from real runs: ask for lists with one short item each; separators such as `|` inside text break in Hindi and Kannada.
+It can repeat a refused answer for ever, so it is told to move on after three. Events repeat after each function result, so they are counted
+once. After changing `INSTRUCTIONS` or `FUNCTIONS`, run a few real tasks in all three languages.
+
 ## Where things are
 
 | File | Job |
@@ -49,6 +54,7 @@ show such problems, so after changing a prompt, run a few real sentences in all 
 | `pi/baxi/dates.py` | Days and times in three languages, by fixed rules. They win over the AI |
 | `pi/baxi/brain.py` | AI prompts, and checks on what comes back |
 | `pi/baxi/sarvam_ai.py` | Sarvam calls, cost records, daily limit |
+| `pi/baxi/agent.py` | The Sarvam Managed Agent: its instructions, its five functions, and the checks on every answer |
 | `pi/baxi/practice_ai.py` | Free stand-in for Sarvam |
 | `pi/baxi/day.py` | Today's list, what kind of day it is, and noticing work, drifting and stillness. Rules only, no AI |
 | `pi/baxi/calendar_voice.py`, `gcal.py` | One checked calendar request; Google Calendar itself |
