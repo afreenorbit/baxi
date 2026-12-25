@@ -13,6 +13,7 @@ D = lambda m, d, y=2030: dt.date(y, m, d)
     ("next Friday", D(1, 18)), ("tomorrow", D(1, 8)), ("कल तक", D(1, 8)), ("ನಾಳೆಯೊಳಗೆ", D(1, 8)), ("day after tomorrow", D(1, 9)),
     ("26th of March", D(3, 26)), ("March 26", D(3, 26)), ("5 ಫೆಬ್ರವರಿ", D(2, 5)), ("२६ मार्च", D(3, 26)), ("05/02/2030", D(2, 5)),
     ("Friday, 18 January", D(1, 18)), ("2030-04-01", D(4, 1)), ("3 January", D(1, 3, 2031)),
+    ("26 तारीख को क्या है?", D(1, 26)), ("on 3rd", D(2, 3)), ("26 तारीख जनवरी", None), ("I came 2nd", None),
     ("Monday or Friday", None), ("I may finish 3 chapters", None), ("31/02/2030", None), ("no date here", None)])
 def test_days(text, day):
     assert dates.find_day(text, TODAY) == day

@@ -35,6 +35,15 @@ _NUMERIC = re.compile(r"(?<![\d/.-])(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{
 _ISO = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 
 
+_ON_THE = re.compile(r"\bon (?:the )?(\d{1,2})(?:st|nd|rd|th)\b|(?<!\d)(\d{1,2})\s*(?:वीं|ನೇ|th)?\s*(?:तारीख|तारिख|tareekh|tarikh|taarikh|ತಾರೀಖ|ತಾರೀಕ)")
+
+
+def _next_date(number, today):
+    """"On the 26th", with no month: the next 26th there is."""
+    days = (today + dt.timedelta(days=n) for n in range(62))
+    return next((d for d in days if d.day == number), None)
+
+
 def _date(y, m, d):
     try:
         return dt.date(y, m, d)
@@ -59,6 +68,8 @@ def find_day(text, today):
     dates |= {_date(int(y) + (2000 if len(y) == 2 else 0), int(m), int(d)) for d, m, y in _NUMERIC.findall(text)}  # Indian order
     rest = "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in _NUMERIC.sub(" ", text))
     rest = " ".join(re.sub(r"\b(\d{1,2})(?:\s*(?:st|nd|rd|th))?(?:\s+of)?\b", r"\1", rest).split())
+    if not any(_starts(w, names) for w in rest.split() for names in _MONTHS):
+        near |= {_next_date(int(a or b), today) for a, b in _ON_THE.findall(text)} - {None}
     if "day after tomorrow" in rest:
         near.add(today + dt.timedelta(days=2))
         rest = rest.replace("day after tomorrow", "")
