@@ -1,0 +1,117 @@
+"""A free stand-in for Sarvam, so everything can be tried without a key or credits.
+
+It follows simple English rules. It is NOT intelligent: never show its answers as Sarvam's,
+and never report its results as accuracy.
+"""
+import re
+
+from .dates import find_day, read_time
+from .sound import pack
+
+
+def silence(seconds):
+    return pack(b"\0\0" * int(16000 * seconds), 16000)
+
+
+class PracticeAI:
+    spends_money = False
+
+    def __init__(self, today):
+        self.today = today
+
+    def transcribe(self, wav, keyterms=(), usual="en-IN"):
+        return "", None                      # can't hear: type on the laptop page instead
+
+    def speak(self, text, lang):
+        return silence(min(6, 1 + len(text) / 40))
+
+    def translate(self, text, lang):
+        return text
+
+    def read_document(self, data, mime, lang="en-IN"):
+        return ("NOTICE: DBMS assignment\nWrite a report on database indexing. Submit it by Friday.\n"
+                "You need: a title page, two examples and a list of references."), 1
+
+    def chat(self, messages, max_tokens=0):
+        said = messages[-1]["content"]
+        if m := re.search(r"(\d) glass", said):
+            return f"[happy] Well done, I noted it. {{water:{m[1]}}}"
+        if m := re.search(r"(?:mood is |^)(\d)$", said.strip(" .")):
+            return f"[love] Thanks for telling me. {{mood:{m[1]}}}"
+        return "[happy] I'm in practice mode. Tell me a task you've been avoiding."
+
+    def write(self, job, system, user, max_tokens=0):
+        if job in ("steps", "opening"):
+            plan = self._plan(user.split("SAID:", 1)[-1].strip(), user)
+            return plan["first_bit"] if job == "opening" else "\n".join(f"- {s['text']} | {s['minutes']}" for s in plan["steps"])
+        return "Practice answer: it asks for a report on database indexing with two examples."
+
+    def _date(self, text):
+        day = find_day(text, self.today())
+        return day.isoformat() if day else ""
+
+    def ask(self, job, system, user, schema, max_tokens=0):
+        said = user.split("SAID:", 1)[-1].strip()
+        return getattr(self, "_" + job)(said, user)
+
+    def _understand(self, said, user):
+        low = said.lower()
+        out = dict(intent="chat", title="", kind="work", recipient="", about=said, deadline=self._date(said), time="")
+        if re.search(r"what.*(task|next|do i have)|my tasks", low):
+            out["intent"] = "hear_tasks"
+        elif re.search(r"\b(forget|delete|remove) (this|that|the) (task|one)\b", low):
+            out["intent"] = "forget_task"
+        elif re.search(r"\b(my calendar|event|appointment)\b", low):
+            out["intent"] = "calendar"
+        elif re.search(r"\b(stuck|avoiding this)\b", low):
+            out["intent"] = "stuck"
+        elif re.match(r"(no,? )?(it'?s |it is |due )?(on |by )?(\d{4}-|tomorrow|mon|tue|wed|thu|fri|sat|sun)", low):
+            out["intent"] = "change_date"
+        elif re.search(r"\b(start|begin|ready)\b", low) and len(low.split()) < 8:
+            out["intent"] = "start"
+        elif re.search(r"\b(have to|need to|must|want to|should|avoid|due|finish|write|email|book|find)\b", low):
+            out["intent"] = "new_task"
+            if m := re.search(r"(?:e-?mail|mail|write to) (?:to )?(?:my )?((?:prof\.? |dr\.? )?\w+)", low):
+                out.update(kind="email", recipient=m[1].title(), title=f"email to {m[1].title()}")
+            elif re.search(r"\b(free time|time (for|to)|slot|calendar)\b", low):
+                out.update(kind="time", title=re.sub(r".*time (for|to) ", "", low).strip(" .") or "study time")
+            else:
+                t = re.sub(r"^.*?\b(have to|need to|must|want to|should)\b", "", said, flags=re.I)
+                t = re.sub(r"^\s*(finish|write|do|complete|submit|prepare)\s+(the |my |a )?", "", t, flags=re.I)
+                out["title"] = re.split(r"\b(?:by|due|before|on)\b|,", t.strip(" ."))[0].strip()[:40] or said[:40]
+        return out
+
+    def _calendar(self, said, user):
+        low = said.lower()
+        action = "delete" if re.search(r"\b(delete|remove|cancel)\b", low) else "add" if re.search(r"\b(add|put|book)\b", low) else "list"
+        m = re.search(r"\b(?:add|put|book|delete|remove|cancel)\s+(?:the |an? |my )?(.+?)\s+(?:to|from|on|in|at|tomorrow|today)\b", said, re.I)
+        clock = read_time(said)
+        return {"action": action, "title": m[1] if m else "", "date": self._date(said), "time": f"{clock:%H:%M}" if clock else "", "minutes": 30}
+
+    def _plan(self, said, user):
+        return {"first_bit": "1. What is it about?\n2. Two examples\n3. What I learned",
+                "steps": [{"text": "Write one line under each heading in the outline", "minutes": 10},
+                          {"text": "Fill in the first example", "minutes": 10},
+                          {"text": "Fill in the second example", "minutes": 10},
+                          {"text": "Read it once and submit it", "minutes": 10}]}
+
+    def _email(self, said, user):
+        return {"subject": "A quick question", "body": "Hello,\n\nI am writing about the matter we discussed. "
+                "Could you please let me know the next step?\n\nThank you."}
+
+    def _revise(self, said, user):
+        body = user.split("BODY:\n", 1)[1].split("\nCHANGE:", 1)[0]
+        return {"subject": "A quick question", "body": body + "\n\n(Practice change: " + said[:80] + ")"}
+
+    def _notice(self, said, user):
+        date = self._date(said.split("Submit")[-1])
+        quote = next((ln for ln in said.splitlines() if "submit" in ln.lower()), "") if date else ""
+        return {"title": "DBMS assignment", "summary": "It asks for a report on database indexing",
+                "deadline": date, "time": "", "deadline_words": quote, "is_task": True, "points": ["A report on database indexing", "Two examples"], "needs": ["a title page", "two examples", "references"],
+                "is_form": False}
+
+    def _smaller(self, said, user):
+        return {"step": "Open the file and write only the title", "tip": "You only need headings today, not full answers"}
+
+    def _reason(self, said, user):
+        return {"reason": "unclear"}
