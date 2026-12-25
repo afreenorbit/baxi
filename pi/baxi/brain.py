@@ -118,6 +118,10 @@ TOOLS = [
     tool("add_event", "Something that happens at a set time: a class, meeting, call, exam or appointment.", title=TITLE, said=SAID, date=DATE, time=TIME),
     tool("mark_done", "They say they have already finished something.", title=TITLE, said=SAID),
 ]
+MOVE = [tool("move_event", "Move one event from the list to another day, another time, or both.",
+             number={"type": "integer", "description": "the event's number in the list"},
+             date={"type": "string", "description": "YYYY-MM-DD, the new day, or empty to keep its day"},
+             time={"type": "string", "description": "HH:MM, 24-hour, the new time, or empty to keep its time"})]
 
 
 class Brain:
@@ -151,14 +155,16 @@ class Brain:
         intents = ["new_task", "hear_tasks", "start", "stuck", "change_date", "forget_task", "document", "calendar", "chat"]
         r = self.ai.ask("understand", self._system(
             "Work out what the person wants from what they SAID. CURRENT TASK is only background. Choose one intent.\n"
-            "new_task: they mention something they have to do, even if they don't want to; or they want free time found for something.\n"
+            "new_task: they mention something they have to do, even if they don't want to; or they want free time found for something. "
+            "Also when they only tell you that some work is due, or that they haven't started it: \"my DBMS assignment is due on Monday and I haven't even opened it\".\n"
             "change_date: they only correct when the CURRENT TASK is due: \"no, on Monday\", \"it's due tomorrow\", \"नहीं, कल तक\".\n"
             "hear_tasks: they ask what they have to do, or if they have any work, plans or anything on, today or on another day: "
             "\"am I free tomorrow?\", \"कल कुछ काम है क्या?\", \"ನಾಳೆ ಏನಾದರೂ ಕೆಲಸ ಇದೆಯಾ?\".\n"
             "start: they say they want to begin: \"let's start\".\n"
             "stuck: they can't get going, or the task is too much for them.\n"
             "forget_task: they want a task removed.\n"
-            "calendar: add, look up or delete a calendar event.\n"
+            "calendar: look up, move or delete something on their calendar, or put something on it. Also when they say to add something on a "
+            "day: \"add gym tomorrow\", \"add a submission on the 29th\", \"move the dentist to Monday\".\n"
             "document: a question about the DOCUMENT.\n"
             "chat: everything else: greetings, thanks, feelings, water they drank, questions.\n"
             "kind: email = they must write to someone; time = they want free time found or booked, like \"find me time to study\"; work = everything else.\n"
@@ -175,6 +181,8 @@ class Brain:
                  about=clip(r["about"], 600) or clip(said, 600), deadline=day, time=clock)
         if r["intent"] == "chat" and words.has_to(said) and (r["kind"] != "work" or day):
             r["intent"] = "new_task"         # "I need to email Rao" is never just talk
+        if r["intent"] in ("chat", "stuck") and day and words.is_due(said) and r["title"].casefold() != current.casefold():
+            r["intent"] = "new_task"         # neither is "it's due on the 29th and I haven't opened it"
         if r["intent"] == "change_date" and words.has_to(said) and r["title"].casefold() != current.casefold():
             r["intent"] = "new_task"         # it names other work, so another task's date must not change
         if r["kind"] == "email" and not r["recipient"]:
@@ -216,22 +224,66 @@ class Brain:
             out.append({"do": "done" if name == "mark_done" else name[4:], "title": title[0].upper() + title[1:], "day": day, "time": clock})
         return out
 
-    def calendar(self, said, lang):
-        """One calendar request, checked. The assistant still asks for a yes."""
+    def moves(self, said, lang, events):
+        """Which of these events to move, and to when: [(event, start)]. events: [{title, start, ...}]. Only days and times they said count."""
+        listed = "\n".join(f"{i}. {e['title']}: {e['start']:%A %Y-%m-%d %H:%M}" for i, e in enumerate(events, 1))
+        calls = self.ai.choose("moves", self._system(
+            "They want something on their calendar changed. Call move_event once for each event in the EVENTS list that must move. "
+            "Leave out every event they are happy with, such as one that is already on a day they named. "
+            "\"Not on the 25th\" is a day they do NOT want. If they don't want an event moved, call nothing.", lang),
+            f"EVENTS:\n{listed}\nSAID: {said[:600]}", MOVE)
+        numbers = {int(n) for n in re.findall(r"\d+", said)}
+        named, out = dates.find_days(said, self.today()), {}
+        for name, args in calls[:10]:
+            try:
+                n = int(args.get("number"))
+                event = events[n - 1] if 0 < n <= len(events) else None
+            except (TypeError, ValueError):
+                event = None
+            if name != "move_event" or not event:
+                continue
+            day = self.good_date(args.get("date")) if dates.names_a_day(said) or numbers else None
+            if day and day not in named and day.day not in numbers:
+                day = named[0] if len(named) == 1 else None      # not a day they said
+            clock = dates.read_time(said, args.get("time")) if dates.mentions_time(said) else None
+            start = dt.datetime.combine(day or event["start"].date(), clock or event["start"].time(), event["start"].tzinfo)
+            if start != event["start"]:
+                out[n] = (event, start)
+        return [out[n] for n in sorted(out)]
+
+    def calendar(self, said, lang, so_far=None):
+        """One calendar request, checked. The assistant still asks for a yes.
+        so_far: a request that Baxi asked one more thing about. What they say now completes it."""
+        asked = ""
+        if so_far:
+            clock = f"{so_far['time']:%H:%M}" if so_far["time"] else "missing"
+            asked = (f"SO FAR they asked to {so_far['action']} an event. title: {so_far['title'] or 'missing'}; date: {so_far['day'] or 'missing'}; "
+                     f"time: {clock}. Baxi asked them for the {so_far['asked']}, and what they SAID is "
+                     "their answer. Give the whole request again with it filled in; change other parts only if they say so.\n")
         r = self.ai.ask("calendar", self._system(
-            "They want something from their calendar. action: add, delete, or list (they ask what is planned). "
+            "They want something from their calendar. action: add, delete, move (change the day or time of one already there), or list (they ask what is planned). "
             "title: the event's name exactly as they said it, without words like meeting on Friday; empty if they gave none. "
             "date: YYYY-MM-DD, or empty. time: HH:MM, 24-hour, or empty. minutes: how long, 30 if they didn't say.", lang),
-            f"SAID: {said[:600]}", obj(action={"type": "string", "enum": ["add", "delete", "list"]}, title=S, date=S, time=S,
+            f"{asked}SAID: {said[:600]}", obj(action={"type": "string", "enum": ["add", "delete", "list", "move"]}, title=S, date=S, time=S,
                                        minutes={"type": "number"}), max_tokens=1200)
-        if r.get("action") not in ("add", "delete", "list"):
+        if r.get("action") not in ("add", "delete", "list", "move"):
             raise AIError("calendar: unexpected answer")
         day, clock = self.when(said, r.get("date"), r.get("time"))
+        if so_far and r["action"] == so_far["action"]:     # keep what they had already told Baxi
+            day = day if day and (dates.names_a_day(said) or re.search(r"\d", said) and not dates.mentions_time(said)) else so_far["day"] or day
+            clock = clock if clock and (dates.mentions_time(said) or not so_far["time"]) else so_far["time"]
+            heard = lambda t: set(re.findall(r"\w{3,}", t.casefold()))
+            old, new = heard(so_far["title"]), heard(clip(r.get("title"), 80))
+            if so_far["title"] and so_far["asked"] != "title" and not (old < new and new <= old | heard(said)):
+                r["title"] = so_far["title"]               # unless they added to the name
+            elif so_far["asked"] == "title" and not clip(r.get("title"), 80):
+                r["title"] = short(said, 8, 48)
         try:
             minutes = min(max(5, int(r.get("minutes") or 30)), 480)
         except (TypeError, ValueError):
             minutes = 30
-        return {"action": r["action"], "title": clip(r.get("title"), 80).replace("|", " "), "day": day, "time": clock, "minutes": minutes}
+        title = clip(r.get("title"), 80).replace("|", " ")
+        return {"action": r["action"], "title": title[:1].upper() + title[1:], "day": day, "time": clock, "minutes": minutes}
 
     # ------------------------------------------------------------- friendly talk ---
     def talk(self, history, facts, lang):
