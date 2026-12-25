@@ -596,3 +596,301 @@ class Assistant:
         self._show({"kind": "done", "text": words.label("dates_done", screen_language(lang), n=len(booked))}, 8)
         return self._line("booked", lang, "happy", title=title, when=f" {say('and', lang)} ".join(say_time(x, self.today(), lang) for x in booked))
 
+    def _forget_slots(self, task_id):
+        draft = self.store.task(task_id)["draft"]
+        draft.pop("slots", None)
+        self.store.update(task_id, draft=draft)
+
+    def _dodge(self, task_id):
+        task = self.store.task(task_id)
+        self.store.update(task_id, dodges=task["dodges"] + 1)
+        self.store.log(task["person"], "dodged", task_id)
+        return task["dodges"] + 1
+
+    def _put_off(self, task_id, text, lang, ask=True):
+        """They said no or later. The second time, Baxi kindly asks why."""
+        if words.says_tomorrow(text):
+            tomorrow = (self.now() + dt.timedelta(days=1)).replace(hour=6, minute=0, second=0, microsecond=0)
+            self.store.update(task_id, snooze_until=self.clock() + (tomorrow - self.now()).total_seconds())
+        if self._dodge(task_id) >= self.s.dodges_before_why and ask:
+            return self._ask_why(self.store.task(task_id), lang)
+        self._idle()
+        return self._line("tomorrow_ok" if words.says_tomorrow(text) else "later_ok", lang)
+
+    # ------------------------------------------------------------- why are you stuck? ---
+    def _ask_why(self, task, lang):
+        self.store.update(task["id"], asked_at=self.clock())
+        self._set("why", 120, task_id=task["id"], lang=lang)
+        self._show({"kind": "why"})
+        return self._line("why", lang, "love", title=task["title"])
+
+    def _help(self, why, lang):
+        task = self.store.task(self.ctx["task_id"])
+        self.store.update(task["id"], dodges=0, snooze_until=None)
+        self.store.log(self.person, f"stuck:{why}", task["id"])
+        if task["kind"] == "email" and task["draft"].get("body"):
+            return self._offer_line(task, lang)            # the email is written: hearing it is the small step
+        step = self.store.next_step(task["id"])
+        minutes = min(self.s.session_minutes, step["minutes"], 5 if why != "tired" else 3)
+        try:
+            small, tip = self.brain.smaller(task, step, why, lang)
+            self.store.add_step_before(step, small, minutes)
+        except AIError as e:                               # still help: same step, shorter time
+            print("AI problem:", e)
+            small, tip = step["text"], ""
+        self._set("offered", self.s.offer_wait, task_id=task["id"], lang=lang, minutes=minutes)
+        self._show({"kind": "greeting", "name": self.person, "title": task["title"], "due": self.due(task, screen_language(lang))})
+        return self._line(f"help_{why}", lang, "love", step=small, minutes=minutes, tip=tip)
+
+    def _break(self, lang):
+        """A real rest. The task comes back by itself when it's over."""
+        minutes = self.s.break_minutes
+        self.store.update(self.ctx["task_id"], dodges=0, offered_at=None, snooze_until=self.clock() + minutes * 60)
+        self.store.log(self.person, "break", self.ctx["task_id"])
+        self._idle()
+        return self._line("break_ok", lang, "love", minutes=minutes)
+
+    # ------------------------------------------------------------- ten minutes together ---
+    def _start(self, task_id, lang, minutes=None):
+        step = self.store.next_step(task_id)
+        minutes = min(minutes or step["minutes"], self.s.session_minutes)
+        self.store.update(task_id, dodges=0, active=self.clock())
+        self.store.log(self.person, "session", task_id)
+        self._set("working", task_id=task_id, step_id=step["id"], minutes=minutes, lang=lang, title=self.store.task(task_id)["title"],
+                  ends=self.clock() + minutes * 60)
+        self._show({"kind": "countdown", "left": minutes * 60, "total": minutes * 60})
+        return self._line("session", lang, "happy", minutes=minutes, step=step["text"])
+
+    def _finish_step(self, lang):
+        task = self.store.task(self.ctx["task_id"])
+        done, total = self.store.finish_step(self.ctx["step_id"])
+        self.store.log(self.person, "step_done", task["id"])
+        self._idle()
+        if done == total and (task["kind"] in days.LIST or task["deadline"] == self.today().isoformat()):
+            return self._crossed_off(task, lang)
+        self._show({"kind": "done", "done": done, "total": total}, 10)
+        if done == total:
+            return self._line("task_done", lang, "love", title=task["title"])
+        return self._line("step_done", lang, "happy", done=done, total=total)
+
+    # ------------------------------------------------------------- the day's list ---
+    def _crossed_off(self, task, lang):
+        """Something on today's list is done: shows the tick, and how much is left."""
+        self._show_board(12)
+        left = sum(i["mark"] != "done" for i in self.board)
+        return self._line("ticked" if left else "all_done", lang, "happy" if left else "love", title=task["title"], left=left)
+
+    def _tick_off(self, task, lang):
+        """They said it's finished. "No" within half a minute puts it back."""
+        self.store.update(task["id"], status="done", active=self.clock())
+        self.store.log(self.person, "closed", task["id"])
+        self._set("ticked", 30, task_id=task["id"], lang=lang)
+        if task["kind"] in days.LIST or task["deadline"] == self.today().isoformat():
+            return self._crossed_off(task, lang)
+        self._show({"kind": "done", "text": task["title"] if can_draw(task["title"]) else ""}, 10)
+        return self._line("task_done", lang, "love", title=task["title"])
+
+    def _finished(self, text, lang):
+        """"I finished the lab quiz" without a session running. None if it isn't clear that they mean a task."""
+        tasks = [t for t in self.store.open_tasks(self.person) if t["prep"] != "sending"]
+        which = words.named(text, [t["title"] for t in tasks])
+        if which is None and self.mode in ("offered", "why"):
+            which = next((i for i, t in enumerate(tasks) if t["id"] == self.ctx["task_id"]), None)
+        if which is not None:
+            return self._tick_off(tasks[which], lang)
+        if not tasks or self.mode == "which_done":
+            return None
+        self._show_board(20)
+        self._set("which_done", 60, lang=lang)
+        return self._line("which_done", lang)
+
+    def _several(self, text, lang):
+        """Several things in one sentence, or a plan for the day. Sarvam 105B picks the functions; this checks and runs them.
+        Lists are saved at once, like any task. Calendar events still need a clear yes. None = treat it as one ordinary request."""
+        tasks = self.store.open_tasks(self.person)
+        found = self.brain.actions(text, lang, [t["title"] for t in tasks[:12]])
+        if not found or (len(found) == 1 and found[0]["do"] not in ("todo", "learning")):
+            return None
+        calendar, now, listed, events, ticked = self.calendars.get(self.person), self.now(), [], [], None
+        for x in found:
+            day, clock = x["day"], x["time"]
+            if x["do"] == "done":
+                which = words.named(x["title"], [t["title"] for t in tasks])
+                if which is not None:
+                    ticked = tasks.pop(which)
+                    self.store.update(ticked["id"], status="done", active=self.clock())
+                    self.store.log(self.person, "closed", ticked["id"])
+                continue
+            if x["do"] == "event" and calendar and clock:
+                start = dt.datetime.combine(day or self.today(), clock, now.tzinfo)
+                if start > now:
+                    events.append({"title": x["title"].replace("|", " "), "start": start, "minutes": 30})
+                    continue
+            kind = {"learning": "learn", "task": "work"}.get(x["do"], "todo")
+            day = day or (None if kind == "work" else self.today())
+            task_id = self.store.add_task(self.person, x["title"], kind, text[:600], "", day and day.isoformat(), lang,
+                                          f"{clock:%H:%M}" if clock and day else None)
+            self.store.log(self.person, "added", task_id)
+            if kind == "todo":                             # nothing to prepare, so no AI call
+                self.store.set_steps(task_id, [{"text": x["title"], "minutes": self.s.session_minutes}])
+                self.store.update(task_id, prep="ready")
+            else:
+                self.busy[self.person] = "making"
+                self.jobs.put(("task", task_id))
+            listed.append(x["title"])
+        if not (listed or events or ticked):
+            return None
+        self._idle()
+        self._show_board(12)
+        line = self._line("listed", lang, "happy", items=", ".join(listed))
+        if not listed:
+            line.text = ""
+        if ticked:
+            left = sum(i["mark"] != "done" for i in self.board)
+            line.text = f"{say('ticked' if left else 'all_done', lang, title=ticked['title'], left=left)} {line.text}".strip()
+        if events:
+            shown = screen_language(lang)
+            ask = self._ask_add(events[0], lang, text) if len(events) == 1 else None
+            if not ask:
+                self._set("confirm_events", self.s.confirm_wait, lang=lang, events=events)
+                self._show({"kind": "confirm", "question": words.label("add_events", shown, n=len(events))})
+                ask = self._line("ask_events", lang, items="; ".join(self._when(e, lang) for e in events))
+            line.text, line.emotion = f"{line.text} {ask.text}".strip(), ask.emotion
+        return line
+
+    def _when(self, event, lang):
+        return f"{event['title']}, {say_time(event['start'], self.today(), lang, full=True)}"
+
+    def _add_events(self, lang):
+        """After a clear yes: exactly the events that were read out."""
+        events, calendar = self.ctx["events"], self.calendars.get(self.person)
+        self._idle()
+        if not self.alone() or not calendar:
+            return self._line("not_changed", lang)
+        results = [calendar.add(f"{e['title']}|{e['start']:%Y-%m-%d %H:%M}|{e['minutes']}", self.now())[0] for e in events]
+        self._just_booked([dict(e) for e, ok in zip(events, results) if ok])
+        self.store.log(self.person, "calendar:add")
+        self.jobs.put(("events", self.person))
+        if not all(results):
+            return self._line("dates_some", lang, "sad", done=sum(results), n=len(results))
+        self._show({"kind": "done", "text": words.label("dates_done", screen_language(lang), n=len(results))}, 8)
+        titles = [e["title"] for e in events]              # the same thing on several days: say the days instead
+        return self._line("events_added", lang, "happy", items=", ".join(titles) if len(set(titles)) == len(titles) else "; ".join(self._when(e, lang) for e in events))
+
+    # ------------------------------------------------------------- emails ---
+    def _review(self, task, lang, read=True):
+        d = task["draft"]
+        self._set("reviewing", 300, task_id=task["id"], lang=lang)
+        self._show({"kind": "greeting", "name": self.person, "title": task["title"], "due": ""})
+        text = f"{d['subject']}.\n{d['body']}\n" if read else ""
+        line = self._line("review", lang, "neutral")
+        line.text = text + line.text
+        return line
+
+    def _ask_send(self, task, lang):
+        address = self.store.contact(self.person, task["recipient"])
+        if not address:
+            self._set("need_address", 600, task_id=task["id"], lang=lang)
+            return self._line("need_address", lang, to=task["recipient"])
+        # Freeze exactly what will be sent. A later edit has to be confirmed again.
+        self._set("confirm_send", self.s.confirm_wait, task_id=task["id"], lang=lang, to=address,
+                  subject=task["draft"]["subject"], body=task["draft"]["body"])
+        shown_lang = screen_language(lang)
+        who = task["recipient"] if can_draw(task["recipient"]) else address
+        self._show({"kind": "confirm", "question": say("ask_send", shown_lang, to=who), "detail": address})
+        return self._line("ask_send", lang, "surprised", to=task["recipient"])
+
+    def _send(self, lang):
+        c, person = self.ctx, self.people[self.person]
+        task = self.store.task(c["task_id"])
+        same = (task["draft"].get("subject"), task["draft"].get("body")) == (c["subject"], c["body"])
+        if not self.alone() or task["person"] != self.person or not same or not self.store.claim_send(task["id"]):
+            self._idle()
+            return self._line("not_sent", lang)
+        result = self.mailer.send(person, c["to"], c["subject"], c["body"])
+        self.store.log(self.person, f"email:{result}", task["id"])
+        self.store.update(task["id"], prep={"sent": "sent", "practice": "sent", "unknown": "unknown"}.get(result, "ready"))
+        self._idle()
+        if result in ("sent", "practice"):
+            done, total = self.store.finish_step(self.store.next_step(task["id"])["id"])
+            self._show({"kind": "done", "done": done, "total": total}, 10)
+        key = {"sent": "sent", "practice": "practice_sent", "unknown": "send_unknown"}.get(result, "send_failed")
+        return self._line(key, lang, "love" if result == "sent" else "neutral" if result == "practice" else "sad")
+
+    def add_contact(self, name, address):
+        """Typed on the laptop page. Addresses never come from speech, photos or the AI."""
+        with self.lock:
+            address = address.strip()
+            if not self.alone() or not words.tokens(name) or not valid_address(address):
+                return None
+            self.store.save_contact(self.person, name, address)
+            if self.mode == "need_address":
+                task = self.store.task(self.ctx["task_id"])
+                if self.store.contact(self.person, task["recipient"]):
+                    return self._ask_send(task, self.ctx["lang"])
+            return Line("", self.lang())
+
+    # ------------------------------------------------------------- calendar ---
+    def _book(self, lang):
+        c = self.ctx
+        if not self.alone():
+            self._idle()
+            return self._line("later_ok", lang)
+        when = dt.datetime.fromisoformat(c["slot"])
+        calendar = self.calendars.get(self.person)
+        ok = False
+        if calendar:
+            ok, _ = calendar.add(f"{c['title'].replace('|', ' ')}|{when:%Y-%m-%d %H:%M}|{c['minutes']:g}", self.now())
+        self._idle()
+        if not ok:
+            return self._line("not_booked", lang, "sad")
+        task = self.store.task(c["task_id"])
+        self.store.log(self.person, "booked", task["id"])
+        if task["kind"] == "time":
+            done, total = self.store.finish_step(self.store.next_step(task["id"])["id"])
+            self._show({"kind": "done", "done": done, "total": total}, 10)
+        return self._line("booked", lang, "happy", title=c["title"], when=say_time(when, self.today(), lang))
+
+    def _calendar(self, text, lang, so_far=None):
+        """Add, look up, move or delete one event. Changes are read out and need a clear yes.
+        so_far: a request that lacked something Baxi has just asked about."""
+        calendar = self.calendars.get(self.person)
+        if not calendar:
+            return self._line("no_calendar", lang)
+        request = self.brain.calendar(text, lang, so_far)
+        try:
+            kind, got = calendar_voice.prepare(request, calendar, self.now())
+        except AIError:
+            raise
+        except Exception as e:
+            return self._google_trouble(e, lang)
+        shown = screen_language(lang)
+        day = lambda d, x=lang: say_day(d, self.today(), x)
+        if kind == "missing":                              # remember the request, so the answer completes it
+            self._set("need_more", 90, lang=lang, request={**request, "asked": got})
+            return self._line("need_" + got, lang)
+        if kind == "move":
+            return self._move(text, got, lang)
+        if so_far:
+            self._idle()
+        if kind == "past":
+            return self._line("past_time", lang)
+        if kind == "list" or kind == "none" and request["action"] == "list":
+            return self._on_day(got if kind == "none" else got[0], [] if kind == "none" else got[1], lang)
+        if kind == "none":
+            return self._line("no_events", lang, when=day(got))
+        if kind == "many":
+            return self._line("many_events", lang)
+        if kind == "choose":
+            self._set("choose_event", 120, lang=lang, events=got)
+            items = "; ".join(f"{i}: {self._event(e, lang)}" for i, e in enumerate(got, 1))
+            return self._line("which_event", lang, n=len(got), items=items)
+        if kind == "delete":
+            return self._ask_delete(got, lang)
+        return self._ask_add(got, lang, "" if so_far else text)
+
+    def _recent(self):
+        """The events Baxi put on this person's calendar in the last 15 minutes."""
+        at, events = self.booked.get(self.person, (-1e9, []))
+        return events if self.clock() - at < 900 else []
+
