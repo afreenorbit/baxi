@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baxi</title>
+<style>
+ :root{color-scheme:dark;--mine:#ffa840;--bg:#171412;--card:#26211d;--raise:#3a322c;--line:#4a4038;--text:#f2eee9;--muted:#bdb2a8}
+ *{box-sizing:border-box}
+ body{margin:0 auto;padding:18px 22px;max-width:1200px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Nirmala UI",sans-serif}
+ header{display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap}
+ h1{color:var(--mine);margin:0;font-size:24px} h2{font-size:18px;margin:0 0 6px}
+ #mode{color:var(--muted);font-size:14px;flex:1;min-width:200px}
+ .app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:14px;align-items:start}
+ @media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}}
+ #screen{width:100%;max-width:400px;margin:0 auto;border-radius:20px;background:#000;aspect-ratio:4/3;display:block}
+ .faces{display:flex;gap:12px;align-items:flex-start} .faces>*{flex:1;min-width:0} @media(max-width:480px){.faces{flex-direction:column}.faces>*{width:100%}}
+ #you{margin:0} #webcam{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px;background:#000;display:block} figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+ #again{padding:0;font-size:13px}
+ #status{text-align:center;color:var(--muted);min-height:24px;margin:10px 0 0} #status.on{color:var(--mine)}
+ button,.button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--raise);color:inherit;text-decoration:none}
+ button:disabled{opacity:.5;cursor:default}
+ :focus-visible{outline:3px solid var(--mine);outline-offset:2px}
+ .main{background:var(--mine);color:#1d1204} .quiet{background:none;padding:6px 0;color:var(--muted);font-weight:400;text-decoration:underline}
+ .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+ #talk{display:flex;gap:10px;margin-top:12px} #mic{min-width:120px} #mic.on{background:#e2574c;color:#fff}
+ #typed{flex:1;display:flex;min-width:0}
+ input[type=text],input[type=email]{font:inherit;width:100%;min-width:0;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#1e1a17;color:inherit}
+ #answers{margin-top:12px} #answers button{flex:1;padding:14px} #yes{background:#1f8a49;color:#fff} #no{background:#c83c37;color:#fff}
+ #chat{margin-top:14px;display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto}
+ .msg{max-width:88%;padding:9px 14px;border-radius:14px;overflow-wrap:anywhere;white-space:pre-wrap;background:var(--card)}
+ .msg.me{align-self:flex-end;background:var(--raise)}
+ .side{display:flex;flex-direction:column;gap:14px} .card{background:var(--card);border-radius:16px;padding:16px 18px} .card p{margin:0 0 10px;color:var(--muted)}
+ #session{display:flex;gap:18px;align-items:center;border:2px solid var(--mine)} #left{font-size:38px;font-weight:700;color:var(--mine);font-variant-numeric:tabular-nums}
+ #drop{border:2px dashed var(--line)} #drop.over{border-color:var(--mine)} #drop small{display:block;margin-top:10px;color:var(--muted)}
+ details{border-top:1px solid var(--line);padding:10px 0} details:first-child{border:0} summary{cursor:pointer;font-weight:600}
+ pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;margin:6px 0 10px} .done{opacity:.6;text-decoration:line-through} ul,ol{margin:6px 0 10px;padding-left:22px}
+ #day h2{display:flex;justify-content:space-between} #day h2 span{color:var(--muted);font-weight:400;font-size:15px} #dayList{list-style:none;padding:0;margin:0}
+ #dayList li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)} #dayList li:first-child{border:0}
+ #dayList time{color:var(--mine);min-width:64px;font-variant-numeric:tabular-nums} #dayList .tick{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid var(--mine);background:none;flex:none;color:var(--mine)}
+ #dayList .done .tick{background:var(--mine);color:#1d1204;opacity:1} #now{margin:8px 0 0}
+ #work{list-style:none;padding:0;margin:0;font-size:15px} #work li{padding:5px 0;border-top:1px solid var(--line);overflow-wrap:anywhere} #work li:first-child{border:0}
+ #work b{color:var(--mine);font-weight:600} #work .old{color:var(--muted)}
+ #error{color:#ffb4a8;margin:8px 0 0} dialog{background:var(--card);color:inherit;border:0;border-radius:18px;max-width:min(760px,94vw)}
+ dialog::backdrop{background:#000b} video{width:100%;border-radius:12px;display:block;margin-bottom:12px} [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>Baxi</h1><span id="mode">connecting…</span><button class="quiet" id="fresh">New chat</button></header>
+<div class="app">
+  <main>
+    <div class="faces"><img id="screen" alt="Live copy of Baxi's screen">
+      <figure id="you" hidden><img id="webcam" alt="Your webcam, with the names Baxi recognises"><figcaption>What Baxi sees. Stays on this laptop. <button class="quiet" id="again" title="Someone else sat down? Baxi looks again.">Change face</button></figcaption></figure></div>
+    <p id="status" role="status"></p>
+    <div id="talk"><button class="main" id="mic">Talk</button>
+      <form id="typed"><input type="text" id="text" aria-label="Type to Baxi" placeholder="or type and press Enter" autocomplete="off"></form></div>
+    <div class="row" id="answers" hidden><button id="yes">Yes</button><button id="no">No</button></div>
+    <p id="error" role="alert"></p>
+    <div id="chat" aria-live="polite"></div>
+  </main>
+  <section class="side" aria-label="Your work">
+    <div class="card" id="session" hidden><div id="left"></div><div><p id="step"></p><div class="row"><button class="main" data-say="done">I finished it</button><button data-say="stop">Stop</button></div></div></div>
+    <div class="card" id="sarvam" hidden><h2>Sarvam at work</h2><ul id="work" aria-live="polite"></ul></div>
+    <div class="card" id="contact" hidden><h2 id="contactTitle"></h2>
+      <form class="row"><input type="text" id="cname" aria-label="Name" placeholder="Name, like Prof. Rao" required>
+      <input type="email" id="cmail" aria-label="Email address" placeholder="Email address" required><button class="main">Save</button></form></div>
+    <div class="card" id="day" hidden><h2>Today <span id="dayCount"></span></h2><ul id="dayList"></ul><p id="now"></p></div>
+    <div class="card"><h2>Your tasks</h2><div id="tasks"></div></div>
+    <div class="card" id="doc" hidden><h2 id="docName"></h2><p id="docInfo"></p><ul id="docPoints"></ul>
+      <div class="row"><button class="main" data-say="Summarise this document">Sum it up</button><button class="quiet" data-say="Forget this document">Forget it</button></div></div>
+    <div class="card" id="drop"><h2>Show Baxi a page</h2><p>A notice, form, assignment or report. PDF, Word or a photo.</p>
+      <div class="row"><button class="main" id="camera">Use camera</button><button id="pick">Choose a file</button></div>
+      <small>Sarvam reads it and may keep it for up to 8 days. Baxi remembers the words only until it restarts.</small>
+      <input type="file" id="file" accept="image/jpeg,image/png,application/pdf,.docx" hidden></div>
+    <div class="card" id="todayCard" hidden><h2>Today</h2><p id="today"></p><a class="button" href="/api/report" target="_blank" rel="noopener">This week</a></div>
+    <button class="quiet" id="addContact">Add an email address</button>
+  </section>
+</div>
+<dialog id="cam"><video id="video" autoplay playsinline muted></video><div class="row"><button class="main" id="snap">Take photo</button><button id="camClose">Cancel</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id), H={'X-Baxi-Page':'1'}, IDLE='Press Talk or Space, in English, Hindi or Kannada';
+let playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false;
+const fail=m=>{$('error').textContent=m||''};
+const status=(t=IDLE,on=false)=>{$('status').textContent=t;$('status').classList.toggle('on',on)};
+function add(parent,tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
+function bubble(who,text){if(!text)return;add($('chat'),'div',text,'msg '+who);while($('chat').children.length>40)$('chat').firstChild.remove();$('chat').scrollTop=1e9}
+
+/* ---------- hearing Baxi ---------- */
+async function hear(r,shown){                    // write the words, then play the voice
+  if(r.status===204)return;
+  if(!r.ok){fail((await r.text()).replace(/<style[^]*?<\/style>|<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,200)||'Something went wrong');return}
+  fail('');const now=owner;
+  if(!shown)bubble('me',decodeURIComponent(r.headers.get('X-Transcript')||''));
+  bubble('baxi',decodeURIComponent(r.headers.get('X-Reply')||''));
+  const b=await r.blob();
+  if(b.size>44&&b.type.startsWith('audio')&&now===owner){if(playing)playing.pause();status('Speaking…',true);
+    const a=playing=new Audio(URL.createObjectURL(b));
+    await new Promise(end=>{a.onended=a.onpause=a.onerror=end;a.play().catch(()=>{fail('Click the page once so Baxi can speak.');end()})});
+    URL.revokeObjectURL(a.src);if(playing===a)playing=null}
+}
+async function post(path,body,type='text/plain',shown='',extra={}){
+  busy++;status('Thinking…',true);bubble('me',shown);
+  try{const r=await fetch('/api/'+path,{method:'POST',body,headers:{...H,'Content-Type':type,...extra}});refresh();await hear(r,shown)}
+  catch{fail("Can't reach Baxi")}
+  busy--;if(!busy&&!rec)status();
+}
+const say=t=>post('text',t,'text/plain',t);
+$('yes').onclick=()=>say('yes');$('no').onclick=()=>say('no');
+document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>say(b.dataset.say));
+$('typed').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t){$('text').value='';if(playing)playing.pause();say(t)}};
+$('fresh').onclick=()=>{$('chat').replaceChildren();post('new_chat','')};
+
+/* ---------- noticing that you stopped talking ---------- */
+const SILENCE = 5000;    // this long without speech means you've finished
+const NO_SPEECH = 10000; // nothing said at all: stop without sending
+class SilenceWatch {
+  // Compares each moment with the quietest one in the last 4 seconds, so a steady fan counts as silence.
+  constructor(now) { this.start = this.lastVoice = now; this.spoke = false; this.run = 0; this.recent = []; }
+  hear(loudness, now) {
+    this.recent.push([now, loudness]);
+    while (now - this.recent[0][0] > 4000) this.recent.shift();
+    const room = Math.min(0.02, Math.max(0.0015, Math.min(...this.recent.map((r) => r[1]))));
+    this.run = loudness > Math.max(0.006, room * 3) ? this.run + 1 : 0;
+    if (this.run >= 3) { this.spoke = true; this.lastVoice = now; }   // a single click or tap is not speech
+    this.quiet = now - this.lastVoice;
+    if (this.spoke) return this.quiet >= SILENCE ? "finished" : "";
+    return now - this.start >= NO_SPEECH ? "nothing" : "";
+  }
+}
+
+/* ---------- microphone: recorded here as 16 kHz WAV, understood through the Pi ---------- */
+let rec=null;
+async function micOn(){
+  if(rec||busy)return;if(playing)playing.pause();fail('');
+  const r=rec={chunks:[]};
+  try{
+    r.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+    r.ctx=new AudioContext({sampleRate:16000});await r.ctx.resume();
+    const src=r.ctx.createMediaStreamSource(r.stream),node=r.ctx.createScriptProcessor(1024,1,1);
+    r.watch=new SilenceWatch(performance.now());
+    node.onaudioprocess=ev=>{if(rec!==r)return;const d=new Float32Array(ev.inputBuffer.getChannelData(0));r.chunks.push(d);
+      let sum=0;for(const x of d)sum+=x*x;
+      const result=r.watch.hear(Math.sqrt(sum/d.length),performance.now());
+      if(result==='finished')micOff();else if(result==='nothing')micOff(false);
+      else status(r.watch.spoke&&r.watch.quiet>2000?`Listening… sending in ${Math.ceil((SILENCE-r.watch.quiet)/1000)}`:'Listening…',true)};
+    src.connect(node);node.connect(r.ctx.destination);
+    $('mic').classList.add('on');$('mic').textContent='Send';status('Listening…',true);
+    fetch('/api/state',{method:'POST',body:'listening',headers:H}).catch(()=>{});
+    r.timer=setTimeout(micOff,60000);
+  }catch{r.stream?.getTracks().forEach(t=>t.stop());rec=null;fail('Please allow the microphone, or type instead.')}
+}
+function micOff(send=true){
+  const r=rec;if(!r?.watch)return;rec=null;clearTimeout(r.timer);r.stream.getTracks().forEach(t=>t.stop());
+  const rate=r.ctx.sampleRate;r.ctx.close();$('mic').classList.remove('on');$('mic').textContent='Talk';status();
+  if(send===false||!r.watch.spoke){fail("I didn't hear anything. Press Talk to try again.");return}
+  const all=r.chunks.reduce((a,c)=>a+c.length,0),n=Math.min(all,Math.ceil(((r.watch.lastVoice-r.watch.start)/1000+.8)*rate));   // leave out the silence at the end
+  const v=new DataView(new ArrayBuffer(44+n*2)),s=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*2,true);
+  let i=0;for(const c of r.chunks)for(const x of c){if(i>=n)break;v.setInt16(44+2*i++,Math.max(-1,Math.min(1,x))*32767,true)}
+  if(practice)fail("Practice mode can't hear words, so please type.");
+  post('talk',new Blob([v]),'audio/wav');
+}
+$('mic').onclick=()=>rec?micOff():micOn();
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!$('cam').open&&!/^(INPUT|BUTTON|A|SUMMARY)$/.test(document.activeElement.tagName)){e.preventDefault();$('mic').click()}});
+
+/* ---------- pages and documents ---------- */
+function show(f){if(!f)return;if(f.size>40*1024*1024){fail('Please keep the file under 40 MB.');return}
+  post('notice',f,f.type||'application/octet-stream','',{'X-File-Name':encodeURIComponent(f.name||'photo.jpg')})}
+let cam=null;const camOff=()=>{cam?.getTracks().forEach(t=>t.stop());cam=null;if($('cam').open)$('cam').close()};
+$('camera').onclick=async()=>{try{cam=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080}}});$('video').srcObject=cam;$('cam').showModal()}catch{fail('The camera is blocked or in use by the face program. You can choose a file, or press N in the face window.')}};
+$('camClose').onclick=$('cam').onclose=camOff;
+$('snap').onclick=()=>{const v=$('video'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>{camOff();show(b)},'image/jpeg',.92)};
+$('pick').onclick=()=>$('file').click();$('file').onchange=e=>{show(e.target.files[0]);e.target.value=''};
+addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').classList.remove('over')});
+addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');show(e.dataTransfer.files[0])});
+
+/* ---------- email addresses ---------- */
+$('addContact').onclick=()=>{$('contactTitle').textContent='Add an email address';$('contact').hidden=false;$('cname').focus()};
+$('contact').querySelector('form').onsubmit=e=>{e.preventDefault();post('contact',JSON.stringify({name:$('cname').value,email:$('cmail').value}),'application/json').then(()=>{$('cname').value=$('cmail').value='';$('contact').hidden=true})};
+
+/* ---------- tasks and everything else on the right ---------- */
+function draw(tasks){const key=JSON.stringify(tasks);if(key===lastTasks)return;lastTasks=key;
+  const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.id)),box=$('tasks');box.replaceChildren();
+  if(!tasks.length)add(box,'p',owner?'Nothing waiting. Tell Baxi something you keep putting off.':'Tasks show only when Baxi sees you, alone.');
+  tasks.forEach((t,n)=>{const d=add(box,'details','');d.dataset.id=t.id;d.open=open.has(String(t.id))||(n===0&&!open.size);
+    const state={new:'getting ready',ready:'ready',failed:'',sending:'sending',unknown:'check your Sent folder'}[t.prep]||'';
+    add(d,'summary',[t.title,t.due&&(t.due==='overdue'?t.due:'due '+t.due),state].filter(Boolean).join(' · '));
+    const made=t.draft.body||t.draft.first_bit;
+    if(t.draft.body)add(d,'p','To: '+t.recipient+'\nSubject: '+t.draft.subject);
+    if(t.draft.needs?.length)add(d,'p','It needs: '+t.draft.needs.join(', '));
+    if(made){if(!t.draft.body)add(d,'strong','Baxi started this for you');add(d,'pre',made)}
+    if(t.draft.sources?.length){const p=add(d,'p','Sources Baxi found: ');t.draft.sources.forEach((x,i)=>{if(!/^https?:\/\//.test(x.url))return;if(i)p.append(', ');const a=add(p,'a',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.style.color='inherit'})}
+    if(t.kind!=='email'&&t.steps.length){const l=add(d,'ol','');t.steps.forEach(s=>add(l,'li',s.text,s.done?'done':''))}
+    const row=add(d,'div','','row');
+    if(t.prep==='ready')add(row,'button','Start','main').onclick=()=>say("let's start");
+    if(made)add(row,'button','Copy').onclick=async e=>{await navigator.clipboard.writeText(made);e.target.textContent='Copied'};
+    add(row,'button','Mark as finished').onclick=()=>post('close/'+t.id,'')})}
+const DOING={code:'coding',write:'writing',read:'reading',learn:'learning',meeting:'in a meeting',fun:'taking it easy',other:'something else'};
+let lastDay='';
+function drawDay(day,activity){$('day').hidden=!day;if(!day)return;const key=JSON.stringify([day,activity]);if(key===lastDay)return;lastDay=key;
+  const list=$('dayList'),done=day.items.filter(i=>i.mark==='done').length;list.replaceChildren();
+  $('dayCount').textContent=day.items.length?done+' of '+day.items.length+' done':'';
+  if(!day.items.length)add(list,'li','Nothing yet. Try: “today I want to learn graphs, buy milk and call the bank”.');
+  for(const i of day.items){const li=add(list,'li','',i.mark==='done'?'done':'');
+    if(i.mark==='event')add(li,'time',i.clock||'all day');
+    else{const b=add(li,'button',i.mark==='done'?'✓':'','tick');b.disabled=i.mark==='done';b.setAttribute('aria-label','Mark '+i.title+' as finished');b.onclick=()=>post('close/'+i.id,'')}
+    add(li,'span',i.title+(i.mark!=='event'&&i.clock?' · '+i.clock:'')+(i.kind==='learn'?' · learn':''))}
+  $('now').hidden=!activity;if(activity)$('now').textContent='Right now: '+(activity.still?'nothing touched for a while':DOING[activity.kind]+(activity.minutes?', '+activity.minutes+' min':''))}
+let lastWork='';
+function drawWork(list){list=(list||[]).slice(-7);$('sarvam').hidden=!list.length;const key=JSON.stringify(list.map(x=>[x.product,x.did,x.ago>60]));if(key===lastWork)return;lastWork=key;
+  $('work').replaceChildren();for(const x of list){const li=add($('work'),'li','',x.ago>60?'old':'');add(li,'b',x.product);li.append(' '+x.did)}}
+async function refresh(){try{const r=await fetch('/api/status');if(!r.ok)throw 0;const s=await r.json(),now=s.mode==='private'?'':s.person||'';
+    $('mode').textContent=[!s.person?'Baxi sees nobody it knows':s.company?'Someone else is here too':s.mode==='private'?'Baxi is checking who is here':'Baxi sees '+s.person,s.ai==='practice'?'practice mode':'Sarvam on, about ₹'+s.spent_today+' today',s.sends_email?'emails are REAL':'emails are not really sent'].join(' · ');
+    practice=s.ai==='practice';document.documentElement.style.setProperty('--mine',s.colour||'#ffa840');
+    if(owner&&now!==owner){                       // someone else is here: remove the last person's words and stop reading them aloud
+      if(playing)playing.pause();$('chat').replaceChildren();for(const id of ['text','cname','cmail'])$(id).value='';$('contact').hidden=true}
+    if(now!==owner)lastTasks='';owner=now;
+    $('answers').hidden=!s.yes_no;drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
+    $('session').hidden=!s.session;if(s.session){$('left').textContent=Math.floor(s.session.left/60)+':'+String(s.session.left%60).padStart(2,'0');$('step').textContent=(s.session.paused?'Paused while you are away. ':'')+s.session.step}
+    const d=s.document;$('doc').hidden=!d;
+    if(d){$('docName').textContent=d.name;$('docInfo').textContent=(d.pages?d.pages+(d.pages===1?' page. ':' pages. '):'')+'Ask about it in your own words.';$('docPoints').replaceChildren();d.points.forEach(p=>add($('docPoints'),'li',p))}
+    const t=s.today;$('todayCard').hidden=!t;if(t)$('today').textContent=`${t.water} glasses of water · ${t.sitting} min at the desk · ${t.breaks} breaks · mood ${t.mood?t.mood+' of 5':'not given'}`;
+    if(s.need_address&&s.need_address!==waitingName){$('contactTitle').textContent='What is the email address for '+s.need_address+'?';$('contact').hidden=false;$('cname').value=s.need_address;$('cmail').focus()}
+    waitingName=s.need_address||'';
+  }catch{$('mode').textContent="can't reach Baxi"}}
+async function listen(){for(;;){try{if(!rec&&!busy&&!playing){const r=await fetch('/api/events');if(r.status===200){busy++;refresh();await hear(r);busy--;if(!busy&&!rec)status()}}}catch{}await new Promise(r=>setTimeout(r,1000))}}
+(function picture(){const i=new Image();i.onload=()=>{$('screen').src=i.src;setTimeout(picture,250)};i.onerror=()=>setTimeout(picture,2000);i.src='/api/screen.png?'+Date.now()})();
+(function mirror(){const i=new Image();i.onload=()=>{$('webcam').src=i.src;$('you').hidden=false;setTimeout(mirror,100)};i.onerror=()=>{$('you').hidden=true;setTimeout(mirror,2000)};i.src='/camera.jpg?'+Date.now()})();
+$('again').onclick=async()=>{$('again').disabled=true;status('Looking again…',true);try{await fetch('/camera/again',{method:'POST',headers:H})}catch{}setTimeout(()=>{$('again').disabled=false;status()},3000)};
+status();setInterval(refresh,1000);refresh();listen();
+</script>
+</body>
+</html>
