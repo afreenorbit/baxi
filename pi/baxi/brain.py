@@ -102,6 +102,24 @@ def invented(text, source):
     return any(m[0].casefold().split()[-1] not in known for m in CLAIMS.finditer(text))
 
 
+def tool(name, description, **props):
+    return {"type": "function", "function": {"name": name, "description": description, "parameters": obj(**props)}}
+
+
+SAID = {"type": "string", "description": "the exact words they used for this one thing, copied, with its day and time if they said them"}
+TITLE = {"type": "string", "description": "a short name of at most 6 words, without the day or time"}
+DATE = {"type": "string", "description": "YYYY-MM-DD, or empty if they gave no day"}
+TIME = {"type": "string", "description": "HH:MM, 24-hour, or empty if they gave no time"}
+TOOLS = [
+    tool("add_todo", "Put a small everyday thing on the day's to-do list, such as buying milk or calling someone.", title=TITLE, said=SAID, date=DATE, time=TIME),
+    tool("add_learning", "Put something they want to learn, study, revise or practise on the day's list.", title=TITLE, said=SAID, date=DATE, time=TIME),
+    tool("add_task", "Save bigger work, such as an assignment, report, form, application or anything to submit by a date.",
+         title=TITLE, said=SAID, date=DATE, time=TIME),
+    tool("add_event", "Something that happens at a set time: a class, meeting, call, exam or appointment.", title=TITLE, said=SAID, date=DATE, time=TIME),
+    tool("mark_done", "They say they have already finished something.", title=TITLE, said=SAID),
+]
+
+
 class Brain:
     def __init__(self, ai, today, session_minutes=10):
         self.ai, self.today, self.session_minutes = ai, today, session_minutes
@@ -161,6 +179,41 @@ class Brain:
         if r["kind"] == "email" and not r["recipient"]:
             r["kind"] = "work"               # nobody to send it to, so treat it as writing work
         return r
+
+    def actions(self, said, lang, open_titles=()):
+        """Everything asked for in one sentence, checked: [{do, title, day, time}]. do: todo, learning, task, event or done.
+        Days and times must come from what they said, and so must every name."""
+        calls = self.ai.choose("actions", self._system(
+            "They may ask for several things in one sentence. Call one function for EACH separate thing, in the order they said it. "
+            "Details about the same thing belong in one call. Don't add anything they didn't say. "
+            "If they are only chatting or asking a question, call nothing.", lang),
+            f"ON THEIR LIST: {'; '.join(open_titles) or 'nothing'}\nSAID: {said[:1500]}", TOOLS)
+        plain = lambda t: " ".join(words.tokens(t))
+        out, whole = [], plain(said)
+        has_day, has_time = dates.names_a_day(said), dates.mentions_time(said)
+        pieces = words.pieces(said)
+        for i, (name, args) in enumerate(calls[:10]):
+            if name not in {t["function"]["name"] for t in TOOLS}:
+                continue
+            part = clip(args.get("said"), 300)
+            copied = bool(plain(part)) and plain(part) in whole
+            others = [plain(str(a.get("title"))) for j, (_, a) in enumerate(calls) if j != i]
+            if copied and len(calls) > 1 and (plain(part) == whole or any(o and o in plain(part) for o in others)):
+                # It copied more than this one thing, so use only its own part of the sentence.
+                own = words.named(str(args.get("title")), pieces, whole=False)
+                part = pieces[own if own is not None else i] if own is not None or i < len(pieces) == len(calls) else ""
+                copied = bool(part)
+            part = part if copied else said if len(calls) == 1 else ""
+            title = short(clip(args.get("title"), 80), 8, 48)
+            if not (plain(title) in whole or fits(title, said)):
+                title = short(part, 8, 48) if copied else ""
+            if not title or any((name[4:], title.casefold()) == (x["do"], x["title"].casefold()) for x in out):
+                continue
+            day, clock = self.when(part, args.get("date") if has_day else "", args.get("time") if has_time else "")
+            if len(calls) > 1 and not dates.mentions_time(part):
+                clock = None                               # that time belongs to something else they said
+            out.append({"do": "done" if name == "mark_done" else name[4:], "title": title[0].upper() + title[1:], "day": day, "time": clock})
+        return out
 
     def calendar(self, said, lang):
         """One calendar request, checked. The assistant still asks for a yes."""
