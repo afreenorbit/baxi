@@ -539,19 +539,100 @@ def test_a_face_is_recognised_once_and_kept_until_change_face():
     assert k.name == "Akshay"
 
 
-def test_webcam_picture_is_a_mirror_with_names_and_stays_here():
+def test_the_pi_is_looked_up_once_and_again_only_if_it_moved(monkeypatch):
+    import link
+    import pytest
+    import requests
+    from urllib3.exceptions import MaxRetryError, NewConnectionError
+    looked, sent, answers = [], [], iter(["10.0.0.5", "10.0.0.9", "10.0.0.9", "10.0.0.9"])
+
+    def look(host, port, family, kind):
+        looked.append(host)
+        assert family == link.socket.AF_INET               # never IPv6, where Baxi doesn't listen
+        if len(looked) == 1:
+            raise OSError("not found this time")
+        return [(0, 0, 0, "", (next(answers), 0))]
+
+    def request(method, url, **how):
+        sent.append(url)
+        if state["down"] and "10.0.0.5" in url:
+            raise requests.ConnectionError(MaxRetryError(None, url, NewConnectionError(None, "refused")))
+        if state["cut"]:
+            raise requests.ConnectionError("the connection broke half way")
+        return url
+    state = {"down": False, "cut": False}
+    monkeypatch.setattr(link.socket, "getaddrinfo", look)
+    monkeypatch.setattr(link, "_found", {})
+    go = lambda: link.send("POST", "http://baxi.local:5000/text", request=request)
+    assert go() == go() == "http://10.0.0.5:5000/text" and len(looked) == 2
+    state["down"] = True
+    assert go() == "http://10.0.0.9:5000/text"             # the Pi has a new address
+    state["cut"], sent[:] = True, []
+    with pytest.raises(requests.ConnectionError):
+        go()
+    assert len(sent) == 1                                  # it may have arrived, so it is never sent twice
+
+
+def test_a_face_missed_for_a_moment_is_not_an_empty_chair():
+    from types import SimpleNamespace as NS
+
+    from face_to_pi import Eyes
+    said, frame = [], np.zeros((72, 128, 3), np.uint8)
+    eyes, last = Eyes(NS(latest=None, latest_at=0), say=said.append), None
+    me = lambda: [{"name": "Akshay", "box": [0, 0, 50, 50]}]
+    for now, results in ((0, me()), (1, me()), (2, []), (3, me()), (4, []), (5.5, []), (9, me())):
+        last = eyes.look(frame, results, last, now)
+    assert said == ["Webcam sees: Akshay", "Webcam sees: nobody", "Webcam sees: Akshay"]
+    assert eyes.reporter.latest == {"names": ["Akshay"], "unknown": 0}
+
+
+def test_the_webcam_is_opened_again_after_it_fails():
+    import numpy as np
+    from face_to_pi import pictures
+
+    def shot(value):
+        return np.full((16, 16, 3), value, np.uint8)
+
+    class Camera:
+        error = None
+
+        def __init__(self, frames):
+            self.frames, self.closed = list(frames), False
+
+        def read(self, timeout):
+            now[0] += 1
+            return self.frames.pop(0) if self.frames else None
+
+        def close(self):
+            self.closed = True
+
+    now = [0.0]
+    black = Camera([shot(0)] * 500)                        # what Windows gives while another app has the webcam
+    cameras, said, opened = [Camera([shot(1), None, shot(2)]), None, black, Camera([shot(3), shot(4)])], [], []
+
+    def open_camera():
+        opened.append(1)
+        if not cameras[len(opened) - 1]:
+            raise RuntimeError("Cannot open camera index 0")
+        return cameras[len(opened) - 1]
+
+    seen = [int(f[0, 0, 0]) for f in pictures(open_camera, say=said.append, pause=lambda s: None, tries=4, clock=lambda: now[0])]
+    assert seen == [1, 2] + [0] * 5 + [3, 4]    # it gave up on the frozen picture
+    assert all(c.closed for c in cameras if c) and len(opened) == 4
+    assert "another app" in said[0] and "Cannot open camera index 0" in said[1] and "another app" in said[2] and said[3] == "Webcam is back."
+
+
+def test_webcam_picture_is_a_plain_mirror_and_stays_here():
     import cv2
     from face_to_pi import mirror
     from talk_app import create_app
     frame = np.zeros((720, 1280, 3), np.uint8)
     frame[:, :200] = 255                       # white on the left must be on the right in a mirror
-    jpg = mirror(frame, [{"name": "Afreen", "box": [800, 200, 200, 200]}, {"name": "Unknown", "box": [300, 200, 200, 200]}])
+    frame[300:, :] = 120
+    jpg = mirror(frame)
     view = cv2.imdecode(np.frombuffer(jpg, np.uint8), 1).astype(int)
     assert view.shape == (360, 640, 3) and view[10, 630].min() > 200 and view[10, 10].max() < 50
-    blue, green, red = view[150, 140]          # the left edge of Afreen's box, mirrored: green
-    assert green > red + 60
-    blue, green, red = view[150, 390]          # the stranger's: red
-    assert red > green + 60
+    assert abs(view[170:, :] - 120).max() < 12         # no box or name is drawn over your face
     calls, pictures = [], iter([jpg, None])
     web = create_app("http://pi", "k", send=lambda *a, **kw: calls.append(a), camera=lambda: next(pictures)).test_client()
     local = dict(base_url="http://localhost:8765")
