@@ -18,11 +18,25 @@ _NEAR = {0: "today aaj ivattu indu आज ಇಂದು ಇವತ್ತು", 1: "
 _NEXT = "next agle अगले अगली ಮುಂದಿನ"
 
 
+_ORDINALS = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth".split()
+_SPOKEN = {w: i for i, w in enumerate(_ORDINALS, 1)} | {"twentieth": 20, "thirtieth": 30, "thirty first": 31} | {f"twenty {w}": 20 + i for i, w in enumerate(_ORDINALS[:9], 1)}
+_SPOKEN_DAY = re.compile(r"\b(?:(twenty[ -](?:%s)|thirty[ -]first)|(?<=the )(%s)(?! (?:thing|one|part|step|time|page|draft|unit|chapter)))\b" % (
+    "|".join(_ORDINALS[:9]), "|".join(_ORDINALS[3:] + ["twentieth", "thirtieth"])))
+
+
+def _figures(text):
+    """Speech to text sometimes writes "the twenty-ninth"."""
+    def number(m):
+        n = _SPOKEN[(m[1] or m[2]).replace("-", " ")]
+        return f"{n}{'th' if 10 < n < 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+    return _SPOKEN_DAY.sub(number, text)
+
+
 def _clean(text):
     # Compose, drop the dot under Hindi letters (फ़ and फ are both common), and turn Hindi and Kannada digits into 0-9.
     text = unicodedata.normalize("NFD", (text or "").casefold()).replace("\u093c", "")
     text = unicodedata.normalize("NFC", text)
-    return "".join(str(unicodedata.digit(c)) if c.isdigit() and not c.isascii() else c for c in text)
+    return _figures("".join(str(unicodedata.digit(c)) if c.isdigit() and not c.isascii() else c for c in text))
 
 
 def _list(words):
@@ -66,17 +80,31 @@ _PAIR = re.compile(r"(?<!\d)(\d{1,2})\s*(?:,|and|aur|mattu|और|ಮತ್ತ�
 
 def find_day(text, today):
     """The one day this text names, or None if it names none or several. A date wins over a weekday."""
+    whole, text = text, _meant(text)
     dates, near = _named(text, today)
     found = dates or near
+    if not found and text != _clean(whole):                 # "no wait, the 29th"
+        found = {_next_date(int(n), today) for n in _EACH.findall(text)} - {None}
     return next(iter(found)) if len(found) == 1 else None
 
 
 def find_days(text, today):
     """Every day this text names, soonest first: "on the 26th and 29th"."""
-    dates, near = _named(text, today)
-    clean = _clean(text)
+    clean = _meant(text)
+    dates, near = _named(clean, today)
     return sorted(dates | near | {_next_date(int(n), today) for n in _EACH.findall(clean) + _PAIR.findall(clean)
                                   if not any(d.day == int(n) for d in dates)} - {None})
+
+
+_NOT_THAT = re.compile(r"\bnot (?:on )?(?:the )?\d{1,2}(?:st|nd|rd|th)?\b")
+_NO_WAIT = re.compile(r"\b(?:no,? wait|wait,? no|no,? sorry|sorry|i mean|i meant|rather|make that|scratch that)\b|नहीं,? नहीं|मतलब|ಅಲ್ಲ,? ಅಲ್ಲ")
+
+
+def _meant(text):
+    """"On the 26th... no wait, the 29th": only the day they settled on."""
+    text = _NOT_THAT.sub(" ", _clean(text))
+    after = _NO_WAIT.split(text)[-1]
+    return after if names_a_day(after) or _EACH.search(after) or _ON_THE.search(after) else text
 
 
 def _named(text, today):

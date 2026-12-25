@@ -80,3 +80,25 @@ def test_baxi_speaks_of_itself_one_way():
     import re
     hindi = " ".join(v[1] for v in words.PHRASES.values())
     assert not re.search(r"(रहा|ता|या) हूँ|ूँगा|पाया|समझ गया", hindi)
+
+
+@pytest.mark.parametrize("said, day", [
+    ("My DBMS assignment is due on the twenty-sixth. No wait, the twenty-ninth, and I have not opened it.", 29),
+    ("due on the 26th... no wait, the 29th", 29), ("not on 26th but rather on 29th", 29), ("I told you 26th actually, not 29th", 26),
+    ("submit it on the thirty-first", 31), ("on the fourth of January", 4), ("the fourth step is hard", None), ("the first thing", None),
+    ("my second assignment", None), ("Sorry, I meant Tuesday", 29), ("sorry I am late, it is due on the 28th", 28)])
+def test_the_day_they_settled_on(said, day):
+    from baxi import dates
+    found = dates.find_day(said, dt.date(2026, 12, 25))
+    assert (found and found.day) == day
+
+
+@pytest.mark.parametrize("said", ["yes, add it", "ಹೌದು, ಸೇರಿಸು.", "हाँ, डाल दो।", "yes add both"])
+def test_yes_with_the_action_is_a_yes_only_to_that_action(said):
+    assert words.answer(said, strict=True, doing="add") == "yes"
+    assert words.answer(said, strict=True) is None and words.answer(said, strict=True, doing="move") is None
+
+
+@pytest.mark.parametrize("said", ["yes add milk", "yes but add milk", "हाँ मत डालो", "don't add it", "add it", "yes, add it?"])
+def test_the_action_alone_or_anything_more_is_not_a_yes(said):
+    assert words.answer(said, strict=True, doing="add") != "yes"
