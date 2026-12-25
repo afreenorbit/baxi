@@ -1,0 +1,259 @@
+"""Every call to Sarvam AI lives here.
+
+  transcribe   Saaras v4                 speech -> text, in whichever language was spoken
+  ask          Sarvam 105B               plans, emails, dates: answers as checked JSON
+  chat         Sarvam 105B Conversations quick, friendly replies
+  speak        Bulbul v4 Flash           text -> voice
+  read_document  Document AI (Parse)     photo, PDF or Word file -> text
+  translate    Translate                 the few fixed English sentences from Google Calendar
+
+Every call costs money. Costs are estimated from the published pay-as-you-go prices and saved;
+Baxi stops calling when the daily limit is reached. Before changing a call, read
+https://docs.sarvam.ai/api/developer-tools/build-with-ai.md
+"""
+import base64
+import hashlib
+import io
+import json
+import os
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from . import sound
+
+STT_MODEL, THINK_MODEL, CHAT_MODEL, TTS_MODEL = "saaras:v4", "sarvam-105b", "sarvam-105b-conversations", "bulbul:v4-flash"
+VOICES = {"en-IN": "aparna_en_companion", "hi-IN": "suman_hi_companion", "kn-IN": "chaitra_kn_conversation"}
+STT_PER_MINUTE, TTS_PER_1000, PAGE = 0.49, 2.00, 0.50          # rupees
+CHAT_IN_PER_MILLION, CHAT_OUT_PER_MILLION, TRANSLATE_PER_1000 = 10, 25, 2.00
+FINISHED = {"completed", "partially_completed", "failed", "rejected"}
+PAGES_PER_JOB, MAX_PAGES = 20, 60                              # Document AI takes 20 pages at a time
+WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+DOCUMENTS = {"image/jpeg": "page.jpg", "image/png": "page.png", "application/pdf": "page.pdf", WORD: "page.docx"}
+
+
+DECISIONS = {"understand", "calendar", "reason", "notice"}      # the same words should get the same answer
+
+
+class AIError(Exception):
+    """Something Baxi can apologise for and carry on. kind: key, credits, busy, offline, limit, locked or bad."""
+
+    def __init__(self, message, kind="bad"):
+        super().__init__(message)
+        self.kind = kind
+
+
+class OverBudget(AIError):
+    pass
+
+
+def kind_of(error):
+    code = getattr(error, "status_code", None)
+    if code is None:
+        return "offline" if "Timeout" in type(error).__name__ or "Connect" in type(error).__name__ or isinstance(error, OSError) else "bad"
+    return "key" if code in (401, 403) else "credits" if code == 402 else "busy" if code == 429 or code >= 500 else "bad"
+
+
+def split_pdf(data):
+    """(pieces Document AI accepts, pages in the file or None if unknown)."""
+    try:
+        from pypdf import PdfReader, PdfWriter
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise AIError("document: it has a password", "locked")
+        total = len(reader.pages)
+        if total <= PAGES_PER_JOB:
+            return [data], total
+        pieces = []
+        for start in range(0, min(total, MAX_PAGES), PAGES_PER_JOB):
+            writer, out = PdfWriter(), io.BytesIO()
+            for page in reader.pages[start:min(start + PAGES_PER_JOB, MAX_PAGES)]:
+                writer.add_page(page)
+            writer.write(out)
+            pieces.append(out.getvalue())
+        return pieces, total
+    except AIError:
+        raise
+    except Exception as e:                                     # an unusual PDF: let Sarvam try the whole file
+        print("Couldn't count the pages:", type(e).__name__)
+        return [data], None
+
+
+def plain_block(text):
+    """Tables arrive as HTML: keep the words, one row per line."""
+    text = re.sub(r"</t[dh]>", " | ", text or "")
+    text = re.sub(r"</tr>|<br\s*/?>", "\n", text)
+    return re.sub(r"<[^>]+>", " ", text).strip()
+
+
+def sentences(text, longest=2400):
+    """Pieces short enough for Bulbul, cut between sentences."""
+    piece = ""
+    for part in re.split(r"(?<=[.!?।\n])\s+", text.strip()):
+        while len(part) > longest:
+            if piece:
+                yield piece
+                piece = ""
+            yield part[:longest]
+            part = part[longest:]
+        if piece and len(piece) + len(part) + 1 > longest:
+            yield piece
+            piece = ""
+        piece = f"{piece} {part}".strip()
+    if piece:
+        yield piece
+
+
+class SarvamAI:
+    spends_money = True
+
+    def __init__(self, store, settings, today, client=None):
+        self.store, self.settings, self.today = store, settings, today
+        self.cache = settings.data_dir / "voice_cache"
+        self.cache.mkdir(parents=True, exist_ok=True)
+        if client is None:
+            from sarvamai import SarvamAI as Client
+            if not os.environ.get("SARVAM_API_KEY"):
+                raise SystemExit("There is no SARVAM_API_KEY. Put it in baxi_codes/.env (see pi/baxi.env.example)")
+            client = Client(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=60)
+        self.client = client
+
+    def _call(self, product, estimate, fn):
+        """Checks the daily limit, makes the call, then records what it cost. The package retries busy errors twice."""
+        day = self.today().isoformat()
+        if self.store.spent(day) + estimate > self.settings.daily_rupees:
+            raise OverBudget(f"daily limit of ₹{self.settings.daily_rupees:g} reached", "limit")
+        try:
+            result = fn()
+        except Exception as e:
+            # Never print the request: it can hold private words. The type and code are enough.
+            raise AIError(f"{product}: {type(e).__name__} {getattr(e, 'status_code', '')}".strip(), kind_of(e)) from e
+        self.store.add_spend(day, product, estimate)
+        return result
+
+    # ------------------------------------------------------------- hearing and speaking ---
+    def transcribe(self, wav, keyterms=(), usual="en-IN"):
+        """Returns (text, language). Saaras works out the language itself.
+
+        codemix keeps English words in English letters, so "DBMS assignment" stays readable.
+        A short clip can be mistaken for a neighbouring language; then it's heard again in the usual one.
+        """
+        wav = sound.louder(wav)
+        if wav is None:
+            return "", None
+        text, langs = self._hear(wav, keyterms, "unknown")
+        if langs and not langs & set(VOICES):
+            text, langs = self._hear(wav, keyterms, usual)
+        known = [x for x in ("kn-IN", "hi-IN", "en-IN") if x in langs]
+        return text, known[0] if known else usual
+
+    def _hear(self, wav, keyterms, lang):
+        extra = {"keyterms": [k[:64] for k in keyterms if k][:50]} if keyterms else {}
+        words, langs = [], set()
+        for clip in sound.split(wav):
+            r = self._call("saaras", sound.seconds(clip) / 60 * STT_PER_MINUTE,
+                           lambda: self.client.speech_to_text.transcribe(
+                               file=("speech.wav", clip, "audio/wav"), model=STT_MODEL, mode="codemix", language_code=lang, **extra))
+            words.append((r.transcript or "").strip())
+            if getattr(r, "language_code", None):
+                langs.add(r.language_code)
+        return " ".join(w for w in words if w), langs
+
+    def speak(self, text, lang):
+        """Returns WAV bytes. Short repeated phrases come from a cache on the Pi, for free."""
+        return sound.join([self._say(piece, lang) for piece in sentences(text)] or [sound.pack(b"\0\0" * 2000, 22050)])
+
+    def _say(self, text, lang):
+        voice = VOICES.get(lang, VOICES["en-IN"])
+        path = self.cache / (hashlib.sha256(f"{TTS_MODEL}|{voice}|{lang}|{text}".encode()).hexdigest() + ".wav")
+        if path.exists():
+            return path.read_bytes()
+        r = self._call("bulbul", len(text) / 1000 * TTS_PER_1000,
+                       lambda: self.client.text_to_speech.convert(
+                           text=text, language_code=lang, speaker=voice, model=TTS_MODEL,
+                           output_audio_codec="wav", speech_sample_rate=22050))
+        wav = base64.b64decode(r.audios[0])
+        if len(text) <= 160:                 # short lines repeat; long emails are private, so not kept
+            path.write_bytes(wav)
+        return wav
+
+    # ------------------------------------------------------------- thinking ---
+    def _think(self, product, messages, max_tokens, **options):
+        size = sum(len(m["content"]) for m in messages)
+        estimate = size / 2 * CHAT_IN_PER_MILLION / 1e6 + max_tokens * CHAT_OUT_PER_MILLION / 1e6
+        r = self._call(product, estimate, lambda: self.client.chat.completions_v2(messages=messages, max_tokens=max_tokens, **options))
+        return (r.choices[0].message.content or "").strip() if r.choices else ""
+
+    def ask(self, job, system, user, schema, max_tokens=2500):
+        """One JSON answer from Sarvam 105B that follows `schema`."""
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        shape = {"type": "json_schema", "json_schema": {"name": job, "strict": True, "schema": schema}}
+        for effort in ("low", "none"):       # it can use up its answer by thinking, so the second try doesn't think
+            text = self._think("sarvam-105b", messages, max_tokens, model=THINK_MODEL, response_format=shape,
+                               reasoning_effort=effort,
+                               temperature=0 if job in DECISIONS and effort == "low" else 0.3)
+            try:
+                reply = json.loads(text[text.index("{"):text.rindex("}") + 1])
+                if set(schema["required"]) <= set(reply):
+                    return reply
+            except ValueError:
+                pass
+        raise AIError(f"sarvam-105b: unusable answer for {job}")
+
+    def write(self, job, system, user, max_tokens=900):
+        """A plain-text answer from Sarvam 105B, for questions about a document."""
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        for _ in range(2):
+            text = self._think("sarvam-105b", messages, max_tokens, model=THINK_MODEL, reasoning_effort="none", temperature=0.3)
+            if text:
+                return text
+        raise AIError(f"sarvam-105b: empty answer for {job}")
+
+    def chat(self, messages, max_tokens=400):
+        """A quick spoken reply from the conversational model."""
+        text = self._think("105b-conversations", messages, max_tokens, model=CHAT_MODEL, temperature=0.6)
+        if not text:
+            raise AIError("105b-conversations: empty answer")
+        return text
+
+    def translate(self, text, lang):
+        """For fixed English sentences. Falls back to the English."""
+        if lang == "en-IN" or not text:
+            return text
+        try:
+            r = self._call("translate", len(text) / 1000 * TRANSLATE_PER_1000, lambda: self.client.text.translate(
+                input=text[:900], source_language_code="en-IN", target_language_code=lang))
+            return (r.translated_text or "").strip() or text
+        except AIError as e:
+            print("AI problem:", e)
+            return text
+
+    # ------------------------------------------------------------- reading ---
+    def read_document(self, data, mime, lang="en-IN", wait=150, pause=2):
+        """(text, pages or None) of a photo, PDF or Word file."""
+        if mime not in DOCUMENTS:
+            raise AIError("document: only JPG, PNG, PDF and Word")
+        pieces, pages = split_pdf(data) if mime == "application/pdf" else ([data], None)
+        with ThreadPoolExecutor(3) as pool:
+            each = min(PAGES_PER_JOB, -(-min(pages, MAX_PAGES) // len(pieces))) if pages else 1 if mime != WORD else 5
+            texts = list(pool.map(lambda piece: self._read(piece, mime, lang, each * PAGE, wait, pause), pieces))
+        return "\n".join(t for t in texts if t), pages
+
+    def _read(self, data, mime, lang, estimate, wait, pause):
+        job = self._call("document-ai", estimate, lambda: self.client.doc_ai.parse(
+            file=[(DOCUMENTS[mime], data, mime)], language=lang, output_format="md"))
+        end = time.monotonic() + wait
+        try:
+            while (state := self.client.doc_ai.get_status(job_id=job.job_id)).status not in FINISHED:
+                if time.monotonic() > end:
+                    raise AIError("document: took too long", "busy")
+                time.sleep(pause)
+            if state.status not in ("completed", "partially_completed"):
+                raise AIError(f"document: {state.status}")
+            result = self.client.doc_ai.get_results(job_id=job.job_id)
+        except AIError:
+            raise
+        except Exception as e:
+            raise AIError(f"document: {type(e).__name__}", kind_of(e)) from e
+        return "\n".join(filter(None, (plain_block(b.text) for d in result.documents for p in d.pages
+                                       for b in sorted(p.blocks, key=lambda b: b.reading_order or 0))))
