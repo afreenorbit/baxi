@@ -214,6 +214,8 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
         y = block(d, screen["question"], 8, 32, 2 if screen.get("detail") else 3)
         if screen.get("detail"):           # for emails: the real address, so a wrong one is seen
             block(d, screen["detail"], y + 4, 20, 1, GREY)
+        for i, when in enumerate(screen.get("times", [])[:2]):      # every time a yes would book
+            block(d, when, y + 8 + 34 * i, 26, 1)
         for x, key, colour in ((14, "yes", GREEN), (166, "no", RED)):
             d.rounded_rectangle((x, 156, x + 140, 226), 16, fill=colour)
             write(d, (x + 70, 206), label(key, lang), 40)
@@ -273,12 +275,14 @@ def samples(lang=EN):
     lang = screen_language(lang)
     task = {EN: ("DBMS assignment", "Friday", "Prof. Rao"), HI: ("DBMS असाइनमेंट", "शुक्रवार", "Prof. Rao"),
             KN: ("DBMS ಅಸೈನ್‌ಮೆಂಟ್", "ಶುಕ್ರವಾರ", "Prof. Rao")}[lang]
-    from .words import say
+    from .words import say, say_time
     return {
         "1_greeting": {"kind": "greeting", "name": "Afreen", "title": task[0], "due": task[1]},
         "2_countdown": {"kind": "countdown", "left": 443, "total": 600},
         "3_why": {"kind": "why"},
         "4_confirm": {"kind": "confirm", "question": say("ask_send", lang, to=task[2]), "detail": "rao@college.example"},
+        "13_book": {"kind": "confirm", "question": label("add_events", lang, n=2),
+                    "times": [say_time(x, dt.date(2030, 1, 7), lang) for x in (dt.datetime(2030, 1, 7, 17), dt.datetime(2030, 1, 9, 9))]},
         "5_done": {"kind": "done", "done": 2, "total": 4},
         "6_working": {"kind": "working", "what": "reading"},
         "7_clock": {"kind": "clock", "now": dt.datetime(2030, 1, 7, 16, 25), "title": task[0], "due": task[1]},
