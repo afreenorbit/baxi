@@ -148,8 +148,12 @@ Baxi rings -> you press Answer -> the page asks Baxi for a one-time address -> B
 
 ## Your own phone
 
-Sarvam bills this by use, from your credits: ₹59 for a number for 30 days, ₹3.50 a started minute, and ₹0.20 for each started 30 seconds on the line.
-All without GST. The number renews every 30 days until you release it.
+Sarvam bills this by use, from your credits: ₹59 for a number for 30 days as a launch offer (the standard price is ₹159), ₹3.50 a started minute, and ₹0.20 for each started 30 seconds on the line.
+All without GST. The number renews by itself every 30 days, at the standard price once the offer ends.
+
+**To stop paying for the number,** release it before the date under **Renews At**: on [Phone numbers](https://indus.sarvam.ai/samvaad/deploy/phone-numbers),
+open **Sarvam Vobiz**, archive the number, then release it. Archiving alone may not stop the renewal, so check that it shows under **Released**.
+The button stops working then, and you can't count on getting the same number back.
 
 1. In Voice Agents, open [Phone numbers](https://indus.sarvam.ai/samvaad/deploy/phone-numbers). Under **Rent from Sarvam**, press **Get started**.
 2. Choose **Individual** or **Business** and finish the identity check yourself. An individual needs a PAN or Aadhaar.
@@ -158,7 +162,7 @@ All without GST. The number renews every 30 days until you release it.
 
 | In `.env` | What to put |
 | --- | --- |
-| `SARVAM_PHONE_CONNECTION` | The ID of the "Sarvam Vobiz" connection |
+| `SARVAM_PHONE_CONNECTION` | Open **Sarvam Vobiz**, press **View details** and copy the **Connection ID** |
 | `SARVAM_PHONE_NUMBER` | The number you rented, like `+918012345678` |
 | `SARVAM_VOICE_VERSION` | The committed version to call with, like `2`. Empty means 1 |
 | `BAXI_PHONE_AFREEN` | Afreen's own cell phone, with the country code. For Akshay it's `BAXI_PHONE_AKSHAY`, and so on |
