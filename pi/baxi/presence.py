@@ -1,14 +1,15 @@
-"""The HC-SR501 movement sensor (OUT on GPIO 17, physical pin 11).
+"""The HC-SR501 movement sensor (OUT on GPIO 17, physical pin 11, unless BAXI_PIR_GPIO says otherwise; see find_sensor.py).
 
 It only sees movement, so "away" means no movement for AWAY_AFTER seconds. It wakes and rests Baxi's
 face; who is here, and for how long, comes from the laptop camera.
 """
+import os
 import threading
 import time
 
 from gpiozero import DigitalInputDevice
 
-AWAY_AFTER, PIR_PIN, SETTLE = 180, 17, 30
+AWAY_AFTER, PIR_PIN, SETTLE = 180, int(os.environ.get("BAXI_PIR_GPIO") or 17), 30
 
 
 class Presence:

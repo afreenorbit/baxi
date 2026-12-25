@@ -52,6 +52,16 @@ class LCD:
         self._cmd(0x13)                            # normal display mode
         self._cmd(0x29); time.sleep(0.05)          # display on
 
+    def wake(self):
+        """Sends the settings again, without the slow reset. A screen that is fine doesn't notice; one that a loose wire
+        or a power dip has reset, and gone black, comes back."""
+        self._cmd(0x11); time.sleep(0.006)         # sleep out
+        self._cmd(0x3A, [0x55])
+        self._cmd(0x36, [MADCTL | (0x08 if BGR else 0x00)])
+        self._cmd(0x21 if INVERT else 0x20)
+        self._cmd(0x13)
+        self._cmd(0x29)                            # display on
+
     def show(self, image):
         """Send a PIL RGB image of WIDTH x HEIGHT to the screen."""
         a = np.asarray(image.convert("RGB"), dtype=np.uint16)
