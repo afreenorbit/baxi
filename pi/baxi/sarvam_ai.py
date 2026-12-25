@@ -25,6 +25,8 @@ from concurrent.futures import ThreadPoolExecutor
 from . import sound
 
 STT_MODEL, THINK_MODEL, CHAT_MODEL, TTS_MODEL = "saaras:v4", "sarvam-105b", "sarvam-105b-conversations", "bulbul:v4-flash"
+# Its name has the "a" of "play". Written as "Baxi", the voices say "Boxy", so only the voice gets these spellings.
+NAME_ALOUD = {"en-IN": "Bakesy", "hi-IN": "बेक्सी", "kn-IN": "ಬೇಕ್ಸಿ"}
 VOICES = {"en-IN": "aparna_en_companion", "hi-IN": "suman_hi_companion", "kn-IN": "chaitra_kn_conversation"}
 STT_PER_MINUTE, TTS_PER_1000, PAGE = 0.49, 2.00, 0.50          # rupees
 CHAT_IN_PER_MILLION, CHAT_CACHED_PER_MILLION, CHAT_OUT_PER_MILLION, TRANSLATE_PER_1000 = 10, 0.25, 25, 2.00
@@ -177,6 +179,7 @@ class SarvamAI:
 
     def _say(self, text, lang):
         voice = VOICES.get(lang, VOICES["en-IN"])
+        text = re.sub(r"\bBaxi\b|बैक्सी|बक्सी|ಬ್ಯಾಕ್ಸಿ|ಬಕ್ಸಿ", NAME_ALOUD.get(lang, NAME_ALOUD["en-IN"]), text)
         path = self.cache / (hashlib.sha256(f"{TTS_MODEL}|{voice}|{lang}|{text}".encode()).hexdigest() + ".wav")
         if path.exists():
             return path.read_bytes()
