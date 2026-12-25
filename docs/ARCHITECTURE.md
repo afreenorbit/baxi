@@ -36,8 +36,8 @@ One lock protects the shared state. The display only reads it.
 | `confirm_send`, `confirm_book` | A clear yes | Sends or books, then `idle` |
 | `confirm_slots` | A clear yes to the times the Sarvam agent picked, or another time | Books them, or asks again |
 | `choose_event` | Which of several events | `confirm_delete` |
-| `confirm_add`, `confirm_delete`, `confirm_forget` | A clear yes | Changes the calendar or removes the task |
-| `confirm_events` | A clear yes to several events | Adds them |
+| `need_more` | "What time?" was asked | The answer completes the same request |
+| `confirm_add`, `confirm_events`, `confirm_move`, `confirm_delete`, `confirm_forget` | A clear yes | Changes the calendar or removes the task |
 | `which_done`, `ticked` | Which task you finished; or "no" to put it back | `idle` |
 | `working` | The timer, "done" or "stop" | `check_done` |
 | `check_done` | "Did you finish?" | `idle` or `offered` |
