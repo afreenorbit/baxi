@@ -7,6 +7,7 @@ webcam -> face_to_pi.py --- names --------> /seen ---+
                                                      v
 activity.py (optional) ---- one word -----> /activity
 browser page <-> talk_app.py -- voice ----> /talk -> assistant.py <-> brain.py -> Sarvam AI
+                                                       |   |   |     agent.py -> Sarvam agent
   mic, speaker,             <-- voice ----- /events    |   |   |
   live screen               <-- picture --- /screen    |   |   +--> mailer.py, gcal.py
                                                        |   +------> store.py (SQLite)
@@ -17,7 +18,7 @@ browser page <-> talk_app.py -- voice ----> /talk -> assistant.py <-> brain.py -
 
 1. **Web requests**, when the laptop sends something.
 2. **The clock** (`Assistant.tick`, once a second): timers, timeouts, noticing you left.
-3. **The worker** (`Assistant._work`): slow preparation, so Baxi never freezes while drafting.
+3. **Two workers** (`Assistant._work`): slow preparation, such as the Sarvam agent, so Baxi never freezes while it works.
 4. **The calendar watcher** (every 20 seconds): refreshes events and gives reminders.
 
 One lock protects the shared state. The display only reads it.
@@ -33,6 +34,7 @@ One lock protects the shared state. The display only reads it.
 | `reviewing` | A change, or "send it" | `need_address` or `confirm_send` |
 | `need_address` | An address typed on the page | `confirm_send` |
 | `confirm_send`, `confirm_book` | A clear yes | Sends or books, then `idle` |
+| `confirm_slots` | A clear yes to the times the Sarvam agent picked, or another time | Books them, or asks again |
 | `choose_event` | Which of several events | `confirm_delete` |
 | `confirm_add`, `confirm_delete`, `confirm_forget` | A clear yes | Changes the calendar or removes the task |
 | `confirm_events` | A clear yes to several events | Adds them |

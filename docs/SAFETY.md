@@ -11,6 +11,7 @@
 | Sent twice | Only one attempt is let through, even after a crash |
 | Connection drops mid-send | Baxi says it isn't sure and asks you to check your Sent folder |
 | An email with made-up facts | Drafts are checked for numbers, days and "I have finished" claims you never said, and you hear the draft first |
+| The Sarvam agent does something you didn't ask for | It can only read, search and suggest. Baxi checks every answer, reads the times aloud, and books exactly those after your yes |
 | The wrong event is deleted | Baxi names the event, day and time first. If the event changed meanwhile, it isn't deleted |
 | Another website presses YES | The laptop page rejects requests from other sites |
 
@@ -27,6 +28,9 @@ Real email is off until `BAXI_SEND_EMAIL=on`.
   one word there (`code`, `write`, `read`, `learn`, `meeting`, `fun`, `other`) and forgets the name. The Pi gets that word and how long nothing
   was touched. No pictures of the screen, no names, no typing. Baxi keeps only the current word, in memory, and drops it when you leave; if you drift
   during a session it notes the time, not what you were doing. None of it goes to Sarvam.
+- **The Sarvam agent** gets the task, the page you shared and when you're free. It never gets your name, or what your events are. It may search the
+  web for the topic. Baxi deletes the conversation afterwards.
+- **Your other calendars** are only read, to see when you're busy and show your day. Baxi adds and deletes only in your main one.
 - **Notices, speech and drafts** go to Sarvam when `BAXI_AI=sarvam`. Tell people that.
 - **Shared files** go to Sarvam, which may keep them for up to 8 days. Baxi keeps only the words, in memory, until it restarts.
 - **The diary** (water, mood, notes) stays on the Pi, and only its owner can open it.

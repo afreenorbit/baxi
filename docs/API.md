@@ -14,7 +14,7 @@ The Pi listens on port 5000. Every route except `/health` needs the header `X-Ba
 | `POST /close/<id>` | Nothing | 204. Marks your own task as finished |
 | `POST /state` | `listening` | 204. Baxi looks attentive |
 | `GET /events` | | Voice when Baxi starts talking by itself, or 204 |
-| `GET /status` | | JSON. Tasks and `colour` appear only when their owner is alone |
+| `GET /status` | | JSON. Tasks, `colour` and `sarvam` (what each Sarvam product just did) appear only when their owner is alone |
 | `POST /new_chat` | Nothing | 204. Forgets the recent talk |
 | `GET /report` | | Your week as a web page, only when you're alone |
 | `GET /screen.png` | | A copy of the LCD |
