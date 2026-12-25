@@ -11,8 +11,8 @@ Every screen changes to match the person it recognises: their name, tasks, langu
 ## What it does
 
 1. **You dump a task on it.** "I have to email my professor about the internship, I keep avoiding it."
-2. **It starts without you.** It drafts the email, reads the notice you photographed, makes an outline,
-   or finds free time in your calendar.
+2. **It starts without you.** A Sarvam agent checks when you're free, looks up sources, writes the first page, splits the rest into
+   small steps and picks times. Baxi asks, you say yes, and it's in your calendar. It also drafts emails and reads notices you photograph.
 3. **It catches you at the right moment.** You sit down, it recognises you, and it brings up one task.
 4. **You finish it together.** Change the email by talking. It is sent only after a clear yes.
    For bigger tasks it sits with you for 10 minutes.
@@ -20,6 +20,19 @@ Every screen changes to match the person it recognises: their name, tasks, langu
 
 It also reads PDFs, Word files and photos, puts every deadline in them on your calendar after a yes, answers questions about
 them, adds and deletes calendar events by voice, keeps your list for the day, starts each day with a different screen, notices when you drift or leave, reminds you before events, chats, and keeps a small private diary of water, mood and breaks.
+
+## Made with Sarvam AI
+
+| Sarvam product | What it does in Baxi |
+| --- | --- |
+| **Saaras v4** | Hears you in English, Hindi and Kannada |
+| **Sarvam 105B** | Understands what you mean, and plans |
+| **Managed Agents** | Starts the work by itself: searches, writes, splits it into steps, picks free times |
+| **Document AI** | Reads assignments, notices and forms |
+| **Bulbul v4** | Speaks, and always asks before anything is booked or sent |
+| **105B Conversations, Translate** | Friendly talk, and calendar messages in your language |
+
+The page shows each of them working, live. More in [docs/SARVAM.md](docs/SARVAM.md).
 
 ## What runs where
 
@@ -58,7 +71,7 @@ It spends Sarvam credits, up to about ₹5 (`--rupees` changes that). Emails are
 To see the screens change, type one of these in the same window and press Enter: a name such as `Akshay`, `nobody`, `doing fun 60`,
 or `day 2030-01-07 09:00` to jump ahead.
 
-To check every Sarvam product (about ₹1.30): `.\.venv\Scripts\python check_sarvam.py`
+To check every Sarvam product (about ₹1.50): `.\.venv\Scripts\python check_sarvam.py`
 
 ## Set up the real thing
 
