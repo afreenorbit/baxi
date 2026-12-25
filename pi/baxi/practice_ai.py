@@ -6,7 +6,7 @@ and never report its results as accuracy.
 import re
 
 from . import words
-from .dates import find_day, mentions_time, read_time
+from .dates import find_day, find_days, mentions_time, read_time
 from .sound import pack
 
 
@@ -53,7 +53,21 @@ class PracticeAI:
 
     def choose(self, job, system, user, tools, max_tokens=0):
         out = []
-        for part in words.pieces(user.split("SAID:", 1)[-1]):
+        if job == "moves":                                 # the one event they name by its day, or the first
+            named, said = user.split("SAID:", 1)
+            wrong = re.search(r"not (?:on )?(?:the )?(\d+)", said)
+            rows = [x for x in named.splitlines() if re.match(r"\d+\. ", x)]
+            row = next((x for x in rows if wrong and f"-{int(wrong[1]):02d} " in x), rows[0])
+            clock = read_time(said) if mentions_time(said) else None
+            return [("move_event", {"number": int(row.split(".")[0]), "date": self._date(re.split(r"\bnot\b", said)[0]), "time": f"{clock:%H:%M}" if clock else ""})]
+        said = user.split("SAID:", 1)[-1].strip()
+        parts = words.pieces(said)
+        if len(parts) > 1 and all(re.match(r"\W*\d+(st|nd|rd|th)\b", p) for p in parts[1:]):      # "on the 9th and 11th": one thing, two days
+            days = find_days(said, self.today())
+            clock = read_time(said)
+            title = re.sub(r"^\W*(add|put)\s+|\s+(to|on) .*$", "", said, flags=re.I)
+            return [("add_event", {"title": title, "said": said, "date": days[0].isoformat() if days else "", "time": f"{clock:%H:%M}" if clock else ""})]
+        for part in parts:
             low, clock = part.lower(), read_time(part) if mentions_time(part) else None
             title = re.sub(r"^\W*(please |today |tomorrow |i |also )*(want to|need to|have to|must|should|finished|completed|did|will|add|put|remind me to)?\s*", "", part, flags=re.I)
             title = re.sub(r"\b(today|tomorrow|by|on|at|due|to my (list|calendar|to-?do list)|is done)\b.*$", "", title, flags=re.I).strip(" .") or part
@@ -74,7 +88,7 @@ class PracticeAI:
             out["intent"] = "hear_tasks"
         elif re.search(r"\b(forget|delete|remove) (this|that|the) (task|one)\b", low):
             out["intent"] = "forget_task"
-        elif re.search(r"\b(my calendar|event|appointment)\b", low):
+        elif re.search(r"\b(my calendar|event|appointment)\b|^(move|shift)\b", low):
             out["intent"] = "calendar"
         elif re.search(r"\b(stuck|avoiding this)\b", low):
             out["intent"] = "stuck"
@@ -96,8 +110,8 @@ class PracticeAI:
 
     def _calendar(self, said, user):
         low = said.lower()
-        action = "delete" if re.search(r"\b(delete|remove|cancel)\b", low) else "add" if re.search(r"\b(add|put|book)\b", low) else "list"
-        m = re.search(r"\b(?:add|put|book|delete|remove|cancel)\s+(?:the |an? |my )?(.+?)\s+(?:to|from|on|in|at|tomorrow|today)\b", said, re.I)
+        action = "delete" if re.search(r"\b(delete|remove|cancel)\b", low) else "add" if re.search(r"\b(add|put|book)\b", low) or "SO FAR" in user else "move" if re.search(r"\b(move|shift)\b", low) else "list"
+        m = re.search(r"\b(?:add|put|book|delete|remove|cancel|move|shift)\s+(?:the |an? |my )?(.+?)\s+(?:to|from|on|in|at|tomorrow|today)\b", said, re.I)
         clock = read_time(said)
         return {"action": action, "title": m[1] if m else "", "date": self._date(said), "time": f"{clock:%H:%M}" if clock else "", "minutes": 30}
 
