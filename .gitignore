@@ -1,0 +1,22 @@
+# Secrets
+.env
+*.env
+key.txt
+*token*.json
+*client*.json
+people.json
+# Face data of real people
+laptop/face_models/baxi_face_model.npz
+face_training/Dataset/
+face_training/test_photos/
+face_training/results/
+face_training/*.ipynb
+face_snapshot_*
+# Private data and leftovers
+*.db
+baxi2_data/
+outbox/
+voice_cache/
+.venv/
+__pycache__/
+.pytest_cache/

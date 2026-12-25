@@ -1,0 +1,89 @@
+# Baxi: every app reminds you, Baxi has already started
+
+Baxi is a small desk robot for people who keep putting things off. You tell it a task once, in
+Hindi, Kannada or English. It does the first bit by itself, waits until you sit down, and finishes
+it with you.
+
+Every screen changes to match the person it recognises: their name, tasks, language and colour.
+
+![Baxi's screens for three people](docs/screens/each_person.png)
+
+## What it does
+
+1. **You dump a task on it.** "I have to email my professor about the internship, I keep avoiding it."
+2. **It starts without you.** It drafts the email, reads the notice you photographed, makes an outline,
+   or finds free time in your calendar.
+3. **It catches you at the right moment.** You sit down, it recognises you, and it brings up one task.
+4. **You finish it together.** Change the email by talking. It is sent only after a clear yes.
+   For bigger tasks it sits with you for 10 minutes.
+5. **If you put it off twice, it asks why** (too big, confusing, tired or forgot) and offers a smaller step.
+
+It also reads PDFs, Word files and photos and answers questions about them, adds and deletes calendar events by
+voice after a yes, reminds you before events, chats, and keeps a small private diary of water, mood and breaks.
+
+## What runs where
+
+| Raspberry Pi: everything else | Laptop: only what the Pi can't do yet |
+| --- | --- |
+| Tasks, reminders, timers, screens, Sarvam AI, email, calendar | **Face recognition** with the laptop webcam, because the Pi camera isn't working |
+| LCD and presence sensor | Microphone and speaker, passed straight to and from the Pi |
+
+The laptop sends the Pi names, not pictures. The only files sent are pages you choose to show Baxi.
+
+## Try it now, without the robot
+
+In PowerShell, inside this folder:
+
+```powershell
+python -m venv .venv
+```
+
+```powershell
+.\.venv\Scripts\pip install -r pi\requirements.txt -r laptop\requirements.txt
+```
+
+```powershell
+.\.venv\Scripts\python run_on_laptop.py
+```
+
+That is free practice mode, with simple English rules and basic drafts. For the real thing, put `SARVAM_API_KEY=...`
+in a file called `.env` in this folder, then:
+
+```powershell
+.\.venv\Scripts\python run_on_laptop.py --real
+```
+
+It spends Sarvam credits, up to about ₹5 (`--rupees` changes that). Emails are never really sent from here.
+To see the screens change between people, type a name such as `Akshay` in the same window and press Enter.
+
+To check every Sarvam product (about ₹1.30): `.\.venv\Scripts\python check_sarvam.py`
+
+## Set up the real thing
+
+1. [docs/SETUP_PI.md](docs/SETUP_PI.md)
+2. [docs/SETUP_LAPTOP.md](docs/SETUP_LAPTOP.md)
+
+## Folders
+
+| Folder | What's in it |
+| --- | --- |
+| `pi/` | Everything that runs on the robot. Copy this folder to the Pi |
+| `laptop/` | Face recognition, and the page with the microphone and speaker |
+| `face_training/` | Photos, the training notebook and a program to test recognition |
+| `body/` | The robot's 3D-printed shell |
+| `docs/`, `tests/` | Guides, the research paper, and automatic tests |
+
+## Read more
+
+| File | What's in it |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | **Start here to continue the work**, whether you're a person or an AI agent |
+| [docs/STATUS.md](docs/STATUS.md) | What is tested, what isn't, and what to do next |
+| [docs/FEATURES.md](docs/FEATURES.md) | Every feature: how it behaves, where its code is, how to try it |
+| [docs/SCREENS.md](docs/SCREENS.md) | The LCD screens |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the parts fit together |
+| [docs/API.md](docs/API.md) | The messages between the laptop and the Pi |
+| [docs/SARVAM.md](docs/SARVAM.md) | Sarvam models, prices and the spending limit |
+| [docs/HARDWARE.md](docs/HARDWARE.md), [WIRING_LCD.md](docs/WIRING_LCD.md), [PI_MICROPHONE.md](docs/PI_MICROPHONE.md) | The robot's parts |
+| [docs/GOOGLE_CALENDAR.md](docs/GOOGLE_CALENDAR.md) | Connecting a calendar |
+| [docs/SAFETY.md](docs/SAFETY.md) | Rules about sending, privacy and secrets |
