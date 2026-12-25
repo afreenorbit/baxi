@@ -41,7 +41,7 @@ The laptop page shows each step as it happens, under "Sarvam at work". If the ag
 
 ## Turn it on (spends credits)
 
-**On the laptop:** put `SARVAM_API_KEY=...` in `.env` in the main folder. Run `python check_sarvam.py` to test every
+**On the laptop:** copy `.env.example` to `.env` in the main folder and put your key after `SARVAM_API_KEY=`. Run `python check_sarvam.py` to test every
 product (about ₹1.50), or `python run_on_laptop.py --real` to use Baxi. Don't copy that `.env` anywhere public.
 
 **On the Pi:** put `SARVAM_API_KEY` and `BAXI_AI=sarvam` in `baxi2.env`, and restart. The laptop page then shows

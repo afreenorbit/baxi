@@ -60,8 +60,8 @@ python -m venv .venv
 .\.venv\Scripts\python run_on_laptop.py
 ```
 
-That is free practice mode, with simple English rules and basic drafts. For the real thing, put `SARVAM_API_KEY=...`
-in a file called `.env` in this folder, then:
+That is free practice mode, with simple English rules and basic drafts. For the real thing, copy `.env.example` to `.env`
+in this folder, put your Sarvam key in it, then:
 
 ```powershell
 .\.venv\Scripts\python run_on_laptop.py --real
@@ -86,7 +86,7 @@ To check every Sarvam product (about ₹1.50): `.\.venv\Scripts\python check_sar
 | `laptop/` | Face recognition, and the page with the microphone and speaker |
 | `face_training/` | Photos, the training notebook and a program to test recognition |
 | `body/` | The robot's 3D-printed shell |
-| `docs/`, `tests/` | Guides, the research paper, and automatic tests |
+| `docs/`, `tests/` | Guides and automatic tests |
 
 ## Read more
 
