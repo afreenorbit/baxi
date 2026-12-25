@@ -5,7 +5,8 @@ and never report its results as accuracy.
 """
 import re
 
-from .dates import find_day, read_time
+from . import words
+from .dates import find_day, mentions_time, read_time
 from .sound import pack
 
 
@@ -50,6 +51,18 @@ class PracticeAI:
         day = find_day(text, self.today())
         return day.isoformat() if day else ""
 
+    def choose(self, job, system, user, tools, max_tokens=0):
+        out = []
+        for part in words.pieces(user.split("SAID:", 1)[-1]):
+            low, clock = part.lower(), read_time(part) if mentions_time(part) else None
+            title = re.sub(r"^\W*(please |today |tomorrow |i |also )*(want to|need to|have to|must|should|finished|completed|did|will|add|put|remind me to)?\s*", "", part, flags=re.I)
+            title = re.sub(r"\b(today|tomorrow|by|on|at|due|to my (list|calendar|to-?do list)|is done)\b.*$", "", title, flags=re.I).strip(" .") or part
+            name = ("mark_done" if words.is_finished(part) else "add_event" if re.search(r"\b(class|meeting|call with|exam|quiz|appointment|calendar)\b", low) and clock
+                    else "add_learning" if re.search(r"\b(learn|study|revise|practi[sc]e)\b", low)
+                    else "add_task" if re.search(r"\b(assignment|report|submit|application|project)\b", low) else "add_todo")
+            out.append((name, {"title": title[:48], "said": part, "date": self._date(part), "time": f"{clock:%H:%M}" if clock else ""}))
+        return out
+
     def ask(self, job, system, user, schema, max_tokens=0):
         said = user.split("SAID:", 1)[-1].strip()
         return getattr(self, "_" + job)(said, user)
@@ -57,7 +70,7 @@ class PracticeAI:
     def _understand(self, said, user):
         low = said.lower()
         out = dict(intent="chat", title="", kind="work", recipient="", about=said, deadline=self._date(said), time="")
-        if re.search(r"what.*(task|next|do i have)|my tasks", low):
+        if re.search(r"(what|show).*(task|next|do i have|list|my day|today)|my tasks", low):
             out["intent"] = "hear_tasks"
         elif re.search(r"\b(forget|delete|remove) (this|that|the) (task|one)\b", low):
             out["intent"] = "forget_task"
