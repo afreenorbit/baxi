@@ -7,7 +7,7 @@ import time
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks(
   id INTEGER PRIMARY KEY, person TEXT NOT NULL, title TEXT NOT NULL,
-  kind TEXT NOT NULL,                       -- email | form | time | work
+  kind TEXT NOT NULL,                       -- email | form | time | work | todo | learn
   about TEXT NOT NULL DEFAULT '', recipient TEXT NOT NULL DEFAULT '',
   deadline TEXT,                            -- YYYY-MM-DD or NULL
   language TEXT NOT NULL DEFAULT 'en-IN',
@@ -80,6 +80,10 @@ class Store:
         """Nearest deadline first; no deadline last."""
         ids = self._all("SELECT id FROM tasks WHERE person=? AND status='open'"
                         " ORDER BY deadline IS NULL, deadline, due_time IS NULL, due_time, id", (person,))
+        return [self.task(r["id"]) for r in ids]
+
+    def done_since(self, person, ts):
+        ids = self._all("SELECT id FROM tasks WHERE person=? AND status='done' AND active>=? ORDER BY active", (person, ts))
         return [self.task(r["id"]) for r in ids]
 
     def unprepared(self):
