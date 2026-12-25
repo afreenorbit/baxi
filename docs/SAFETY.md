@@ -1,0 +1,35 @@
+# Safety and privacy
+
+## Sending, booking and deleting
+
+| Danger | Protection |
+| --- | --- |
+| A misheard yes | Fixed word lists. "Okay", "yes?" and "yes, but..." don't send. Unclear means no |
+| Someone else says yes | Their face must match the task's owner, seen in the last minute, with nobody else there |
+| The draft changes after you agreed | The exact text and address are frozen when the question is asked |
+| Wrong address | Only typed addresses are used, and the LCD shows the address |
+| Sent twice | Only one attempt is let through, even after a crash |
+| Connection drops mid-send | Baxi says it isn't sure and asks you to check your Sent folder |
+| An email with made-up facts | Drafts are checked for numbers, days and "I have finished" claims you never said, and you hear the draft first |
+| The wrong event is deleted | Baxi names the event, day and time first. If the event changed meanwhile, it isn't deleted |
+| Another website presses YES | The laptop page rejects requests from other sites |
+
+Real email is off until `BAXI_SEND_EMAIL=on`.
+
+## Private things
+
+- **Changing people:** the first sight of another known face hides the screen, tasks and voice lines, and a yes stops
+  counting. The laptop page also clears the last person's words and stops reading them aloud. An unknown
+  face alone takes up to 4 seconds to do the same, because turning your head can also look "Unknown".
+- **Faces:** pictures stay on the laptop. The Pi gets names and a count of unknown people. Get everyone's
+  permission before training on their face.
+- **Notices, speech and drafts** go to Sarvam when `BAXI_AI=sarvam`. Tell people that.
+- **Shared files** go to Sarvam, which may keep them for up to 8 days. Baxi keeps only the words, in memory, until it restarts.
+- **The diary** (water, mood, notes) stays on the Pi, and only its owner can open it.
+- **Tasks and drafts** are stored on the Pi without encryption. Anyone with the SD card can read them.
+- **The laptop-to-Pi link is not encrypted.** Use your own Wi-Fi, not a public one.
+
+## Never commit or share
+
+`.env`, `*.env`, `key.txt`, `people.json`, Google token and client files, `baxi_face_model.npz`, face photos, the training notebook (it shows faces), `baxi.db`, `outbox/`.
+`.gitignore` covers these, but it doesn't protect a zip file.
