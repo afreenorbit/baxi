@@ -8,6 +8,7 @@
 | Working together | ![countdown](screens/2_countdown.png) | `countdown` |
 | It asks why you're stuck | ![why](screens/3_why.png) | `why` |
 | It needs your OK | ![confirm](screens/4_confirm.png) | `confirm` |
+| It picked times, and asks before booking them | ![book](screens/13_book.png) | `confirm` |
 | You finish a step | ![done](screens/5_done.png) | `done` |
 | It's reading or preparing | ![working](screens/6_working.png) | `working` |
 | Nothing going on, 15 seconds in every minute | ![clock](screens/7_clock.png) | `clock` |
