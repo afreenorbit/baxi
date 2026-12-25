@@ -231,6 +231,16 @@ def claims_a_change(reply):
     return any(_CLAIMS.search(s) and not _CANNOT.search(s) for s in re.split(r"[.!?।]", unicodedata.normalize("NFC", reply)))
 
 
+_WHAT_NOW = re.compile(r"\bwhat (?:should|do|can|shall|must) (?:i|we) (?:do|work on|start(?: with)?|begin(?: with)?)(?: (?:now|next|first|today))?\W*$|\bwhat(?:'s| is) next\b"
+                       r"|\b(?:ab|abhi) (?:main |mai )?kya kar(?:u|oon|un|na)\w*|\biga (?:nanu )?enu madali"
+                       r"|(?:अब|अभी) (?:मैं |मुझे )?क्या कर(?:ूँ|ूं|ना)|ಈಗ (?:ನಾನು )?ಏನು ಮಾಡಲಿ", re.I)
+
+
+def what_now(text):
+    """"What should I do now?": they want the next thing to start on."""
+    return bool(_WHAT_NOW.search(unicodedata.normalize("NFC", text or "")))
+
+
 _NEVER_MIND = re.compile(r"\b(never ?mind|forget (it|that)|leave it|drop it|no need|rehne do|chhodo|chodo|beda bidu)\b|रहने दो|छोड़ो|जाने दो|ಬಿಡು|ಬೇಡ", re.I)
 
 
