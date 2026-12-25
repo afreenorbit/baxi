@@ -141,9 +141,16 @@ def after_a_call(r, seconds, *said):
 def test_afterwards_they_go_on_at_the_screen(robot):
     assert after_a_call(robot, 45, "Okay, let's go") == pytest.approx(3.9)       # the real cost replaces the highest
     said = robot.said()
-    assert "Good talking to you, Afreen" in said and "DBMS" in said and robot.a.mode == "offered"
+    assert "good talking to you, Afreen" in said and "back to work" in said and "start with?" not in said and "DBMS" in said and robot.a.mode == "offered"
     robot.say("yes")
     assert robot.a.mode == "working"
+
+
+def test_afterwards_with_nothing_to_do_it_asks(robot):
+    robot.store.update(robot.task, status="done")
+    after_a_call(robot, 20, "Okay")
+    said = robot.said()
+    assert "back to work" in said and "What shall we start with?" in said
 
 
 def test_a_missed_call_is_free(robot):

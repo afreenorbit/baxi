@@ -27,6 +27,9 @@
 Also with real Sarvam: three spoken conversations from start to finish (an email in English, an assignment in Hindi,
 a report in Kannada), and the laptop page with typed Hindi and a photographed notice.
 
+**Call my cell phone, on a real phone:** Sarvam rang a real phone in English. Baxi read out the day, answered, hung up by itself after 31 seconds and
+spoke again at the screen about 13 seconds later. A call that was cut was noticed after 2 minutes and cost nothing.
+
 **Not an accuracy score:** the voices were Bulbul's, not people's, and the 30 sentences used to improve understanding were
 also the ones it was checked on (30 of 30 at the end). Real voices, accents and noisy rooms are untested.
 
@@ -62,7 +65,6 @@ Not a measure of accuracy: one person, one quiet session.
 | What | Why it matters |
 | --- | --- |
 | A whole call with a real Sarvam Voice Agent | Sarvam accepts the key and gives a call address. Nobody has talked through it yet ([VOICE_AGENT.md](VOICE_AGENT.md)) |
-| **Call my cell phone** | The number is rented and connected. Only tested with a stand-in so far |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
 | Talking through the page with a real microphone | Sarvam heard recorded voices, and the silence detector passed its tests, but not together with a person |
 | Viva in Hindi and Kannada, and how fair the marks are | Only one English viva so far |

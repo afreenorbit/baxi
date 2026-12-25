@@ -35,7 +35,8 @@ Press the button under **Today**, or say "call my cell phone". Baxi never calls 
 
 1. Your phone rings. Baxi says hello and reads out what's left of today: events from your calendar and things on your list.
 2. It suggests going back to the screen to start, and hangs up.
-3. At the screen, Baxi goes on with the first task. While you talk on the phone, it stays quiet at the desk.
+3. A few seconds after the call ends, Baxi says at the screen that it was good talking to you, and goes on with the first task. If you didn't pick up,
+   it says so, which can take up to about 2 minutes. While you talk on the phone, it stays quiet at the desk.
 
 Nothing said on the phone starts, books or finishes anything. Only "stop calling me" counts: no more calls that day. Baxi calls a phone at most
 5 times a day, with 2 minutes in between, and only when it sees you alone at the desk. A 45-second call costs ₹3.90 without GST. A call you don't

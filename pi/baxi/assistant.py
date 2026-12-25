@@ -756,7 +756,7 @@ class Assistant:
             day = self.today().isoformat()
             self.store.add_spend(day, "phone", voice_agent.rupees(voice_agent.MINUTES * 60))
             self.store.log(self.person, "phoned")
-            call = {"id": None, "person": self.person, "day": day, "began": self.clock(), "next": self.clock() + 20}
+            call = {"id": None, "person": self.person, "day": day, "began": self.clock(), "next": self.clock() + 10}
             self.phoned.append(call)
             self.jobs.put(("phone", self.person, call, self._briefing()))
             return True
@@ -788,7 +788,7 @@ class Assistant:
     def _watch_phones(self, now):
         for call in self.phoned:
             if call["id"] and now >= call["next"]:
-                call["next"] = now + 10
+                call["next"] = now + 5
                 self.jobs.put(("phone_over", call["person"], call))
 
     def _phone_over(self, person, call):
@@ -811,6 +811,8 @@ class Assistant:
             line, offer = self._line("phone_back", lang, "happy", name=person), self._offer(ignore_gap=True, reply=True)
             if offer:
                 offer.text = line.text + " " + offer.text
+            else:
+                line.text += " " + say("phone_back_free", lang)
             line = offer or line
             line.expires = self.clock() + 45
             self.outbox.append(line)
