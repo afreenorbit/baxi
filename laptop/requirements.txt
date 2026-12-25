@@ -1,0 +1,4 @@
+flask
+requests
+numpy
+opencv-python>=4.8

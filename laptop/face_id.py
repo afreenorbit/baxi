@@ -285,3 +285,207 @@ class MjpegUrlCamera(_LatestFrame):
         self.url = url
         threading.Thread(target=self._loop, daemon=True).start()
 
+    def _loop(self):
+        while self.running:
+            try:
+                with urllib.request.urlopen(self.url, timeout=10) as stream:
+                    self.error, buf = None, b""
+                    while self.running:
+                        chunk = stream.read(16384)
+                        if not chunk:
+                            break
+                        buf += chunk
+                        start = buf.find(b"\xff\xd8")
+                        end = buf.find(b"\xff\xd9", start + 2)
+                        while start != -1 and end != -1:
+                            jpg, buf = buf[start:end + 2], buf[end + 2:]
+                            frame = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR)
+                            if frame is not None:
+                                self._put(frame)
+                            start = buf.find(b"\xff\xd8")
+                            end = buf.find(b"\xff\xd9", start + 2)
+                        if len(buf) > 4_000_000:
+                            buf = b""
+            except Exception as exc:  # network hiccup: retry
+                self.error = str(exc)
+                print("Stream error ({}), retrying in 2 s: {}".format(self.url, exc), flush=True)
+                time.sleep(2)
+
+
+class PiCamera(_LatestFrame):
+    """Raspberry Pi camera through Picamera2 (apt package python3-picamera2)."""
+
+    def __init__(self, index=0, size=(640, 480)):
+        super().__init__()
+        from picamera2 import Picamera2
+        self.cam = Picamera2(index)
+        # Picamera2 "RGB888" arrays are stored B,G,R - already OpenCV's BGR order.
+        self.cam.configure(self.cam.create_video_configuration(
+            main={"size": tuple(size), "format": "RGB888"}))
+        self.cam.start()
+        time.sleep(1.5)  # let exposure settle
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def _loop(self):
+        while self.running:
+            self._put(self.cam.capture_array())
+
+    def close(self):
+        super().close()
+        time.sleep(0.2)
+        self.cam.stop()
+        self.cam.close()
+
+
+def open_source(spec, size=(640, 480)):
+    """'picamera', 'picamera:1', a webcam index like '0', or an http(s) MJPEG url."""
+    spec = str(spec)
+    if spec.startswith("picamera"):
+        index = int(spec.split(":", 1)[1]) if ":" in spec else 0
+        return PiCamera(index, size)
+    if spec.isdigit():
+        return OpenCVCamera(int(spec), size)
+    if spec.startswith(("http://", "https://")):
+        return MjpegUrlCamera(spec)
+    raise ValueError("Unknown camera source: " + spec)
+
+
+# ------------------------------------------------- annotated MJPEG server ---
+class PreviewServer:
+    """Serve the annotated video at http://HOST:PORT/ and results at /faces.json."""
+
+    def __init__(self, port):
+        self._cond = threading.Condition()
+        self.jpeg, self.results = None, []
+        owner = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                if self.path == "/faces.json":
+                    body = json.dumps({"time": time.time(), "faces": owner.results}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif self.path.startswith("/stream.mjpg"):
+                    self.send_response(200)
+                    self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                    self.end_headers()
+                    try:
+                        while True:
+                            with owner._cond:
+                                owner._cond.wait(2.0)
+                                jpeg = owner.jpeg
+                            if jpeg:
+                                self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
+                                                 + jpeg + b"\r\n")
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass
+                else:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html")
+                    self.end_headers()
+                    self.wfile.write(b"<h2>BAXI face recognition</h2>"
+                                     b"<img src='/stream.mjpg' width='640'>"
+                                     b"<p><a href='/faces.json'>faces.json</a></p>")
+
+        self.httpd = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+        self.httpd.daemon_threads = True
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def publish(self, bgr, results):
+        ok, jpg = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 70])
+        with self._cond:
+            if ok:
+                self.jpeg = jpg.tobytes()
+            self.results = results
+            self._cond.notify_all()
+
+    def close(self):
+        self.httpd.shutdown()
+
+
+# --------------------------------------------------------------- runners ----
+def identify_images(engine, paths, out_dir=None, quiet=False):
+    """Classify image files (or folders of images). Saves annotated copies if out_dir."""
+    files = []
+    for p in map(Path, paths):
+        if p.is_dir():
+            files += sorted(f for f in p.rglob("*")
+                            if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".bmp", ".webp"))
+        else:
+            files.append(p)
+    all_results = {}
+    for f in files:
+        img = cv2.imread(str(f))
+        if img is None:
+            print("{}: cannot read image".format(f))
+            continue
+        results = engine.identify(img)
+        all_results[str(f)] = results
+        if not quiet:
+            print("{}: {}".format(f, summary(results)))
+            for i, r in enumerate(results, 1):
+                print("   face {} (left to right): {:9s} prob {:.0%}  sim {:.2f}  best guess {}".format(
+                    i, r["name"], r["prob"], r["sim"], r["guess"]))
+        if out_dir:
+            Path(out_dir).mkdir(parents=True, exist_ok=True)
+            out = Path(out_dir) / (f.stem + "_result.jpg")
+            cv2.imwrite(str(out), draw_results(img, results))
+    return all_results
+
+
+def run_live(engine, source, show=False, server=None, every=1, seconds=0,
+             window="BAXI face recognition", snapshot_dir="."):
+    """Real-time loop. Prints who is seen whenever it changes. q/Esc quits, s saves."""
+    smoother = Smoother()
+    results, last_names, frame_no = [], None, 0
+    fps, fps_t, fps_n = 0.0, time.monotonic(), 0
+    deadline = time.monotonic() + seconds if seconds else None
+    print("Running. Press Ctrl+C{} to stop.".format(" or q in the window" if show else ""),
+          flush=True)
+    try:
+        while deadline is None or time.monotonic() < deadline:
+            frame = source.read(timeout=5.0)
+            if frame is None:
+                print("No frame from camera yet ({})".format(source.error or "waiting"), flush=True)
+                continue
+            frame_no += 1
+            if frame_no % max(1, every) == 0 or not results:
+                results = smoother.update(engine.identify(frame))
+            names = sorted(r["name"] for r in results)
+            if names != last_names:
+                stamp = time.strftime("%H:%M:%S")
+                print("[{}] {}".format(stamp, summary(results)), flush=True)
+                last_names = names
+            fps_n += 1
+            if time.monotonic() - fps_t >= 2.0:
+                fps = fps_n / (time.monotonic() - fps_t)
+                fps_t, fps_n = time.monotonic(), 0
+            if show or server:
+                view = draw_results(frame.copy(), results)
+                for i, text in enumerate(("{:.1f} FPS".format(fps), summary(results))):
+                    cv2.putText(view, text, (10, 25 + 28 * i), cv2.FONT_HERSHEY_SIMPLEX,
+                                0.7, (0, 0, 0), 4, cv2.LINE_AA)
+                    cv2.putText(view, text, (10, 25 + 28 * i), cv2.FONT_HERSHEY_SIMPLEX,
+                                0.7, (255, 255, 0), 2, cv2.LINE_AA)
+                if server:
+                    server.publish(view, results)
+                if show:
+                    cv2.imshow(window, view)
+                    key = cv2.waitKey(1) & 0xFF
+                    if key in (ord("q"), 27):
+                        break
+                    if key == ord("s"):
+                        out = Path(snapshot_dir) / time.strftime("face_snapshot_%Y%m%d_%H%M%S.jpg")
+                        cv2.imwrite(str(out), view)
+                        print("Saved", out, flush=True)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        print("Stopped. Last FPS: {:.1f}".format(fps), flush=True)
+        if show:
+            cv2.destroyAllWindows()
