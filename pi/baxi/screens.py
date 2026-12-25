@@ -284,6 +284,15 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
     return img
 
 
+def touched(screen, x, y):
+    """What touching this place on the screen says for you, or "" where there's no button. Matches what render() draws."""
+    if screen["kind"] == "confirm" and y >= 150:
+        return "yes" if 14 <= x <= 154 else "no" if 166 <= x <= 306 else ""
+    if screen["kind"] == "why" and y >= 42:
+        return {"too_big": "too big"}.get(name := REASONS[(x >= W / 2) + 2 * (y >= 141)], name)
+    return ""
+
+
 def samples(lang=EN):
     lang = screen_language(lang)
     task = {EN: ("DBMS assignment", "Friday", "Prof. Rao"), HI: ("DBMS असाइनमेंट", "शुक्रवार", "Prof. Rao"),

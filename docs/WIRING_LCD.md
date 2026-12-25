@@ -50,6 +50,25 @@ even pins (2, 4, 6…) are the outer row along the board edge.
 Pin names differ a little between boards. If your board's labels don't match this table,
 **stop and send me a photo of the pin labels.**
 
+## Touch (optional)
+
+Baxi can use the touch layer: YES, NO and the four reasons work as buttons, and a touch anywhere else is **Talk**. It stays off until you
+run `touch_setup.py` on the Pi and touch four crosses. It refuses pins the LCD or the sensor uses.
+
+| LCD pin | Connect to Pi pin | Pi pin name |
+|---|---|---|
+| T_CLK | **Pin 40** | GPIO 21 |
+| T_CS | **Pin 12** | GPIO 18 |
+| T_DIN | **Pin 38** | GPIO 20 |
+| T_DO (or T_OUT) | **Pin 35** | GPIO 19 |
+| T_IRQ | **Pin 36** | GPIO 16 (not used yet) |
+
+```bash
+cd ~/baxi2 && ~/baxi-venv/bin/python touch_setup.py
+```
+
+No touch felt? `~/baxi-venv/bin/python find_wires.py` watches every free pin and shows where the wires really are. Turn it off with `--off`. **Code:** `pi/baxi/touch.py`, `screens.touched`, `tap` in `baxi_server.py`.
+
 ## Steps
 
 ### 1. Turn on SPI (one safe setting) — Pi powered on, nothing connected
