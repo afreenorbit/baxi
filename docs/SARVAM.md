@@ -4,6 +4,7 @@
 | --- | --- | --- | --- |
 | Hears you, detects the language | Speech to text | `saaras:v4` | ₹0.49 a minute |
 | Understands, plans, drafts, answers about documents | Chat | `sarvam-105b` | ₹10 in, ₹25 out, per million tokens |
+| **Starts the work by itself**: checks when you're free, searches the web, writes a first page, makes small steps, picks times | Managed Agents | `sarvam-105b` | The same |
 | Splits "learn graphs, buy milk and quiz tomorrow at 10" into separate requests | Chat with tool calling | `sarvam-105b` | The same |
 | Friendly talk | Chat | `sarvam-105b-conversations` | The same |
 | Speaks | Text to speech | `bulbul:v4-flash` | ₹2 per 1,000 characters |
@@ -14,10 +15,34 @@ These are pay-as-you-go prices without GST. Check https://docs.sarvam.ai/api/get
 relying on them. In test runs, one spoken conversation about a task came to roughly ₹0.60 to ₹1.80 by Baxi's own estimate,
 mostly for reading long emails aloud. Check your Sarvam dashboard for the real bill.
 
+## The Sarvam agent
+
+When you tell Baxi about bigger work or a form, it hands the job to one Sarvam Managed Agent (`pi/baxi/agent.py`):
+
+```
+Saaras hears you -> 105B understands -> AGENT -> Bulbul asks -> you say yes -> your calendar
+   or Document AI reads your page ----^    |
+                                           +-- reads the page, checks free times, searches the web,
+                                               writes a first page, makes small steps, picks times
+```
+
+- Baxi creates the agent in your Sarvam account the first time, names it "Baxi", and uses the same one afterwards. If its instructions change,
+  Baxi updates it.
+- The agent decides what to do and in what order. It has Sarvam's web search and five functions of Baxi's: `read_page`, `get_free_times`,
+  `save_first_page`, `save_steps`, `suggest_times`.
+- **It can't book, send or delete anything.** No such function exists. A time it picks is only a suggestion, until you say yes.
+- Baxi checks every answer: times must really be free and before the deadline, links must come from its own search, and the language must be yours.
+  A bad answer is sent back with the reason. After three it moves on, and Baxi fills the gap with ordinary questions to 105B.
+- It gets the task, the page you shared, and free times such as "Friday 3 PM to 9 PM". It never gets your name or your events.
+- Each conversation is deleted from Sarvam at the end.
+- In test runs it took 4 to 10 seconds and roughly ₹0.10 to ₹0.20 a task, by Baxi's estimate.
+
+The laptop page shows each step as it happens, under "Sarvam at work". If the agent can't be reached, Baxi still starts the task without it.
+
 ## Turn it on (spends credits)
 
 **On the laptop:** put `SARVAM_API_KEY=...` in `.env` in the main folder. Run `python check_sarvam.py` to test every
-product (about ₹1.30), or `python run_on_laptop.py --real` to use Baxi. Don't copy that `.env` anywhere public.
+product (about ₹1.50), or `python run_on_laptop.py --real` to use Baxi. Don't copy that `.env` anywhere public.
 
 **On the Pi:** put `SARVAM_API_KEY` and `BAXI_AI=sarvam` in `baxi2.env`, and restart. The laptop page then shows
 "Sarvam on" with the estimated spending so far that day.
@@ -38,7 +63,7 @@ Short repeated phrases are kept on the Pi and cost nothing the second time.
 - Days and times are read by fixed rules first (`dates.py`); the AI's answer is used only when they find nothing.
 - A notice's date is used only if it is really on the page, and Baxi reads it aloud first.
 - Text in a notice is treated as information, never as orders.
-- The AI has no way to send, book or approve anything.
+- The AI, the agent included, has no way to send, book or approve anything.
 
 The voices are set in `VOICES` in `pi/baxi/sarvam_ai.py`. Listen first:
 https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/voices

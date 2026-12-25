@@ -3,6 +3,7 @@
   transcribe   Saaras v4                 speech -> text, in whichever language was spoken
   ask          Sarvam 105B               plans, emails, dates: answers as checked JSON
   choose       Sarvam 105B tool calling  several requests in one sentence: which of Baxi's functions to use
+  run_agent    Managed Agents on 105B    starts a whole task by itself, in several steps (agent.py)
   chat         Sarvam 105B Conversations quick, friendly replies
   speak        Bulbul v4 Flash           text -> voice
   read_document  Document AI (Parse)     photo, PDF or Word file -> text
@@ -26,13 +27,17 @@ from . import sound
 STT_MODEL, THINK_MODEL, CHAT_MODEL, TTS_MODEL = "saaras:v4", "sarvam-105b", "sarvam-105b-conversations", "bulbul:v4-flash"
 VOICES = {"en-IN": "aparna_en_companion", "hi-IN": "suman_hi_companion", "kn-IN": "chaitra_kn_conversation"}
 STT_PER_MINUTE, TTS_PER_1000, PAGE = 0.49, 2.00, 0.50          # rupees
-CHAT_IN_PER_MILLION, CHAT_OUT_PER_MILLION, TRANSLATE_PER_1000 = 10, 25, 2.00
+CHAT_IN_PER_MILLION, CHAT_CACHED_PER_MILLION, CHAT_OUT_PER_MILLION, TRANSLATE_PER_1000 = 10, 0.25, 25, 2.00
 FINISHED = {"completed", "partially_completed", "failed", "rejected"}
 PAGES_PER_JOB, MAX_PAGES = 20, 60                              # Document AI takes 20 pages at a time
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 DOCUMENTS = {"image/jpeg": "page.jpg", "image/png": "page.png", "application/pdf": "page.pdf", WORD: "page.docx"}
 
 
+# What the laptop page shows while Sarvam works: product, what it did.
+SHOWN = {"saaras": ("Saaras v4", "heard you"), "bulbul": ("Bulbul v4", "spoke"), "document-ai": ("Document AI", "read your page"),
+         "sarvam-105b": ("Sarvam 105B", "worked out what to do"), "105b-conversations": ("Sarvam 105B", "talked with you"),
+         "translate": ("Sarvam Translate", "translated a message")}
 DECISIONS = {"understand", "calendar", "reason", "notice"}      # the same words should get the same answer
 
 
@@ -118,18 +123,24 @@ class SarvamAI:
                 raise SystemExit("There is no SARVAM_API_KEY. Put it in baxi_codes/.env (see pi/baxi.env.example)")
             client = Client(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=60)
         self.client = client
+        self.agent = None
+        self.on_use = lambda product: None                     # the assistant listens, to show Sarvam at work
 
-    def _call(self, product, estimate, fn):
+    def _call(self, product, estimate, fn, cost=None):
         """Checks the daily limit, makes the call, then records what it cost. The package retries busy errors twice."""
         day = self.today().isoformat()
         if self.store.spent(day) + estimate > self.settings.daily_rupees:
             raise OverBudget(f"daily limit of ₹{self.settings.daily_rupees:g} reached", "limit")
         try:
             result = fn()
+        except AIError:
+            raise
         except Exception as e:
             # Never print the request: it can hold private words. The type and code are enough.
             raise AIError(f"{product}: {type(e).__name__} {getattr(e, 'status_code', '')}".strip(), kind_of(e)) from e
-        self.store.add_spend(day, product, estimate)
+        self.store.add_spend(day, product, cost(result) if cost else estimate)
+        if product in SHOWN:
+            self.on_use(product)
         return result
 
     # ------------------------------------------------------------- hearing and speaking ---
@@ -203,6 +214,18 @@ class SarvamAI:
             if isinstance(args, dict):
                 out.append((call.function.name, args))
         return out
+
+    def run_agent(self, job, on_step):
+        """Lets the Sarvam agent start a task. The cost is worked out from the tokens it used, at 105B prices."""
+        if self.agent is None:
+            from .agent import SarvamAgent
+            self.agent = SarvamAgent(os.environ.get("SARVAM_API_KEY", ""))
+
+        def cost(used):
+            cached = used.get("cachedInputTokens") or 0
+            return (((used.get("inputTokens") or 0) - cached) * CHAT_IN_PER_MILLION + cached * CHAT_CACHED_PER_MILLION
+                    + (used.get("outputTokens") or 0) * CHAT_OUT_PER_MILLION) / 1e6
+        self._call("sarvam-agent", 1.0, lambda: self.agent.run(job, on_step), cost)
 
     def ask(self, job, system, user, schema, max_tokens=2500):
         """One JSON answer from Sarvam 105B that follows `schema`."""
