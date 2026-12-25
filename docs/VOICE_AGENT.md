@@ -181,7 +181,7 @@ Everything comes out of your Sarvam credits, where 1 credit is ₹1. Prices are 
 | `SARVAM_PHONE_CONNECTION` | The Connection ID |
 | `SARVAM_PHONE_NUMBER` | The number you rented, with +91 and no spaces |
 | `SARVAM_VOICE_VERSION` | The agent's newest **Committed** version, only the number, like `2`. Empty means 1 |
-| `BAXI_PHONE_AFREEN` | Afreen's own cell phone, like `+919876543210`. For Akshay it's `BAXI_PHONE_AKSHAY`, and so on |
+| `BAXI_PHONE_AFREEN`, `BAXI_PHONE_AKSHAY`, `BAXI_PHONE_ABHISHEK` | Whoever is testing adds their own cell phone after their name, like `+919876543210`. Baxi calls the person it sees. Leave the others empty |
 
 Only put in someone's number if they agreed to be called. Never commit `.env`.
 
