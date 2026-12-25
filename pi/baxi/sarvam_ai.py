@@ -2,6 +2,7 @@
 
   transcribe   Saaras v4                 speech -> text, in whichever language was spoken
   ask          Sarvam 105B               plans, emails, dates: answers as checked JSON
+  choose       Sarvam 105B tool calling  several requests in one sentence: which of Baxi's functions to use
   chat         Sarvam 105B Conversations quick, friendly replies
   speak        Bulbul v4 Flash           text -> voice
   read_document  Document AI (Parse)     photo, PDF or Word file -> text
@@ -178,11 +179,30 @@ class SarvamAI:
         return wav
 
     # ------------------------------------------------------------- thinking ---
-    def _think(self, product, messages, max_tokens, **options):
-        size = sum(len(m["content"]) for m in messages)
+    def _message(self, product, messages, max_tokens, **options):
+        size = sum(len(m["content"]) for m in messages) + len(json.dumps(options.get("tools", "")))
         estimate = size / 2 * CHAT_IN_PER_MILLION / 1e6 + max_tokens * CHAT_OUT_PER_MILLION / 1e6
         r = self._call(product, estimate, lambda: self.client.chat.completions_v2(messages=messages, max_tokens=max_tokens, **options))
-        return (r.choices[0].message.content or "").strip() if r.choices else ""
+        return r.choices[0].message if r.choices else None
+
+    def _think(self, product, messages, max_tokens, **options):
+        message = self._message(product, messages, max_tokens, **options)
+        return (message.content or "").strip() if message else ""
+
+    def choose(self, job, system, user, tools, max_tokens=1200):
+        """Which of our functions Sarvam 105B would call for this, in order: [(name, arguments)].
+        Nothing runs here: brain.py checks every answer, and the assistant decides what happens."""
+        message = self._message("sarvam-105b", [{"role": "system", "content": system}, {"role": "user", "content": user}], max_tokens,
+                                model=THINK_MODEL, tools=tools, tool_choice="auto", reasoning_effort="none", temperature=0)
+        out = []
+        for call in (message and message.tool_calls) or []:
+            try:
+                args = json.loads(call.function.arguments or "{}")
+            except ValueError:
+                continue
+            if isinstance(args, dict):
+                out.append((call.function.name, args))
+        return out
 
     def ask(self, job, system, user, schema, max_tokens=2500):
         """One JSON answer from Sarvam 105B that follows `schema`."""
