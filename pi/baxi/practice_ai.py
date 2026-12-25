@@ -45,6 +45,15 @@ class PracticeAI:
         if job in ("steps", "opening"):
             plan = self._plan(user.split("SAID:", 1)[-1].strip(), user)
             return plan["first_bit"] if job == "opening" else "\n".join(f"- {s['text']} | {s['minutes']}" for s in plan["steps"])
+        if job == "viva":                                  # about the practice document above
+            return ("Q: What topic is the report about?\nA: It is about database indexing.\nT: Database indexing\n"
+                    "Q: What should the report contain besides the text?\nA: A title page, two examples and a list of references.\nT: Parts of the report\n"
+                    "Q: What does a list of references tell the reader?\nA: Where the information came from.\nT: References")
+        if job == "viva_mark":                             # counts matching words, nothing more
+            answer, said = user.split("ANSWER:", 1)[1].split("SAID:", 1)
+            want = {w for w in words.tokens(answer) if len(w) > 3}
+            hit = len(want & set(words.tokens(said))) / max(1, len(want))
+            return ("RIGHT" if hit >= .6 else "PARTLY" if hit >= .25 else "WRONG") + f"\nPractice marking. The answer: {answer.strip()}"
         return "Practice answer: it asks for a report on database indexing with two examples."
 
     def _date(self, text):
@@ -88,6 +97,8 @@ class PracticeAI:
             out["intent"] = "hear_tasks"
         elif re.search(r"\b(forget|delete|remove) (this|that|the) (task|one)\b", low):
             out["intent"] = "forget_task"
+        elif re.search(r"\bviva\b|\b(ask|asking|test|quiz) (me|my)\b|\bquestions\b.*\b(document|pdf)\b", low):
+            out["intent"] = "viva"
         elif re.search(r"\b(my calendar|event|appointment)\b|^(move|shift)\b", low):
             out["intent"] = "calendar"
         elif re.search(r"\b(stuck|avoiding this)\b", low):

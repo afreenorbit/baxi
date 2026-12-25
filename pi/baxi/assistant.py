@@ -13,6 +13,7 @@ One Assistant is shared by the web server, the clock (tick) and the worker that 
   "I said the 26th, not today" -> confirm_move      (what Baxi has just booked, or an event they name)
   "forget this task" -> confirm_forget
   several things in one sentence -> confirm_events (only the calendar part needs a yes)
+  "take my viva" -> viva (3 questions from their document) -> confirm_viva (put the weak topic on today's list?)
   "I finished the report" -> ticked, for a moment, so that "no" puts it back
   ignored twice, a booked time missed, or "call me" -> ringing -> calling (a Sarvam Voice Agent) -> whatever they decided;
                   a new time still goes through confirm_slots
@@ -26,6 +27,7 @@ Safety rules, tested in tests/test_assistant.py:
 import datetime as dt
 import math
 import queue
+import random
 import re
 import threading
 from collections import deque
@@ -44,14 +46,14 @@ from .words import EN, say, say_clock, say_day, say_time
 # (days until it's due, hours without any work on it) -> Baxi asks what's in the way
 QUIET_RULE = ((1, 4), (3, 18), (7, 36), (10_000, 72))
 CONFIRMS = ("confirm_send", "confirm_book", "confirm_slots", "confirm_date", "confirm_dates", "confirm_add", "confirm_events", "confirm_move", "confirm_delete",
-            "confirm_forget")
+            "confirm_forget", "confirm_viva")
 # What the Sarvam agent did, for the laptop page. The next thing it's likely to do goes on Baxi's screen.
 DID = {"read_page": "read your assignment", "web_search": "searched the web", "save_first_page": "wrote your first page",
        "save_steps": "made small steps", "get_free_times": "checked when you're free", "suggest_times": "picked times to suggest"}
 NEXT = {"read_page": "web_search", "web_search": "save_first_page", "save_first_page": "save_steps", "save_steps": "suggest_times"}
 CALL_GAP = 3 * 3600                    # seconds before Baxi calls about the same task again by itself
 MISSED = (5, 45)                       # minutes after a booked time began: nothing started, so Baxi calls
-PRIVATE = ("call", "clock", "reminder", "today", "doing", "paused", "drift")      # screens only their owner may see
+PRIVATE = ("call", "clock", "reminder", "today", "doing", "paused", "drift", "viva")      # screens only their owner may see
 FOCUS = ("code", "write", "read", "learn", "meeting")                    # Baxi doesn't interrupt these with a task
 
 
@@ -403,6 +405,10 @@ class Assistant:
                 lang = self.ctx["lang"]
                 self._idle()
                 self._announce("not_sent", lang)
+            elif self.mode == "viva" and now > self.until:
+                lang = self.ctx["lang"]
+                self._idle()
+                self._announce("viva_stopped", lang)
             elif self.mode not in ("idle", "working") and self.until and now > self.until:
                 self._idle()
             elif self.mode == "idle" and self.alone() and not self.outbox and not self.reading_day and self.current_screen()["kind"] not in ("done", "today"):
@@ -704,7 +710,7 @@ class Assistant:
             task = self.store.task(task_id) if task_id else next(iter(self._tasks_in_order()), None) if self.alone() else None
             if not task or task["person"] != self.person or task["status"] != "open" or not self.store.next_step(task["id"]):
                 return False
-            if self.mode in (*CONFIRMS, "working", "ringing", "calling") or not self._can_call():
+            if self.mode in (*CONFIRMS, "working", "viva", "ringing", "calling") or not self._can_call():
                 return False
             self._ring(task, task["language"] or self.lang())
             return True
@@ -1310,6 +1316,87 @@ class Assistant:
         line.text = self.brain.about_document(doc, text, lang)
         return line
 
+    # ------------------------------------------------------------- a viva from their document ---
+    def _viva(self, text, lang):
+        doc = self.documents.get(self.person)
+        if not doc:
+            return self._line("doc_reading" if self.busy.get(self.person) == "reading" else "viva_no_doc", lang)
+        asked = doc.setdefault("asked", [])                # so a second viva brings new questions
+        questions = self.brain.viva(doc, text, asked, lang, words.how_many(text))
+        if not questions:
+            print("Viva: Sarvam's answer had no questions Baxi could use")
+            return self._line("viva_failed", lang, "sad")
+        asked += [x["q"] for x in questions if x["q"] not in asked]
+        self.store.log(self.person, "viva")
+        self._idle()                                       # a question about the page's dates is asked again after the viva
+        self._set("viva", self.s.viva_wait, lang=lang, questions=questions, marks=[])
+        return self._viva_ask(say("viva_start", lang, n=len(questions)), "happy")
+
+    def _viva_ask(self, before="", emotion="neutral"):
+        """Asks the next question, after anything there is to say about the last one."""
+        c = self.ctx
+        n, total, question = len(c["marks"]) + 1, len(c["questions"]), c["questions"][len(c["marks"])]["q"]
+        self.until = self.clock() + self.s.viva_wait
+        self._show({"kind": "viva", "n": n, "total": total, "question": question})
+        line = self._line("viva_question", c["lang"], emotion, n=n, items=question)
+        line.text = f"{before} {line.text}".strip()
+        return line
+
+    def _viva_answer(self, text):
+        """Their answer to a viva question. It stays in the language the viva began in."""
+        c = self.ctx
+        lang, question = c["lang"], c["questions"][len(c["marks"])]
+        self.until = self.clock() + self.s.viva_wait       # if the AI fails, the same question still waits
+        if words.forgets_document(text):
+            self._idle()
+            del self.documents[self.person]
+            return self._line("doc_forgot", lang)
+        if words.stops_viva(text):
+            self._idle()
+            return self._line("viva_stopped", lang)
+        if words.asks_again(text):
+            return self._viva_ask()
+        if words.dont_know(text):
+            mark, told = "wrong", f"{say('viva_skip', lang)} {say('viva_answer', lang, summary=question['a'])}"
+        else:
+            mark, note = self.brain.mark(question, text, lang)
+            told = f"{say('viva_' + mark, lang)} {note or say('viva_answer', lang, summary=question['a'])}"
+        c["marks"].append(mark)
+        if len(c["marks"]) < len(c["questions"]):
+            return self._viva_ask(told, "happy" if mark == "right" else "neutral")
+        return self._viva_end(told, lang)
+
+    def _viva_end(self, told, lang):
+        """The score, and an offer to put the weakest topic on today's list. Only a clear yes adds it."""
+        c = self.ctx
+        marks, total, shown = c["marks"], len(c["marks"]), screen_language(lang)
+        right, half = marks.count("right"), marks.count("partly")
+        if right == total:
+            self._idle()
+            self._show({"kind": "done", "text": words.label("score", shown, done=right, total=total)}, 12)
+            line = self._line("viva_perfect", lang, "love", n=total)
+            line.text = f"{told} {line.text}"
+            return line
+        topic = c["questions"][marks.index("wrong" if "wrong" in marks else "partly")]["topic"]
+        title = words.label("revise", lang, title=topic)
+        self._set("confirm_viva", self.s.confirm_wait, lang=lang, title=title, topic=topic)
+        self._show({"kind": "confirm", "question": words.label("revise_today", shown, title=topic if can_draw(topic) else "this")})
+        line = self._line("viva_ask_add", lang, "happy" if right else "neutral", title=topic)
+        score = say("viva_score", lang, done=right, total=total) + (" " + say("viva_half", lang, n=half) if half else "")
+        line.text = f"{told} {score} {line.text}"
+        return line
+
+    def _viva_add(self, lang):
+        """After a clear yes: one small thing to learn today. No AI is needed for its step."""
+        title, topic = self.ctx["title"], self.ctx["topic"]
+        self._idle()
+        task_id = self.store.add_task(self.person, title, "learn", topic, "", self.today().isoformat(), lang)
+        self.store.set_steps(task_id, [{"text": say("viva_step", lang, title=topic), "minutes": self.s.session_minutes}])
+        self.store.update(task_id, prep="ready")
+        self.store.log(self.person, "added", task_id)
+        self._show_board(12)
+        return self._line("viva_added", lang, "happy", title=title)
+
     def _forget_task(self, lang):
         task = self.store.task(self.ctx["task_id"])
         self._idle()
@@ -1354,6 +1441,19 @@ class Assistant:
 
     def _respond(self, text, lang):
         mode, c = self.mode, self.ctx
+        if mode == "viva":
+            return self._viva_answer(text)
+        if (mode not in (*CONFIRMS, "working") or mode in ("confirm_date", "confirm_dates")) and not dates.names_a_day(text) and (
+                words.wants_viva(text) or (mode in ("confirm_date", "confirm_dates") and words.maybe_viva(text))):
+            return self._viva(text, lang)
+        if mode == "confirm_viva":
+            said = words.answer(text, strict=True, doing="add")
+            if said == "yes":
+                return self._viva_add(lang)
+            if said in ("no", "later"):
+                self._idle()
+                return self._line("viva_not_added", lang)
+            return self._line("say_yes_no", lang)
         if mode == "confirm_send":
             said = words.answer(text, strict=True)
             if said == "yes":
@@ -1556,13 +1656,13 @@ class Assistant:
         if doc and words.forgets_document(text):
             del self.documents[self.person]
             return self._line("doc_forgot", lang)
-        if words.mentions_document(text) and (doc or self.busy.get(self.person) == "reading" or words.asks_received(text)):
+        if words.mentions_document(text) and not words.maybe_viva(text) and (doc or self.busy.get(self.person) == "reading" or words.asks_received(text)):
             return self._document(text, lang)              # so the AI can't deny having a file it has read
         if self._recent() and words.corrects(text):        # "I said the 26th": they mean what Baxi has just booked
             moves = self.brain.moves(text, lang, self._recent())
             if moves:
                 return self._move(text, "", lang, moves)
-        if words.several(text):
+        if words.several(text) and not (doc and words.maybe_viva(text)):       # "another viva, five questions" isn't a list of things to do
             line = self._several(text, lang)
             if line:
                 return line
@@ -1575,6 +1675,10 @@ class Assistant:
         current = current or max(tasks, key=lambda t: t["id"], default=None)
         r = self.brain.understand(text, lang, current["title"] if current else "", f"{doc['name']}: {doc['summary']}" if doc else "")
         intent = r["intent"]
+        if intent == "viva" and words.is_question(text) and not words.maybe_viva(text):
+            intent = "document" if doc else "chat"         # "who won the final?" is theirs to ask, not Baxi's
+        if intent == "viva":
+            return self._viva(text, lang)
         if intent == "chat" and words.corrects(text) and (dates.names_a_day(text) or dates.mentions_time(text)) and self.calendars.get(self.person):
             return self._line("move_which", lang)          # never let a friendly reply claim that something was changed
         if intent == "new_task":
@@ -1798,6 +1902,9 @@ class Assistant:
                 left = self.ctx.get("paused", self.ctx["ends"] - self.clock())
                 out["session"] = {"left": max(0, round(left)), "paused": "paused" in self.ctx,
                                   "step": next((s["text"] for s in self.store.steps(self.ctx["task_id"]) if s["id"] == self.ctx["step_id"]), "")}
+            if self.mode == "viva":
+                c = self.ctx
+                out["viva"] = {"n": len(c["marks"]) + 1, "total": len(c["questions"]), "question": c["questions"][len(c["marks"])]["q"], "marks": c["marks"]}
             doc = self.documents.get(self.person)
             if doc:
                 out["document"] = {k: doc[k] for k in ("name", "pages", "points", "summary")}

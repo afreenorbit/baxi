@@ -1,7 +1,7 @@
 """Tests every Sarvam product Baxi uses, for real, with the key in .env. Costs about two rupees.
 
     python check_sarvam.py              all of them
-    python check_sarvam.py translate    only one: voice, understand, notice, chat, document, translate, agent
+    python check_sarvam.py translate    only one: voice, understand, notice, chat, document, viva, translate, agent
 
 It uses the same code as Baxi, stops at 5 rupees, and never prints the key.
 """
@@ -77,6 +77,12 @@ def main(only=()):
             answer = brain.about_document({"name": "notice.jpg", "text": text}, "How many examples do I need?", EN)
             return r["deadline"] == due and "two" in (answer + text).lower(), f"read {len(text)} letters, due {r['deadline']}. Asked about it: {answer}"
 
+        def viva():
+            page = "Composting turns kitchen waste into manure. Sikkim became fully organic in 2016. Sorting wet and dry waste at home makes composting possible."
+            q = brain.viva({"name": "notes.pdf", "text": page}, "Take my viva", [], HI)
+            good, bad = brain.mark(q[0], q[0]["a"], HI), brain.mark(q[0], "मुझे लगता है यह क्रिकेट के बारे में है", HI)
+            return len(q) == 3 and good[0] == "right" and bad[0] == "wrong", f"{' / '.join(x['q'] for x in q)}. Marked {good[0]}, then {bad[0]}: {bad[1]}"
+
         def translate():
             text = ai.translate("Your calendar event was changed. Please try again.", HI)
             return any("\u0900" <= c <= "\u097f" for c in text), text
@@ -93,7 +99,7 @@ def main(only=()):
         jobs = {"Bulbul + Saaras, English": ("voice", lambda: voice(EN)), "Bulbul + Saaras, Hindi": ("voice", lambda: voice(HI)),
                 "Bulbul + Saaras, Kannada": ("voice", lambda: voice(KN)), "Sarvam 105B, task and plan": ("understand", understand),
                 "Sarvam 105B, notice": ("notice", notice), "Sarvam 105B Conversations": ("chat", chat),
-                "Document AI": ("document", document), "Translate": ("translate", translate),
+                "Document AI": ("document", document), "Sarvam 105B, viva": ("viva", viva), "Translate": ("translate", translate),
                 "Sarvam agent": ("agent", agent)}
         jobs = {name: job for name, (key, job) in jobs.items() if not only or key in only}
 

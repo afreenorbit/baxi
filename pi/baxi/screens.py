@@ -268,6 +268,10 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
         block(d, label("paused", lang) if kind == "paused" else label("still_on", lang, title=title), 104, 30, 2)
         secs = math.ceil(max(0, screen["left"]))
         write(d, (W / 2, 220), f"{secs // 60}:{secs % 60:02d}", 26, GREY)
+    elif kind == "viva":                   # the question, big enough to read from a chair
+        eyes(img, "neutral", state, openness, look, t, (W / 2, 32), 0.32, mine)
+        write(d, (W / 2, 82), label("question", lang, n=screen["n"], total=screen["total"]), 20, mine)
+        block(d, screen["question"] if can_draw(screen["question"]) else "Listen to the question", 88, 26, 5)
     elif kind == "reminder":               # an event is about to start, with the minutes left
         minutes = max(0, math.ceil(screen["left"] / 60))
         eyes(img, "surprised", "idle", openness, look, t, (W / 2, 40), 0.36, mine)
@@ -302,6 +306,9 @@ def samples(lang=EN):
         "11_paused": {"kind": "paused", "title": task[0], "left": 312},
         "12_drift": {"kind": "drift", "title": task[0], "left": 312},
         "14_call": {"kind": "call", "ringing": True, "title": task[0]},
+        "15_viva": {"kind": "viva", "n": 1, "total": 3, "question": {
+            EN: "Why does a B+ tree keep all its records in the leaves?", HI: "B+ tree में सारे records leaves में क्यों होते हैं?",
+            KN: "B+ tree ಯಲ್ಲಿ ಎಲ್ಲಾ records leaves ನಲ್ಲಿ ಏಕೆ ಇರುತ್ತವೆ?"}[lang]},
     }
 
 

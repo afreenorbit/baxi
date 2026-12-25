@@ -7,6 +7,7 @@ Rules kept here:
   rules in dates.py can read win over the AI's answer.
 """
 import datetime as dt
+import random
 import re
 from concurrent.futures import ThreadPoolExecutor
 
@@ -102,6 +103,28 @@ def invented(text, source):
     return any(m[0].casefold().split()[-1] not in known for m in CLAIMS.finditer(text))
 
 
+_TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_ONES = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
+                                    "nineteen".split())}
+
+
+def spoken_numbers(text):
+    """The numbers under a hundred said in words: "ninety-seven" is 97, because speech is written down like that."""
+    t, out = words.tokens(text), set()
+    for i, w in enumerate(t):
+        if w in _TENS:
+            out |= {_TENS[w], _TENS[w] + (_ONES.get(t[i + 1], 0) if i + 1 < len(t) and _ONES.get(t[i + 1], 10) < 10 else 0)}
+        elif w in _ONES:
+            out.add(_ONES[w])
+    return out
+
+
+def made_up_numbers(text, source):
+    """True if it has a number that isn't in the source. Small counts, such as "three kinds", are fine."""
+    numbers = lambda t: {int(n) for n in re.findall(r"\d+", re.sub(r"(?<=\d),(?=\d)", "", t))} | spoken_numbers(t)
+    return bool({n for n in numbers(text) if n > 9} - numbers(source))
+
+
 def tool(name, description, **props):
     return {"type": "function", "function": {"name": name, "description": description, "parameters": obj(**props)}}
 
@@ -152,7 +175,7 @@ class Brain:
 
     def understand(self, said, lang, current="", document="", calendar=False):
         kinds = ["email", "time", "work"]
-        intents = ["new_task", "hear_tasks", "start", "stuck", "change_date", "forget_task", "document", "calendar", "chat"]
+        intents = ["new_task", "hear_tasks", "start", "stuck", "change_date", "forget_task", "viva", "document", "calendar", "chat"]
         r = self.ai.ask("understand", self._system(
             "Work out what the person wants from what they SAID. CURRENT TASK is only background. Choose one intent.\n"
             "new_task: they mention something they have to do, even if they don't want to; or they want free time found for something. "
@@ -165,7 +188,9 @@ class Brain:
             "forget_task: they want a task removed.\n"
             "calendar: look up, move or delete something on their calendar, or put something on it. Also when they say to add something on a "
             "day: \"add gym tomorrow\", \"add a submission on the 29th\", \"move the dentist to Monday\".\n"
-            "document: a question about the DOCUMENT.\n"
+            "viva: they want Baxi to ask THEM questions, quiz them, test what they know or take their viva: \"ask me something from this PDF\", "
+            "\"let's do a viva\", \"मुझसे कुछ पूछो\". Not when they ask a question themselves, or only mention a viva they have on some day.\n"
+            "document: they ask a question about the DOCUMENT or its subject.\n"
             "chat: everything else: greetings, thanks, feelings, water they drank, questions.\n"
             "kind: email = they must write to someone; time = they want free time found or booked, like \"find me time to study\"; work = everything else.\n"
             "title: what they SAID they must do, never the CURRENT TASK: a short noun phrase of at most 5 words, such as DBMS assignment.\n"
@@ -311,8 +336,70 @@ class Brain:
     def about_document(self, document, question, lang):
         return clip(re.sub(r"\s+", " ", re.sub(r"[*#_`]+", "", self.ai.write("document", (
             f"{BASE}You are Baxi. The person shared this document and you have read it. Answer in {LANGUAGE_NAMES[lang]}, to be spoken aloud: "
-            "at most five short sentences, no lists or symbols. Use only what is in the document; if the answer isn't there, say so.\n"
+            "at most three short sentences, no lists or symbols. Use only what is in the document; if the answer isn't there, say so in one sentence. "
+            "Keep each fact exactly as the document has it: never carry a detail over from one event, team or person to another. "
+            "Answer straight away and stop when you have answered: no greeting, offer or closing words.\n"
             f"FILE: {document['name']}\nPAGE:\n{document['text'][:DOCUMENT_CHARS]}"), f"SAID: {question[:1000]}"))), 1200)
+
+    # ------------------------------------------------------------- a viva ---
+    def viva(self, document, said, asked, lang, n=3):
+        """Up to n questions from their document: [{q, a, topic}]. The answers are written now, so marking doesn't need the whole document again."""
+        job = (f"Take a short, friendly viva to help a student revise the document they shared. Write exactly {n} questions an examiner could ask aloud "
+               "about its main ideas, the easiest first. Each must be answerable in one or two spoken sentences, with a fact this document states outright: never "
+               "something that has to be worked out. Each about a different fact, and no question may give away another's answer. No yes-or-no "
+               "questions, and nothing about page numbers, authors, colleges or when it was written. If they SAID which part they want, ask only about "
+               "that. Don't repeat a question from ASKED.\nFor each question write three lines and nothing else:\n"
+               "Q: the question, under 25 words\nA: the correct answer from the document, under 40 words\nT: its topic, at most 4 words\n"
+               "Keep the letters Q:, A: and T: exactly like that, without markup. If the document already has questions in it, don't copy them: ask your own.")
+        page, best, old = document["text"][:DOCUMENT_CHARS], [], []
+        # A different corner of the document each time, so no two vivas are alike.
+        lines = [x for x in LINES.split(page) if len(x.split()) >= 6 and "?" not in x]
+        about = " / ".join(clip(x, 160) for x in random.sample(lines, min(n, len(lines))))
+        for _ in range(3):
+            text = self.ai.write("viva", f"{self._system(job, lang, calendar=False)}\nFILE: {document['name']}\nPAGE:\n{page}",
+                                 f"ASKED: {' / '.join([*asked, *(x['q'] for x in best)][-20:]) or 'nothing yet'}\nUNLESS THEY SAID WHICH PART, ASK ABOUT THESE: {about or 'anything'}\nSAID: {said[:300]}", 250 * n)
+            good = [x for x in self._questions(text) if not made_up_numbers(f"{x['q']} {x['a']}", page)]
+            have = {x["q"] for x in best} | set(asked)
+            best, old = (best + [x for x in good if x["q"] not in have])[:n], old or good[:n]
+            if len(best) == n:
+                break
+        return best or old                                 # a short page runs out of new questions
+
+    @staticmethod
+    def _questions(text):
+        out, item = [], {}
+        for line in re.sub(r"[*#_`]+", "", text).splitlines():
+            m = re.match(r"\s*(?:\d+[.)]\s*)?([QAT])\s*\d*\s*[:.)]\s*(.+)", line)
+            if not m:
+                continue
+            if m[1] == "Q":
+                item = {"topic": ""}
+                out.append(item)
+            item[{"Q": "q", "A": "a", "T": "topic"}[m[1]]] = clip(m[2], 300)
+        good = [x for x in out if x.get("q") and x.get("a") and "[" not in x["q"] + x["a"]]
+        return [{**x, "topic": short(x["topic"], 4) or short(x["q"], 5)} for x in good]
+
+    def mark(self, question, said, lang):
+        """("right", "partly" or "wrong", what to tell them). Judged only against the answer from their document."""
+        job = ("A student is practising for a viva. Compare the meaning of what they SAID with the ANSWER. Their words came through speech recognition and "
+               "may mix languages, so ignore spelling, grammar and oddly written words.\n"
+               "First line: one English word, judging only what the QUESTION asks for. RIGHT if they said it, even in few words. PARTLY if some of it is right "
+               "but something asked for is missing, or a detail they gave, such as a number, a year or a name, is not the one in the ANSWER. WRONG only if "
+               "nothing they said is right.\n"
+               "Second line: what you say to the student's face, one or two short sentences. Always call them \"you\", never \"they\" or \"the student\". "
+               "For RIGHT, just the fact itself, such as: Yes, it was Sikkim. Otherwise, what you had right, if anything, and then the correct fact. "
+               "Use only the ANSWER. Don't talk about marking or main ideas, don't mention small slips of speech, don't ask anything, and don't repeat the "
+               "word from the first line.")
+        for _ in range(2):
+            text = re.sub(r"[*#_`]+", "", self.ai.write("viva_mark", self._system(job, lang, calendar=False),
+                                                        f"QUESTION: {question['q']}\nANSWER: {question['a']}\nSAID: {said[:1000]}", 250)).strip()
+            m = re.match(r"\W*(RIGHT|PARTLY|WRONG)\b\W*", text, re.I)
+            if m:
+                note = clip(re.sub(r"\s+", " ", text[m.end():]), 400)
+                if made_up_numbers(note, f"{question['q']} {question['a']} {said}"):
+                    note = ""
+                return m[1].lower(), note
+        raise AIError("viva: unclear marking")
 
     # ------------------------------------------------------------- doing the first bit ---
     def plan(self, task, lang):
@@ -434,8 +521,12 @@ class Brain:
                     deadline, clock = guess, dates.read_time(line, r.get("time"))
                     break
         texts = lambda key, n, size: [clip(x, size) for x in (r.get(key) or [])[:n] if clip(x, size)]
-        return {"title": clip(r.get("title"), 40) or "form", "summary": clip(r.get("summary"), 600), "deadline": deadline,
-                "time": clock if deadline else None, "needs": texts("needs", 8, 100), "points": texts("points", 6, 240),
+        points = [x for x in texts("points", 6, 240) if not made_up_numbers(x, page)]          # "2006" for 2026 must not be shown or read out
+        summary = clip(r.get("summary"), 600)
+        if not r.get("is_task") and made_up_numbers(summary, page):
+            summary = " ".join(x for x in re.split(r"(?<=[.!?।])\s+", summary) if not made_up_numbers(x, page)) or " ".join(points[:2])
+        return {"title": clip(r.get("title"), 40) or "form", "summary": summary, "deadline": deadline,
+                "time": clock if deadline else None, "needs": texts("needs", 8, 100), "points": points,
                 "is_form": bool(r.get("is_form")), "is_task": bool(r.get("is_task")) or bool(r.get("is_form"))}
 
     def all_dates(self, page, lang):

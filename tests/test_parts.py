@@ -26,7 +26,7 @@ def test_all_screens_draw_and_differ():
     pictures = {n: np.asarray(screens.render(s, t=1.0)) for n, s in screens.samples().items()}
     for name, p in pictures.items():
         assert p.shape == (240, 320, 3) and p.max() > 100, name
-    assert len({p.tobytes() for p in pictures.values()}) == len(pictures) == 14
+    assert len({p.tobytes() for p in pictures.values()}) == len(pictures) == 15
 
 
 @pytest.mark.parametrize("kind", ["greeting", "confirm"])

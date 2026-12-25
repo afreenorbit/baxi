@@ -127,6 +127,20 @@ def test_baxi_does_not_doze_while_it_sees_someone():
 QUESTION = {"kind": "viva", "n": 1, "total": 3, "question": "Who won the final, and by how much?"}
 
 
+def test_a_viva_question_is_shown_only_while_it_is_your_turn(lcd):
+    from baxi import screens
+    d = Display(lambda: dict(QUESTION), lcd)
+    text = lambda: np.asarray(d.frame)[130:200].max(axis=2) > 200       # where the words are, and the eyes are not
+    d.next_blink = d.clock() + 60
+    for state, words_shown in (("idle", True), ("listening", True), ("thinking", False), ("speaking", False), ("idle", True)):
+        d.set_state(state, 9)
+        d.look = d.target = [0.0, 0.0]
+        d.step()
+        white = (np.asarray(d.frame).min(axis=2) > 200).sum()
+        assert (white > 100) == words_shown, state                      # only words are white; the eyes have a colour
+    assert screens.render(dict(QUESTION)) is not None and text() is not None
+
+
 def test_stopping_leaves_sleeping_eyes_and_no_old_timer(lcd):
     d = Display(lambda: {"kind": "countdown", "left": 271, "total": 300}, lcd)
     d.start()
