@@ -19,6 +19,7 @@ import io
 import json
 import os
 import re
+import unicodedata
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -43,6 +44,9 @@ SHOWN = {"saaras": ("Saaras v4", "heard you"), "bulbul": ("Bulbul v4", "spoke"),
 DECISIONS = {"after_call", "understand", "calendar", "reason", "notice"}      # the same words should get the same answer
 
 
+STEADY = {"document": 0, "viva_mark": 0, "viva": 0.6}           # facts and marks must not wander; viva questions should
+
+
 class AIError(Exception):
     """Something Baxi can apologise for and carry on. kind: key, credits, busy, offline, limit, locked or bad."""
 
@@ -60,6 +64,25 @@ def kind_of(error):
     if code is None:
         return "offline" if "Timeout" in type(error).__name__ or "Connect" in type(error).__name__ or isinstance(error, OSError) else "bad"
     return "key" if code in (401, 403) else "credits" if code == 402 else "busy" if code == 429 or code >= 500 else "bad"
+
+
+def refusal(error):
+    """Sarvam's own reason for a 400, such as "Audio duration exceeds the maximum limit". It never repeats what was said."""
+    body = getattr(error, "body", None)
+    reason = body.get("error") or body.get("detail") if isinstance(body, dict) else None
+    reason = reason.get("message") if isinstance(reason, dict) else reason
+    return " ".join(str(reason or "no reason given").split())[:160]
+
+
+def hint_words(terms):
+    """Names and titles that help Saaras: letters, digits and simple marks only, each once, within Sarvam's limits (50 of 64 letters)."""
+    out = {}
+    for term in terms:
+        kept = "".join(c if unicodedata.category(c)[0] in "LMN" or c in ".+#&'-" else " " for c in str(term or ""))
+        kept = " ".join(kept.split())[:64].strip()
+        if any(c.isalnum() for c in kept):
+            out.setdefault(kept.casefold(), kept)
+    return list(out.values())[:50]
 
 
 def split_pdf(data):
@@ -126,6 +149,7 @@ class SarvamAI:
             client = Client(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=60)
         self.client = client
         self.agent = None
+        self.bad_hints = None                                  # hint words that Saaras refused
         self.on_use = lambda product: None                     # the assistant listens, to show Sarvam at work
 
     def _call(self, product, estimate, fn, cost=None):
@@ -139,7 +163,9 @@ class SarvamAI:
             raise
         except Exception as e:
             # Never print the request: it can hold private words. The type and code are enough.
-            raise AIError(f"{product}: {type(e).__name__} {getattr(e, 'status_code', '')}".strip(), kind_of(e)) from e
+            code = getattr(e, "status_code", "")
+            refused = product == "saaras" and code == 400
+            raise AIError(f"{product}: {type(e).__name__} {code}{': ' + refusal(e) if refused else ''}".strip(), "refused" if refused else kind_of(e)) from e
         self.store.add_spend(day, product, cost(result) if cost else estimate)
         if product in SHOWN:
             self.on_use(product)
@@ -162,12 +188,21 @@ class SarvamAI:
         return text, known[0] if known else usual
 
     def _hear(self, wav, keyterms, lang):
-        extra = {"keyterms": [k[:64] for k in keyterms if k][:50]} if keyterms else {}
+        hints = hint_words(keyterms)
         words, langs = [], set()
         for clip in sound.split(wav):
-            r = self._call("saaras", sound.seconds(clip) / 60 * STT_PER_MINUTE,
-                           lambda: self.client.speech_to_text.transcribe(
-                               file=("speech.wav", clip, "audio/wav"), model=STT_MODEL, mode="codemix", language_code=lang, **extra))
+            def ask(**extra):
+                return self._call("saaras", sound.seconds(clip) / 60 * STT_PER_MINUTE,
+                                  lambda: self.client.speech_to_text.transcribe(
+                                      file=("speech.wav", clip, "audio/wav"), model=STT_MODEL, mode="codemix", language_code=lang, **extra))
+            try:
+                r = ask(**({"keyterms": hints} if hints and hints != self.bad_hints else {}))
+            except AIError as e:
+                if e.kind != "refused" or not hints or hints == self.bad_hints:
+                    raise
+                print("Sarvam refused", e, "- trying without the hint words")
+                r = ask()                                  # the hints only help; hearing them matters more
+                self.bad_hints = hints                     # that was the reason, so don't send these again
             words.append((r.transcript or "").strip())
             if getattr(r, "language_code", None):
                 langs.add(r.language_code)
@@ -250,7 +285,8 @@ class SarvamAI:
         """A plain-text answer from Sarvam 105B, for questions about a document."""
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for _ in range(2):
-            text = self._think("sarvam-105b", messages, max_tokens, model=THINK_MODEL, reasoning_effort="none", temperature=0.3)
+            text = self._think("sarvam-105b", messages, max_tokens, model=THINK_MODEL, reasoning_effort="none",
+                               temperature=STEADY.get(job, 0.3))
             if text:
                 return text
         raise AIError(f"sarvam-105b: empty answer for {job}")

@@ -1,5 +1,6 @@
 """Small jobs on WAV recordings: make quiet speech louder, cut long ones, join pieces."""
 import io
+import math
 import wave
 
 import numpy as np
@@ -43,9 +44,10 @@ def louder(wav):
 def split(wav, longest=28):
     """Pieces of at most `longest` seconds, because Saaras takes up to 30 seconds at a time."""
     channels, width, rate, frames = _open(wav)
-    size = longest * rate * width * channels
-    if channels != 1 or width != 2 or len(frames) <= size:
+    if channels != 1 or width != 2 or len(frames) <= longest * rate * width:
         return [wav]
+    samples = len(frames) // width                         # equal pieces, so the last one is never a useless scrap
+    size = math.ceil(samples / math.ceil(samples / (longest * rate))) * width
     return [pack(frames[i:i + size], rate) for i in range(0, len(frames), size)]
 
 

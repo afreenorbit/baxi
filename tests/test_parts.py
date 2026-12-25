@@ -278,13 +278,46 @@ def test_sarvam_errors_and_daily_limit(tmp_path):
     assert len(seen) == count                   # blocked before calling
 
 
+def test_words_are_still_heard_when_saaras_refuses_the_hints(tmp_path, capsys):
+    from sarvamai import SarvamAI as Client
+    seen = []
+
+    def handler(request):
+        body = request.read()
+        seen.append(b"Baxi" in body)                       # the package sends an empty "null" when there are none
+        if b"Odd title" in body:
+            return httpx.Response(400, json={"error": {"message": "'keyterms' must be a valid JSON array of strings.", "code": "invalid_request_error"}})
+        return httpx.Response(200, json={"request_id": "1", "transcript": "hello", "language_code": "en-IN"})
+    client = Client(api_subscription_key="test", httpx_client=httpx.Client(transport=httpx.MockTransport(handler)))
+    ai = SarvamAI(Store(tmp_path / "s.db"), Settings(data_dir=tmp_path, daily_rupees=20), lambda: DAY, client)
+    assert ai.transcribe(tone(), ["Baxi", "Odd title"]) == ("hello", "en-IN") and seen == [True, False]
+    assert "must be a valid JSON array" in capsys.readouterr().out
+    assert ai.transcribe(tone(), ["Baxi", "Odd title"])[0] == "hello" and seen[2:] == [False]      # not tried twice
+    assert ai.transcribe(tone(), ["Baxi", "Lab report"])[0] == "hello" and seen[3:] == [True]
+
+
+def test_a_refusal_that_is_not_about_the_hints_is_reported(tmp_path):
+    ai, seen, _ = sarvam(tmp_path, {"/speech-to-text": 400})
+    with pytest.raises(AIError) as e:
+        ai.transcribe(tone(), ["Baxi"])
+    assert e.value.kind == "refused" and len(seen) == 2
+
+
+def test_hint_words_are_clean_and_within_the_limits():
+    from baxi.sarvam_ai import hint_words
+    assert hint_words(["Baxi", "baxi", "", None, "  ", "—", 'Say "yes",\nok?', "दोहराना: खेती", "Akshay's lab"]) == ["Baxi", "Say yes ok", "दोहराना खेती", "Akshay's lab"]
+    many = hint_words([f"{i} " + "x" * 90 for i in range(80)])
+    assert len(many) == 50 and max(map(len, many)) <= 64
+
+
 def test_silence_is_free_and_never_heard_as_words(tmp_path):
     ai, seen, _ = sarvam(tmp_path, {})
     assert ai.transcribe(silence(3)) == ("", None) and seen == []
 
 
 def test_long_speech_is_cut_and_quiet_speech_made_louder():
-    assert [round(seconds(x)) for x in split(tone(65))] == [28, 28, 9]
+    assert [round(seconds(x), 1) for x in split(tone(65))] == [21.7, 21.7, 21.7]
+    assert min(seconds(x) for x in split(tone(28.1))) > 14          # never a scrap too short to hear
     samples = np.frombuffer(louder(tone(level=1000))[44:], np.int16)
     assert 15000 < samples.max() <= 26001
     assert louder(tone(length=.1)) is None
