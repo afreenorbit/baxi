@@ -331,8 +331,10 @@ def test_no_task_is_offered_while_google_is_still_answering(robot):
         robot.t += 1
         robot.a.seen(["Afreen"], 0)
         robot.a.tick()
-    assert robot.a.mode == "idle" and robot.said() == ""
+    said = robot.said()
+    assert robot.a.mode == "idle" and "Good morning" in said and "report" not in said
     robot.work()
+    robot.sit("Afreen", seconds=1)
     assert "Lab quiz" in robot.said()
 
 
@@ -341,7 +343,7 @@ def test_a_calendar_that_fails_does_not_stop_baxi(robot):
         raise TimeoutError
     robot.calendar.find_day = broken
     robot.sit("Afreen")
-    assert "Hi Afreen" in robot.said()
+    assert "Good morning, Afreen" in robot.hello
 
 
 def test_every_date_in_a_page_goes_on_the_calendar_after_one_yes(robot):
@@ -575,3 +577,126 @@ def test_every_day_in_a_sentence_is_found(said, days):
 def test_replies_that_claim_a_change_are_caught(reply, yes):
     from baxi import words
     assert words.claims_a_change(reply) is yes
+
+
+# ---- connecting a calendar on the Pi ----
+def test_connecting_changes_only_one_person_and_only_if_google_accepts(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+
+    import baxi.gcal as gcal
+    import connect_calendar as c
+    home, before = tmp_path / "home", {"Afreen": {"language": "en-IN"}, "Akshay": {"language": "en-IN"}}
+    (home / "baxi2_data").mkdir(parents=True)
+    token, people, settings = home / "baxi2_data/google_token_Akshay.json", tmp_path / "people.json", tmp_path / "x.env"
+    people.write_text(json.dumps(before), "utf-8")
+    settings.write_text("BAXI_KEY=k\n", "utf-8")
+    monkeypatch.setenv("HOME", str(home)), monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setattr(sys, "argv", ["connect_calendar.py", "Akshay"])
+    monkeypatch.setattr(c.use, "__defaults__", (people,))
+    monkeypatch.setattr(c.also_at_the_start, "__defaults__", (settings,))
+    with pytest.raises(SystemExit) as e:
+        c.main()
+    assert "isn't here yet" in str(e.value)
+    token.write_text("{}", "utf-8")
+    good = {"yes": False}
+
+    class Fake:
+        def __init__(self, token_path):
+            assert token_path == str(token)
+
+        def find_day(self, day, everything=False):
+            if not good["yes"]:
+                raise type("RefreshError", (Exception,), {})("private detail")
+            return [1]
+    monkeypatch.setattr(gcal, "Calendar", Fake)
+    with pytest.raises(SystemExit) as e:
+        c.main()
+    assert "sign in again" in str(e.value) and "private" not in str(e.value) and json.loads(people.read_text("utf-8")) == before
+    good["yes"] = True
+    c.main(), c.main()
+    after = json.loads(people.read_text("utf-8"))
+    assert after["Afreen"] == before["Afreen"] and after["Akshay"] == {"language": "en-IN", "calendar_token": str(token)}
+    assert settings.read_text("utf-8") == "BAXI_KEY=k\nBAXI_ALERT_AT_START=1\n" and "1 event today" in capsys.readouterr().out
+
+
+# ---- a whole conversation about one event, as it was really said ----
+class Dull:
+    """An AI that adds nothing of its own: every detail must come from the words they said."""
+
+    def __init__(self, robot, monkeypatch, action="add"):
+        monkeypatch.setattr(robot.ai, "_calendar", lambda said, user: dict(action=action, title="", date="", time="", minutes=30))
+
+
+@pytest.fixture
+def late(desk, monkeypatch):
+    r = desk()
+    Dull(r, monkeypatch)
+    return r
+
+
+def test_a_meeting_told_in_pieces_ends_up_on_the_calendar(late):
+    r = late                                               # it is Monday 7 January 2030, 10 AM
+    assert "Which day" in r.say("Do one thing, I have a meeting at 0000.")
+    asked = r.say("I have a meeting on 26th January 2023.")
+    assert "Meeting" in asked and "26 January at 12 AM" in asked and not r.service.items
+    asked = r.say("12 AM, 12 AM in the morning.")
+    assert "26 January at 12 AM" in asked and not r.service.items
+    asked = r.say("Did you add that into my calendar?")
+    assert asked.startswith("Not yet. Add Meeting") and not r.service.items
+    assert "Booked" in r.say("Add it to my Google Calendar.") and when(r) == ["2030-01-26T00:00"]
+    assert "Yes, it's on your calendar: Meeting" in r.say("Did you add that into my calendar?")
+
+
+def test_it_means_what_they_said_just_before(late):
+    r = late
+    r.say("my project meeting with Rao is on 9th January")
+    r.a._idle()
+    r.say("it starts at 5 pm")
+    r.a._idle()
+    asked = r.say("Please add it to my calendar")
+    assert "Meeting" in asked and "9 January at 5 PM" in asked and not r.service.items
+
+
+def test_did_you_add_it_is_answered_truthfully(late):
+    assert "haven't added anything" in late.say("Did you add that into my calendar?") and not late.service.items
+
+
+def test_twelve_at_night_today_is_the_coming_midnight_and_a_past_time_is_asked_again(late):
+    r = late
+    assert "Tuesday, 8 January at 12 AM" in r.say("I have a meeting today at 12 AM")
+    r.say("no")
+    assert "already passed" in r.say("I have a meeting today at 8 am")
+    asked = r.say("6 pm")
+    assert "Meeting" in asked and "7 January at 6 PM" in asked and not r.service.items
+
+
+def test_a_part_of_the_day_is_not_a_time(late):
+    late.say("I have a meeting tomorrow, there is no time yet, 1 hour")
+    if late.a.mode == "need_more":
+        assert "What time" in late.say("Morning.") and late.a.mode == "need_more"
+        assert "8 January at 9 AM" in late.say("9 am")
+
+
+def test_the_time_can_be_changed_before_saying_yes(late):
+    late.say("I have a meeting tomorrow at 5 pm")
+    assert "8 January at 6 PM" in late.say("no, at 6 pm") and not late.service.items
+    assert "Booked" in late.say("yes") and when(late) == ["2030-01-08T18:00"]
+
+
+@pytest.mark.parametrize("said, yes", [("I have a meeting at 5 pm", True), ("Do one thing, I have a meeting at 0000.", True), ("I've got an exam on Friday", True),
+                                       ("Do I have a meeting today?", False), ("I have a lab quiz tomorrow at 10 and I want to buy milk", False),
+                                       ("I have to prepare for the meeting", False), ("the meeting was boring", False)])
+def test_telling_about_one_event(said, yes):
+    from baxi.words import tells_event
+    assert tells_event(said) == yes
+
+
+def test_a_sign_in_file_in_the_data_folder_is_found_by_itself(tmp_path, monkeypatch):
+    from baxi.config import Person
+    from baxi_server import Calendars
+    monkeypatch.setenv("BAXI_DATA", str(tmp_path))
+    c = Calendars({"Akshay": Person("Akshay"), "Afreen": Person("Afreen")})
+    assert c.token("Akshay") == ""
+    (tmp_path / "google_token_Akshay.json").write_text("{}")
+    assert c.token("Akshay").endswith("google_token_Akshay.json") and c.token("Afreen") == "" == c.token("Someone")

@@ -48,11 +48,16 @@ SMALL_TALK = _words("i ill will this that me ask remind maybe not today aaj main
 SENDING = _words("send bhejo bhej bhejiye kalisi kalisu kaluhisi kaluhisu भेजो भेज भेजिए भेजिये ಕಳುಹಿಸಿ ಕಳುಹಿಸು ಕಳಿಸಿ ಕಳಿಸು")
 
 
+_ADD_IT = re.compile(r"^(?:(?:yes|please|ok|okay|just) )*(?:add|put|save) (?:it|this|that) (?:to|in|on|into) (?:my |the )?(?:google )?calendar(?: please| now)?$")
+
+
 def answer(text, strict=False, doing=""):
     """'yes', 'no', 'later' or None (unclear). strict=True is for sending and booking."""
     t = tokens(text)
     if not t:
         return None
+    if doing == "add" and "?" not in text and _ADD_IT.match(" ".join(t)):
+        return "yes"                                       # "Add it to my calendar" is as clear as yes to "Shall I add it?"
     if any(w in NO for w in t):
         return "no"
     if any(w in LATER for w in t):
@@ -300,6 +305,52 @@ def asks(text):
     return bool(re.match(r"\W*(is|are|did|was|have i|when|what|how|kya|क्या)\b", text or "", re.I))
 
 
+_LOW = re.compile(r"\b(tired|exhausted|drained|sad|unhappy|upset|crying|stressed|anxious|depressed|lonely|overwhelmed|burnt? out|unwell|sick|heartbroken|hopeless|"
+                  r"not (?:feeling )?(?:good|well|okay|ok|great)|(?:bad|rough|hard|tough|long|terrible) day|thak\w*|udaas|dukhi|pareshan|susthu|besara)\b"
+                  r"|थक|उदास|दुखी|परेशान|तनाव|अकेल|रोना|ಸುಸ್ತು|ಬೇಸರ|ದುಃಖ|ದಣಿ|ಒಂಟಿ", re.I)
+
+
+def feels_low(text):
+    """They're tired, sad or worn out: a moment for kindness, not for tasks."""
+    return bool(_LOW.search(unicodedata.normalize("NFC", text or "")))
+
+
+_EVENT = re.compile(r"\b(meeting|class|lecture|exam|quiz|interview|appointment|event|webinar|seminar|workshop|presentation|party|call|match|practice|session|hackathon)\b"
+                    r"|मीटिंग|क्लास|परीक्षा|इंटरव्यू|ಮೀಟಿಂಗ್|ತರಗತಿ|ಪರೀಕ್ಷೆ", re.I)
+_HAVE = re.compile(r"\b(i have|ive|ive got|i got|weve|we have|there is|theres|have got|hai|ide)\b|है|ಇದೆ", re.I)
+_FILLER_START = re.compile(r"^\W*(?:(?:do one thing|you know what|actually|listen|okay|ok|so|baxi|hey|hello|also|and|please|ek kaam karo|suno|एक काम करो|सुनो)\W+)+", re.I)
+
+
+def event_word(text):
+    """"Meeting" in "I have a meeting at 5", for an event with no other name."""
+    m = _EVENT.search(text or "")
+    return m[0][:1].upper() + m[0][1:].lower() if m else ""
+
+
+def tells_event(text):
+    """"I have a meeting at 5 PM": one thing that belongs on the calendar. A list of several things is not for here."""
+    said = _FILLER_START.sub("", unicodedata.normalize("NFC", text or "")).replace("'", "").replace("\u2019", "")
+    return bool(_EVENT.search(said) and _HAVE.search(said)) and len(_EVENT.findall(said)) == 1 and len(pieces(said)) <= 1 and not is_question(said) and not has_to(said)
+
+
+_BACK = re.compile(r"\b(?:add|put|save|book|schedule|set)\b.{0,20}\b(?:it|that|this|them)\b|\b(?:isko|usko|ise|use|idanna|adanna)\b.{0,30}\b(?:add|daal\w*|jod\w*|serisu)\b"
+                   r"|(?:इसे|उसे|इसको|उसको).{0,30}(?:जोड़|डाल|add)|(?:ಇದನ್ನು|ಅದನ್ನು).{0,30}(?:ಸೇರಿಸ|add)", re.I)
+
+
+def refers_back(text):
+    """"Add it to my calendar": "it" is something they said a moment ago."""
+    return bool(_BACK.search(unicodedata.normalize("NFC", text or "")))
+
+
+_ADDED = re.compile(r"\b(?:did|have|has) (?:you|it|that|baxi)\b.{0,20}\b(?:add|added|save|saved|put|book|booked|schedule|scheduled)\b|\bis (?:it|that|this|my \w+) (?:added|saved|booked|(?:on|in) (?:my|the) (?:google )?calendar)\b"
+                    r"|\b(?:add|save|book) (?:kiya|kar diya|ho gaya|hua)\b|(?:जोड़|डाल|add|सेव) ?(?:किया|कर दिया|दिया|हो गया|हुआ)", re.I)
+
+
+def asks_if_added(text):
+    """"Did you add that into my calendar?": Baxi knows, so it must not guess."""
+    return bool(_ADDED.search(unicodedata.normalize("NFC", text or "")))
+
+
 _CORRECTS = re.compile(r"\b(told you|i (said|meant|mean)|not (on|today|tomorrow|that)|instead|rather|wrong|change|move|shift|update|supposed|should (be|have)|actually|make (it|the|that)|"
                        r"galat|badal|maine (kaha|bola)|badlisi|tappu)\b|बदल|ग़?लत|(कहा|बोला) था|के बजाय|अपडेट|ಬದಲ|ತಪ್ಪು|ಹೇಳಿದ್ದ|ಅಪ್‌ಡೇಟ್", re.I)
 
@@ -469,6 +520,14 @@ def say_time(when, today, lang, full=False):
 # ----------------------------------------------------------------- phrases ---
 # Hindi and Kannada lines still need a check by a fluent speaker (see docs/STATUS.md).
 PHRASES = {
+    "welcome_morning": ("Good morning, {name}! It's so good to see you. How are you feeling?", "सुप्रभात {name}! आपको देखकर अच्छा लगा। कैसा लग रहा है?", "ಶುಭೋದಯ {name}! ನಿಮ್ಮನ್ನು ನೋಡಿ ಖುಷಿಯಾಯಿತು. ಹೇಗಿದ್ದೀರಿ?"),
+    "welcome_day": ("Hello, {name}! It's good to see you. How's your day going?", "नमस्ते {name}! आपको देखकर अच्छा लगा। दिन कैसा जा रहा है?", "ನಮಸ್ಕಾರ {name}! ನಿಮ್ಮನ್ನು ನೋಡಿ ಖುಷಿಯಾಯಿತು. ದಿನ ಹೇಗೆ ಹೋಗುತ್ತಿದೆ?"),
+    "welcome_evening": ("Good evening, {name}! I'm glad you're here. How was your day?", "शुभ संध्या {name}! अच्छा लगा कि आप आए। दिन कैसा रहा?", "ಶುಭ ಸಂಜೆ {name}! ನೀವು ಬಂದಿದ್ದು ಖುಷಿ. ದಿನ ಹೇಗಿತ್ತು?"),
+    "welcome_late": ("Hello, {name}. It's late. How are you doing?", "नमस्ते {name}। रात काफ़ी हो गई है। आप कैसे हैं?", "ನಮಸ್ಕಾರ {name}. ತಡವಾಗಿದೆ. ಹೇಗಿದ್ದೀರಿ?"),
+    "welcome_back": ("Hello, {name}! Welcome back. How are you?", "नमस्ते {name}! फिर से स्वागत है। कैसे हैं?", "ನಮಸ್ಕಾರ {name}! ಮತ್ತೆ ಸ್ವಾಗತ. ಹೇಗಿದ್ದೀರಿ?"),
+    "welcome_back2": ("Hey {name}, there you are! How's it going?", "अरे {name}, आ गए! सब कैसा चल रहा है?", "ಹೇ {name}, ಬಂದಿರಾ! ಹೇಗೆ ನಡೆಯುತ್ತಿದೆ?"),
+    "welcome_back3": ("Hi {name}, it's nice to see you again. How are you feeling?", "नमस्ते {name}, आपको फिर देखकर अच्छा लगा। कैसा लग रहा है?", "ನಮಸ್ಕಾರ {name}, ಮತ್ತೆ ನೋಡಿ ಖುಷಿಯಾಯಿತು. ಹೇಗನಿಸುತ್ತಿದೆ?"),
+    "welcome_soon": ("Welcome back, {name}.", "फिर से स्वागत है, {name}।", "ಮತ್ತೆ ಸ್ವಾಗತ, {name}."),
     "hello": ("Hi {name}!", "नमस्ते {name}!", "ನಮಸ್ಕಾರ {name}!"),
     "offer_email": ("{name}, your email is ready. Want to hear it?",
                     "{name}, आपका ईमेल तैयार है। सुनेंगे?",
@@ -476,12 +535,12 @@ PHRASES = {
     "offer_form": ("{name}, I read {title} and listed what it needs. First: {step} Shall we do {minutes} minutes together?",
                    "{name}, मैंने {title} पढ़कर ज़रूरी चीज़ों की सूची बना दी है। पहला काम: {step} साथ में {minutes} मिनट करें?",
                    "{name}, ನಾನು {title} ಓದಿ ಬೇಕಾದ ವಿಷಯಗಳ ಪಟ್ಟಿ ಮಾಡಿದ್ದೇನೆ. ಮೊದಲು: {step} ಒಟ್ಟಿಗೆ {minutes} ನಿಮಿಷ ಮಾಡೋಣವೇ?"),
-    "offer_work": ("{name}, I've already started {title} for you. First: {step} Shall we do {minutes} minutes together?",
-                   "{name}, मैंने {title} की शुरुआत कर दी है। पहला काम: {step} साथ में {minutes} मिनट करें?",
-                   "{name}, ನಾನು {title} ಶುರು ಮಾಡಿದ್ದೇನೆ. ಮೊದಲು: {step} ಒಟ್ಟಿಗೆ {minutes} ನಿಮಿಷ ಮಾಡೋಣವೇ?"),
-    "offer_next": ("{name}, next for {title}: {step} Shall we do {minutes} minutes together?",
-                   "{name}, {title} का अगला काम: {step} साथ में {minutes} मिनट करें?",
-                   "{name}, {title} ಮುಂದಿನ ಕೆಲಸ: {step} ಒಟ್ಟಿಗೆ {minutes} ನಿಮಿಷ ಮಾಡೋಣವೇ?"),
+    "offer_work": ("{name}, no rush, but I've already started {title} for you, so it's easier now. First: {step} Shall we do {minutes} minutes together?",
+        "{name}, कोई जल्दी नहीं, पर मैंने {title} की शुरुआत कर दी है, अब आसान है। पहला काम: {step} साथ में {minutes} मिनट करें?",
+        "{name}, ಆತುರವಿಲ್ಲ, ಆದರೆ ನಾನು {title} ಶುರು ಮಾಡಿದ್ದೇನೆ, ಈಗ ಸುಲಭ. ಮೊದಲು: {step} ಒಟ್ಟಿಗೆ {minutes} ನಿಮಿಷ ಮಾಡೋಣವೇ?"),
+    "offer_next": ("{name}, whenever you're ready, next for {title}: {step} Shall we do {minutes} minutes together?",
+        "{name}, जब मन हो, {title} का अगला काम: {step} साथ में {minutes} मिनट करें?",
+        "{name}, ನಿಮಗೆ ಸಿದ್ಧವಾದಾಗ, {title} ಮುಂದಿನ ಕೆಲಸ: {step} ಒಟ್ಟಿಗೆ {minutes} ನಿಮಿಷ ಮಾಡೋಣವೇ?"),
     "offer_time": ("{name}, you're free {when}. Shall I book {minutes} minutes for {title}?",
                    "{name}, आप {when} खाली हैं। {title} के लिए {minutes} मिनट बुक कर दूँ?",
                    "{name}, ನೀವು {when} ಬಿಡುವಾಗಿದ್ದೀರಿ. {title} ಗಾಗಿ {minutes} ನಿಮಿಷ ಬುಕ್ ಮಾಡಲೇ?"),
@@ -561,8 +620,6 @@ PHRASES = {
              "कोई बात नहीं, शुरुआत हो गई। {minutes} मिनट और?",
              "ಪರವಾಗಿಲ್ಲ, ಶುರು ಮಾಡಿದಿರಿ. ಇನ್ನೂ {minutes} ನಿಮಿಷ?"),
     "stopped": ("Okay, I stopped the timer.", "ठीक है, टाइमर रोक दिया।", "ಸರಿ, ಟೈಮರ್ ನಿಲ್ಲಿಸಿದೆ."),
-    "keep_going": ("I'm still here. Say done when you finish, or stop.", "मैं यहीं हूँ। हो जाए तो बताइए, या रुको कहिए।",
-                   "ನಾನು ಇಲ್ಲೇ ಇದ್ದೇನೆ. ಮುಗಿದರೆ ಹೇಳಿ, ಅಥವಾ ನಿಲ್ಲಿಸಿ ಎನ್ನಿ."),
     "who": ("I can't tell who's talking. Please look at the laptop camera and say it again.",
             "मैं पहचान नहीं पाई। कृपया लैपटॉप कैमरे की ओर देखकर फिर कहिए।",
             "ಯಾರು ಮಾತನಾಡುತ್ತಿದ್ದಾರೆ ಗೊತ್ತಾಗುತ್ತಿಲ್ಲ. ಲ್ಯಾಪ್‌ಟಾಪ್ ಕ್ಯಾಮೆರಾ ನೋಡಿ ಮತ್ತೆ ಹೇಳಿ."),
@@ -584,15 +641,16 @@ PHRASES = {
     "no_tasks": ("You have nothing waiting. Nice!", "आपका कोई काम बाकी नहीं है। बढ़िया!", "ನಿಮಗೆ ಯಾವ ಕೆಲಸವೂ ಬಾಕಿ ಇಲ್ಲ. ಚೆನ್ನಾಗಿದೆ!"),
     "preparing": ("I'm still getting it ready.", "मैं अभी तैयार कर रही हूँ।", "ಇನ್ನೂ ಸಿದ್ಧಪಡಿಸುತ್ತಿದ್ದೇನೆ."),
     "not_heard": ("Sorry, I didn't catch that.", "माफ़ कीजिए, मैं सुन नहीं पाई।", "ಕ್ಷಮಿಸಿ, ನನಗೆ ಕೇಳಿಸಲಿಲ್ಲ."),
-    "day_plan": ("{name}, here's your day: {items}.", "{name}, आज का दिन: {items}।", "{name}, ಇಂದಿನ ದಿನ: {items}."),
+    "day_plan": ("Whenever you're ready, {name}, here's what's on today: {items}. No rush.",
+        "{name}, जब मन हो, आज ये है: {items}। कोई जल्दी नहीं।",
+        "{name}, ನಿಮಗೆ ಸಿದ್ಧವಾದಾಗ, ಇಂದು ಇವು ಇವೆ: {items}. ಆತುರವಿಲ್ಲ."),
     "due_item": ("{title}, due", "{title}, देना है", "{title}, ಕೊಡಬೇಕು"),
-    "day_due": ("{title} is due today, so let's start with that.", "{title} आज ही देना है, तो पहले वही करें।",
-                "{title} ಇಂದೇ ಕೊಡಬೇಕು, ಅದನ್ನೇ ಮೊದಲು ಮಾಡೋಣ."),
-    "day_busy": ("It's a full day, so let's take one thing at a time.", "आज काफ़ी काम है, तो एक-एक करके करते हैं।",
-                 "ಇಂದು ತುಂಬಾ ಕೆಲಸ ಇದೆ, ಒಂದೊಂದಾಗಿ ಮಾಡೋಣ."),
-    "day_free": ("Hi {name}! Your day is free. What's one thing you'd like to get done?",
-                 "नमस्ते {name}! आज का दिन खाली है। कौन सा एक काम करना चाहेंगे?",
-                 "ನಮಸ್ಕಾರ {name}! ಇಂದು ಬಿಡುವಿದೆ. ಯಾವ ಒಂದು ಕೆಲಸ ಮಾಡಲು ಇಷ್ಟ?"),
+    "day_due": ("{title} is due today. I'm here to start it with you whenever you like.",
+        "{title} आज देना है। जब कहें, साथ में शुरू करेंगे।",
+        "{title} ಇಂದು ಕೊಡಬೇಕು. ನೀವು ಹೇಳಿದಾಗ ಒಟ್ಟಿಗೆ ಶುರು ಮಾಡೋಣ."),
+    "day_busy": ("It's a full day, so we'll take it one small thing at a time.",
+        "आज काफ़ी कुछ है, तो आराम से एक-एक करके करेंगे।",
+        "ಇಂದು ತುಂಬಾ ಇದೆ, ನಿಧಾನವಾಗಿ ಒಂದೊಂದಾಗಿ ಮಾಡೋಣ."),
     "listed": ("Got it. On your list: {items}.", "ठीक है। सूची में डाल दिया: {items}।", "ಸರಿ. ಪಟ್ಟಿಗೆ ಸೇರಿಸಿದೆ: {items}."),
     "ask_events": ("Shall I put {items} on your calendar?", "{items} कैलेंडर में डाल दूँ?", "{items} ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಸೇರಿಸಲೇ?"),
     "events_added": ("Done. I've added {items}.", "हो गया। {items} जोड़ दिया।", "ಆಯಿತು. {items} ಸೇರಿಸಿದೆ."),
@@ -601,8 +659,9 @@ PHRASES = {
     "all_done": ("{title} is done, and that's everything for today. Well done!", "{title} हो गया, और आज का सब काम पूरा। शाबाश!",
                  "{title} ಮುಗಿಯಿತು, ಇಂದಿನ ಎಲ್ಲಾ ಕೆಲಸ ಆಯಿತು. ಶಭಾಷ್!"),
     "which_done": ("Which one did you finish?", "कौन सा काम पूरा हुआ?", "ಯಾವ ಕೆಲಸ ಮುಗಿಯಿತು?"),
-    "offer_todo": ("{name}, next on your list: {title}. Shall we do it now?", "{name}, सूची में अगला: {title}। अभी करें?",
-                   "{name}, ಪಟ್ಟಿಯಲ್ಲಿ ಮುಂದಿನದು: {title}. ಈಗ ಮಾಡೋಣವೇ?"),
+    "offer_todo": ("{name}, if you feel like it, we could do this together: {title}. Would you like to?",
+        "{name}, अगर मन हो, तो साथ में ये करें: {title}। करना चाहेंगे?",
+        "{name}, ಮನಸ್ಸಿದ್ದರೆ ಇದನ್ನು ಒಟ್ಟಿಗೆ ಮಾಡಬಹುದು: {title}. ಮಾಡೋಣವೇ?"),
     "drift": ("Still on {title}? Come back when you're ready, or say you need a break.",
               "अभी भी {title} पर हैं? जब तैयार हों लौट आइए, या कहिए कि आराम चाहिए।",
               "ಇನ್ನೂ {title} ಮಾಡುತ್ತಿದ್ದೀರಾ? ಸಿದ್ಧವಾದಾಗ ಬನ್ನಿ, ಅಥವಾ ವಿರಾಮ ಬೇಕು ಎಂದು ಹೇಳಿ."),
@@ -685,6 +744,10 @@ PHRASES = {
                     "ऐसे बहुत सारे हैं। कृपया पूरा नाम, दिन और समय बताइए।", "ಅಂಥವು ತುಂಬಾ ಇವೆ. ಸರಿಯಾದ ಹೆಸರು, ದಿನ, ಸಮಯ ಹೇಳಿ."),
     "events_on": ("{when}: {items}.", "{when}: {items}।", "{when}: {items}."),
     "no_events": ("I found nothing for {when}.", "{when} के लिए कुछ नहीं मिला।", "{when} ಏನೂ ಸಿಗಲಿಲ್ಲ."),
+    "is_added": ("Yes, it's on your calendar: {items}.", "हाँ, कैलेंडर में है: {items}।", "ಹೌದು, ಕ್ಯಾಲೆಂಡರ್‌ನಲ್ಲಿದೆ: {items}."),
+    "not_added_yet": ("No, I haven't added anything yet. Tell me what it is, the day and the time.", "नहीं, अभी कुछ नहीं जोड़ा। क्या है, किस दिन और कितने बजे, बताइए।",
+                      "ಇಲ್ಲ, ಇನ್ನೂ ಏನೂ ಸೇರಿಸಿಲ್ಲ. ಏನು, ಯಾವ ದಿನ, ಎಷ್ಟು ಗಂಟೆ ಎಂದು ಹೇಳಿ."),
+    "not_yet": ("Not yet.", "अभी नहीं।", "ಇನ್ನೂ ಇಲ್ಲ."),
     "need_title": ("What is the event called?", "event का नाम क्या है?", "ಕಾರ್ಯಕ್ರಮದ ಹೆಸರೇನು?"),
     "need_day": ("Which day?", "किस दिन?", "ಯಾವ ದಿನ?"),
     "need_time": ("What time? Please say morning or evening too.", "कितने बजे? सुबह या शाम भी बताइए।", "ಎಷ್ಟು ಗಂಟೆಗೆ? ಬೆಳಿಗ್ಗೆ ಅಥವಾ ಸಂಜೆ ಎಂದೂ ಹೇಳಿ."),

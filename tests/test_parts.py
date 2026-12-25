@@ -87,7 +87,7 @@ def test_web_conversation(robot):
         robot.t += 1
         web.post("/seen", json={"names": ["Afreen"], "unknown": 0})
     robot.work()
-    assert "Hi%20Afreen" in web.get("/events").headers["X-Reply"]
+    assert "Good%20morning%2C%20Afreen" in web.get("/events").headers["X-Reply"]
     r = web.post("/text", data="I need to write the lab report")
     assert r.data[:4] == b"RIFF" and "lab%20report" in r.headers["X-Reply"]
     robot.work()

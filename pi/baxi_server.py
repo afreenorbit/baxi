@@ -50,9 +50,16 @@ class Calendars(dict):
         super().__init__()
         self.people = people
 
+    def token(self, name):
+        """Their sign-in file: the one in people.json, or google_token_Akshay.json in Baxi's data folder."""
+        if name not in self.people:
+            return ""
+        path = os.path.expanduser(self.people[name].calendar_token or f"{os.environ.get('BAXI_DATA', '~/baxi2_data')}/google_token_{name}.json")
+        return path if os.path.isfile(path) else ""
+
     def get(self, name, default=None):
-        if name not in self and name in self.people and self.people[name].calendar_token:
-            path = os.path.expanduser(self.people[name].calendar_token)
+        path = self.token(name)
+        if name not in self and path:
             try:
                 from baxi.gcal import Calendar
                 self[name] = Calendar(token_path=path)

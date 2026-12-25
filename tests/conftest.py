@@ -52,7 +52,7 @@ class Robot:
 
     def __init__(self, tmp_path, ai=None, mail="sent", key=""):
         self.t = 0.0
-        self.settings = Settings(data_dir=tmp_path, key=key)
+        self.settings = Settings(data_dir=tmp_path, key=key, settle=0)         # most tests are about what comes after the hello
         self.people = {"Afreen": Person("Afreen", email="me@example.com"),
                        "Akshay": Person("Akshay", language="kn-IN")}
         self.mailer, self.calendar = FakeMailer(mail), FakeCalendar()
@@ -67,7 +67,10 @@ class Robot:
         """The camera sees these people for a few seconds."""
         for _ in range(seconds):
             self.t += 1
+            before = self.a.person
             self.a.seen(list(names), unknown)
+            if self.a.person != before and self.a.person:
+                self.hello = self.a.next_line().text       # the page plays the greeting at once; what follows comes after it
             if self.a.jobs.queue and self.a.jobs.queue[0][0] == "today":
                 self.a.run_job(self.a.jobs.get())
             self.a.tick()

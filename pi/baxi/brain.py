@@ -276,10 +276,19 @@ class Brain:
                 out[n] = (event, start)
         return [out[n] for n in sorted(out)]
 
-    def calendar(self, said, lang, so_far=None):
+    def _event_day(self, said, guess=""):
+        """The day they said. A year that has gone was misheard: they read the full date back before saying yes."""
+        day = self._soon(dates.find_day(said, self.today()))
+        old = dates.find_day(said, self.today())
+        if not day and old and old < self.today() and re.search(r"\b20\d\d\b", said):
+            return dates.next_time_round(old, self.today())
+        return day or self.good_date(guess)
+
+    def calendar(self, said, lang, so_far=None, earlier=(), adding=False):
         """One calendar request, checked. The assistant still asks for a yes.
-        so_far: a request that Baxi asked one more thing about. What they say now completes it."""
-        asked = ""
+        so_far: a request that Baxi asked one more thing about. What they say now completes it.
+        earlier: what they said before, when they now say only "add it". adding: they told Baxi about an event."""
+        asked = f"EARLIER they said: {' / '.join(earlier)[:600]}\n\"it\" is the event they told you about there.\n" if earlier else ""
         if so_far:
             clock = f"{so_far['time']:%H:%M}" if so_far["time"] else "missing"
             asked = (f"SO FAR they asked to {so_far['action']} an event. title: {so_far['title'] or 'missing'}; date: {so_far['day'] or 'missing'}; "
@@ -287,13 +296,19 @@ class Brain:
                      "their answer. Give the whole request again with it filled in; change other parts only if they say so.\n")
         r = self.ai.ask("calendar", self._system(
             "They want something from their calendar. action: add, delete, move (change the day or time of one already there), or list (they ask what is planned). "
-            "title: the event's name exactly as they said it, without words like meeting on Friday; empty if they gave none. "
+            "title: the event's name as they said it, without the day or time, such as Dentist or Meeting with Rao; just Meeting is fine; empty if they gave none. "
             "date: YYYY-MM-DD, or empty. time: HH:MM, 24-hour, or empty. minutes: how long, 30 if they didn't say.", lang),
             f"{asked}SAID: {said[:600]}", obj(action={"type": "string", "enum": ["add", "delete", "list", "move"]}, title=S, date=S, time=S,
                                        minutes={"type": "number"}), max_tokens=1200)
         if r.get("action") not in ("add", "delete", "list", "move"):
             raise AIError("calendar: unexpected answer")
-        day, clock = self.when(said, r.get("date"), r.get("time"))
+        if adding or so_far and so_far["action"] == "add" and r["action"] == "list":
+            r["action"] = "add"
+        day, clock = self._event_day(said, r.get("date")), dates.read_time(said, r.get("time"))
+        for line in reversed(earlier):                     # "it" was described over several sentences; the newest words count
+            day, clock = day or self._event_day(line), clock or dates.read_time(line)
+        if not clip(r.get("title"), 80) and not (so_far and so_far["title"]):
+            r["title"] = next(filter(None, (words.event_word(x) for x in (said, *reversed(earlier)))), "")
         if so_far and r["action"] == so_far["action"]:     # keep what they had already told Baxi
             day = day if day and (dates.names_a_day(said) or re.search(r"\d", said) and not dates.mentions_time(said)) else so_far["day"] or day
             clock = clock if clock and (dates.mentions_time(said) or not so_far["time"]) else so_far["time"]

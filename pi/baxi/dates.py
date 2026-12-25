@@ -145,7 +145,22 @@ def names_a_day(text):
     """True if any day, weekday or month is mentioned, in any of the three languages."""
     t = "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in _clean(text)).split()
     names = [*_NEAR.values(), *_DAYS, *_MONTHS]
-    return any(_starts(w, n) for w in t for n in names)
+    numbered = any(w[:1].isdigit() for w in t)             # "may" and "march" are months only next to a number
+    return any(_starts(w, n) for w in t for n in names) or any(w in _ENGLISH_MONTHS and (numbered or w not in ("may", "mar", "march")) for w in t)
+
+
+def next_time_round(day, today):
+    """The same date in the coming year, for a year that was misheard: "26th December 2023"."""
+    for year in (today.year, today.year + 1):
+        found = _date(year, day.month, day.day)
+        if found and found >= today:
+            return found
+    return None
+
+
+def names_a_part(text):
+    """"In the morning", with no hour."""
+    return any(w in _PARTS for w in _clean(text).replace(".", " ").replace(",", " ").split())
 
 
 _PARTS = {"सुबह": "am", "subah": "am", "morning": "am", "दोपहर": "noon", "dopahar": "noon", "afternoon": "noon",
@@ -154,6 +169,8 @@ _PARTS = {"सुबह": "am", "subah": "am", "morning": "am", "दोपहर
           "ಸಂಜೆ": "pm", "sanje": "pm", "ರಾತ್ರಿ": "night", "ratri": "night"}
 _AMPM = re.compile(r"(?<![\d:.])(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*([ap])\.?\s?m\b", re.I)
 _CLOCK24 = re.compile(r"(?<![\d:./-])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])\s*(hrs?|hours)?", re.I)
+# "at 0930", "0000 hours"
+_FOUR_DIGITS = re.compile(r"\b(?:at|by|from|around) ([01]\d|2[0-3])([0-5]\d)(?![\d:])|(?<![\d:./-])([01]\d|2[0-3])([0-5]\d)(?= ?(?:hrs?|hours)\b)", re.I)
 _PART = "|".join(_PARTS)
 _PART_FIRST = re.compile(rf"({_PART})\s*(?:को|ko|के|ke|at|around)?\s*(\d{{1,2}})(?:\s*[:.]\s*(\d{{2}}))?(?!\s*[/\d])", re.I)
 _PART_LAST = re.compile(rf"(?<![\d:./-])(\d{{1,2}})(?:\s*[:.]\s*(\d{{2}}))?\s*(?:o'?clock)?\s*(?:in the|at)\s*({_PART})", re.I)
@@ -187,6 +204,7 @@ def find_times(text):
             add(hour + 12, minute)
         return " "
 
+    text = _FOUR_DIGITS.sub(lambda m: add(int(m[1] or m[3]), int(m[2] or m[4])) or " ", text)
     text = _AMPM.sub(am_pm, text)
     text = _PART_LAST.sub(lambda m: part(_PARTS[m[3].lower()], m[1], m[2]), text)
     text = _PART_FIRST.sub(lambda m: part(_PARTS[m[1].lower()], m[2], m[3]), text)

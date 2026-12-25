@@ -406,7 +406,8 @@ def test_unfinished_preparation_continues_after_a_restart(tmp_path):
 
 
 def test_a_line_nobody_heard_does_not_block_baxi(robot):
-    robot.sit("Afreen")                    # "Hi Afreen!" is never played
+    robot.sit("Afreen")
+    robot.a._announce("hello", name="Afreen")              # this one is never played
     robot.a.heard("I need to write the lab report")
     robot.work()
     robot.sit("Afreen", seconds=50)

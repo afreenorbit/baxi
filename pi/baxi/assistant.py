@@ -83,6 +83,7 @@ class Assistant:
         self.colours = give_colours(people)
         self.mode, self.ctx, self.until = "idle", {}, 0.0
         self.screen, self.screen_until = {"kind": "face"}, 0.0
+        self.shown_at = 0.0                                # a touch just after the screen changed was meant for the last one
         self.busy = {}                                     # person -> "reading" | "making"
         self.pending = {}                                  # person -> (notice info, language, not before)
         self.wellness = Wellness(store, now)
@@ -94,6 +95,8 @@ class Assistant:
         self.flash = (None, 0.0)                           # an event reminder shown over other screens
         self.day_told = {}                                 # person -> the last day Baxi read out to them
         self.offer_after_day, self.reading_day = False, None
+        self.tell_day, self.settled_at = False, 0.0        # nothing about tasks before settled_at, unless they ask
+        self.left_at = {}                                  # person -> when they got up
         self.events = {}                                   # person -> (day, that day's calendar events)
         self.board = []                                    # today's list, renewed every second
         self.activity = days.Activity(clock)               # one word from the laptop: what they're busy with
@@ -176,30 +179,40 @@ class Assistant:
             self.outbox.clear()
             self.flash, self.next_up, self.said = (None, 0.0), None, ("", 0.0)
             self.offer_after_day, self.reading_day = False, None
+            self.left_at[self.person] = self.clock()
             self.activity.reset()
             self.board, self.last_offer = [], -1e9
             self._idle()
             self.person, self.doubt = None, False
 
     def _arrive(self):
+        """You come first. Baxi says hello and asks how you are; what there is to do waits until you've settled in, or ask."""
         self.store.log(self.person, "arrived")
-        self.sat_since, self.idle_since = self.now().timestamp(), self.clock()
+        now, lang = self.clock(), self.lang()
+        self.sat_since, self.idle_since = self.now().timestamp(), now
+        self.settled_at = now + self.s.settle
+        self._show({"kind": "greeting", "name": self.person}, 12)
+        self._announce(self._welcome(), lang, "happy" if self.now().hour < 22 else "love", name=self.person)
         if self.day_told.get(self.person) != self.today():
-            self._new_day()                                # first time today: their day comes before any one task
+            self._new_day()
         else:
-            self._greet()
+            self.offer_after_day = True                    # back again: one task, once they've settled in
+
+    def _welcome(self):
+        """Which hello fits: the time of day the first time today, even after a restart, and a shorter one when you come back."""
+        first = self.store.claim(f"hello:{self.person}:{self.today()}")
+        if not first and self.clock() - self.left_at.get(self.person, -1e9) < 600:
+            return "welcome_soon"
+        if not first:
+            return random.choice(("welcome_back", "welcome_back2", "welcome_back3"))
+        hour = self.now().hour
+        return "welcome_morning" if 5 <= hour < 12 else "welcome_day" if hour < 17 and hour >= 12 else "welcome_evening" if 17 <= hour < 22 else "welcome_late"
 
     def _new_day(self):
+        """Looks up today's events in the background. Nothing is read out yet: _tell_day does that later."""
         self.day_told[self.person] = self.today()
-        self._show({"kind": "greeting", "name": self.person}, 20)
-        self.reading_day = self.person                     # tick() waits for it before offering anything
+        self.reading_day = self.person                     # tick() waits for it before bringing anything up
         self.jobs.put(("today", self.person))              # asking Google can take a while, so not here
-
-    def _greet(self):
-        if not self._offer():
-            lang = self.lang()
-            self._show({"kind": "greeting", "name": self.person}, 6)
-            self._announce("hello", emotion="happy", name=self.person, lang=lang)
 
     def read_events(self, person):
         """Today's events from their Google Calendar, kept for the day's list."""
@@ -216,28 +229,25 @@ class Assistant:
                           lambda t: say_clock(t, lang), calendar_voice.name, calendar_voice.starts)
 
     def _read_day(self, person):
-        """The start of a day: shows and reads out what's on it. Then it brings up one task."""
         self.read_events(person)
         with self.lock:
             if self.reading_day == person:
-                self.reading_day = None
-            if self.person != person or not self.alone() or self.mode != "idle":
-                return
-            lang = self.lang()
-            items = self._items(lang)
-            look = days.look(items)
-            if not items and self.store.open_tasks(person):
-                return self._greet()
-            self._show_board(25)
-            if not items:
-                return self._announce("day_free", lang, "happy", name=person)
-            left = [i for i in items if i["mark"] != "done"]
-            say_it = lambda i: f"{i['clock']} " * bool(i["clock"]) + (say("due_item", lang, title=i["title"]) if i["due"] else i["title"])
-            self._announce("day_plan", lang, days.FACES[look], name=person, items="; ".join(say_it(i) for i in (left or items)[:6]))
-            due = next((i for i in left if i["due"]), None)
-            if due or look == "busy":
-                self.outbox[-1].text += " " + (say("day_due", lang, title=due["title"]) if due else say("day_busy", lang))
-            self.offer_after_day = True
+                self.reading_day, self.tell_day = None, True
+
+    def _tell_day(self):
+        """Once a day, after they've settled in: what's on, without pushing. False if there is nothing to tell."""
+        lang = self.lang()
+        left = [i for i in self._items(lang) if i["mark"] != "done"]
+        if not left:
+            return False
+        self._show_board(25)
+        say_it = lambda i: f"{i['clock']} " * bool(i["clock"]) + (say("due_item", lang, title=i["title"]) if i["due"] else i["title"])
+        self._announce("day_plan", lang, days.FACES[days.look(left)], name=self.person, items="; ".join(say_it(i) for i in left[:6]))
+        due = next((i for i in left if i["due"]), None)
+        if due or days.look(left) == "busy":
+            self.outbox[-1].text += " " + (say("day_due", lang, title=due["title"]) if due else say("day_busy", lang))
+        self.offer_after_day = bool(due)
+        return True
 
     def _item(self, event, lang):
         start, all_day = calendar_voice.starts(event)
@@ -292,6 +302,7 @@ class Assistant:
 
     def _show(self, screen, seconds=0.0):
         self.screen = {**screen, "lang": self.ctx.get("lang") or self.lang()}
+        self.shown_at = self.clock()
         self.screen_until = self.clock() + seconds if seconds else 0.0
 
     def _set(self, mode, seconds=0.0, **ctx):
@@ -356,6 +367,8 @@ class Assistant:
             what, seconds, still = self.activity.now()
             if still >= days.STILL:                        # nothing has moved for a while: Baxi dozes too
                 return {**self.screen, "emotion": "sleepy"}
+            if now < self.settled_at:                      # just arrived: Baxi's face and the time, nothing to do yet
+                return {"kind": "clock", "now": self.now(), "title": "", "due": "", "lang": self.lang()} if (now - self.idle_since) % 60 >= 45 else self.screen
             at = (now - self.idle_since) % 60              # each minute: the face, what you're doing, your day, the time
             if at >= 45:
                 title, due = self.next_up or ("", "")
@@ -421,6 +434,11 @@ class Assistant:
                 elif info and now >= after:
                     del self.pending[self.person]
                     self._check_date(info, lang)
+                elif now < self.settled_at:
+                    pass                                   # they've just sat down, or had a hard day: let them be
+                elif self.tell_day:
+                    self.tell_day = False
+                    self._tell_day()
                 elif self._recap():
                     pass
                 elif self.offer_after_day:
@@ -758,6 +776,8 @@ class Assistant:
             task, lang = self.store.task(self.ctx["task_id"]), self.ctx["lang"]
             for who, text in lines:
                 self._remember("user" if who == "me" else "assistant", text)
+            if any(who == "me" and words.feels_low(text) for who, text in lines):
+                self.settled_at = max(self.settled_at, self.clock() + 1800)       # as in heard(): no more tasks for half an hour
             what, detail = self.brain.after_call(lines, lang)
             self.store.log(self.person, f"call:{what}", task["id"])
             if what == "start":
@@ -1004,13 +1024,16 @@ class Assistant:
             self._show({"kind": "done", "done": done, "total": total}, 10)
         return self._line("booked", lang, "happy", title=c["title"], when=say_time(when, self.today(), lang))
 
-    def _calendar(self, text, lang, so_far=None):
+    def _calendar(self, text, lang, so_far=None, adding=False):
         """Add, look up, move or delete one event. Changes are read out and need a clear yes.
         so_far: a request that lacked something Baxi has just asked about."""
         calendar = self.calendars.get(self.person)
         if not calendar:
             return self._line("no_calendar", lang)
-        request = self.brain.calendar(text, lang, so_far)
+        earlier = []
+        if not so_far and words.refers_back(text):         # "add it": what they told Baxi just before
+            earlier = [x["content"] for x in self.history.get(self.person, []) if x["role"] == "user"][-5:-1]
+        request = self.brain.calendar(text, lang, so_far, earlier, adding or bool(earlier))
         try:
             kind, got = calendar_voice.prepare(request, calendar, self.now())
         except AIError:
@@ -1026,7 +1049,10 @@ class Assistant:
             return self._move(text, got, lang)
         if so_far:
             self._idle()
+        if kind == "past" and got.hour == 0 and got.date() == self.today():      # "12 AM on the 26th", said on the 26th: the coming midnight
+            kind, got = "add", {"title": request["title"], "start": got + dt.timedelta(days=1), "minutes": request["minutes"]}
         if kind == "past":
+            self._set("need_more", 90, lang=lang, request={**request, "time": None, "asked": "time"})
             return self._line("past_time", lang)
         if kind == "list" or kind == "none" and request["action"] == "list":
             return self._on_day(got if kind == "none" else got[0], [] if kind == "none" else got[1], lang)
@@ -1421,6 +1447,8 @@ class Assistant:
                 return self._line("who", lang)
             text = text.strip()
             self._remember("user", text)
+            if words.feels_low(text):
+                self.settled_at = max(self.settled_at, self.clock() + 1800)       # no tasks for half an hour, unless they ask
             try:
                 line = self._respond(text, lang)
             except AIError as e:
@@ -1429,6 +1457,18 @@ class Assistant:
             self._remember("assistant", line.text)
             self.said = (text, self.clock())
             return line
+
+    def called(self, lang):
+        """They said only "hello Baxi"."""
+        with self.lock:
+            lang = lang if lang in words.LANGUAGES else self.lang()
+            return self._line("called", lang, "happy", name=self.person) if self.alone() else self._line("who", lang)
+
+    def fresh_page(self):
+        """The laptop page was opened: only the newest thing Baxi wanted to say still counts."""
+        with self.lock:
+            while len(self.outbox) > 1:
+                self.outbox.popleft()
 
     def _trouble(self, error, lang):
         """Says what went wrong, so you know whether to wait, check the Wi-Fi or add credits."""
@@ -1488,6 +1528,14 @@ class Assistant:
             said = words.answer(text, strict=True, doing="add" if mode == "confirm_add" else "")
             if said == "yes":
                 return self._forget_task(lang) if mode == "confirm_forget" else self._change_calendar(lang)
+            if mode == "confirm_add" and words.asks_if_added(text):
+                line = self._ask_add({k: c[k] for k in ("title", "start", "minutes")}, lang)
+                line.text = f"{say('not_yet', lang)} {line.text}"
+                return line
+            if mode == "confirm_add" and (dates.mentions_time(text) or dates.names_a_day(text)):       # "no, at 6 PM": the same event, changed
+                start = c["start"]
+                return self._calendar(text, lang, so_far={"action": "add", "title": c["title"], "day": start.date(), "time": start.time(),
+                                                          "minutes": c["minutes"], "asked": "time"})
             if said in ("no", "later"):
                 self._idle()
                 return self._line("kept" if mode == "confirm_forget" else "not_changed", lang)
@@ -1507,6 +1555,8 @@ class Assistant:
                 return self._line("not_changed", lang)
             if not words.asks(text) and (asked == "title" or dates.names_a_day(text) or re.search(r"\d", text) or dates.mentions_time(text)):
                 return self._calendar(text, lang, so_far=c["request"])
+            if asked == "time" and dates.names_a_part(text) and len(words.tokens(text)) <= 4:
+                return self._line("need_time", lang)       # "Morning." still needs an hour
             self._idle()                                   # they moved on to something else: answer that instead
         if mode == "choose_event":
             if words.answer(text) in ("no", "later"):
@@ -1597,7 +1647,7 @@ class Assistant:
             if words.answer(text) in ("no", "later") and words.plain(text):
                 self._idle()
                 return self._line("stopped", lang)
-            return self._line("keep_going", lang)
+            return self._talk(self.store.open_tasks(self.person), self.documents.get(self.person), lang)      # the timer goes on
         if mode == "check_done":
             if words.is_finished(text) or words.answer(text) == "yes":
                 return self._finish_step(lang)
@@ -1658,6 +1708,12 @@ class Assistant:
             return self._line("doc_forgot", lang)
         if words.mentions_document(text) and not words.maybe_viva(text) and (doc or self.busy.get(self.person) == "reading" or words.asks_received(text)):
             return self._document(text, lang)              # so the AI can't deny having a file it has read
+        if words.asks_if_added(text):                      # only what Baxi really did
+            if self._recent():
+                return self._line("is_added", lang, items="; ".join(self._when(e, lang) for e in self._recent()))
+            return self._line("not_added_yet" if self.calendars.get(self.person) else "no_calendar", lang)
+        if words.tells_event(text) and (dates.mentions_time(text) or dates.names_a_day(text) or re.search(r"\d", text)) and self.calendars.get(self.person):
+            return self._calendar(text, lang, adding=True)
         if self._recent() and words.corrects(text):        # "I said the 26th": they mean what Baxi has just booked
             moves = self.brain.moves(text, lang, self._recent())
             if moves:
@@ -1673,7 +1729,7 @@ class Assistant:
         current = self.store.task(c["task_id"]) if c.get("task_id") else None
         tasks = self.store.open_tasks(self.person)
         current = current or max(tasks, key=lambda t: t["id"], default=None)
-        r = self.brain.understand(text, lang, current["title"] if current else "", f"{doc['name']}: {doc['summary']}" if doc else "")
+        r = self.brain.understand(text, lang, current["title"] if current else "", f"{doc['name']}: {doc['summary']} {'; '.join(doc['points'])}"[:900] if doc else "")
         intent = r["intent"]
         if intent == "viva" and words.is_question(text) and not words.maybe_viva(text):
             intent = "document" if doc else "chat"         # "who won the final?" is theirs to ask, not Baxi's
@@ -1718,6 +1774,14 @@ class Assistant:
                  "You can't see their calendar in this chat, so never say they are free or have nothing on. "
                  + (f"You have read their document {doc['name']}." if doc else
                     "They haven't shared a document. If they want to, they can add one on the laptop page."))
+        if words.feels_low(self.history[self.person][-1]["content"]):
+            facts += (" They sound tired or low. Comfort them like a close friend: say something kind about what they told you, and ask gently or just stay with "
+                      "them. Do NOT mention tasks, study, plans, timers or being productive.")
+        elif self.clock() < self.settled_at and self.mode != "working":
+            facts += " They have only just sat down. Be warm and curious about them. Don't bring up their tasks unless they do."
+        if self.mode == "working":
+            facts += (f" They are in the middle of {self.ctx['minutes']:g} minutes on {self.ctx['title']}, and the timer is running. If they share a feeling or "
+                      "news, answer that first and warmly. They can say \"stop\" to end it or \"done\" when they finish.")
         feeling, text, diary = self.brain.talk(list(self.history[self.person]), facts, lang)
         for kind, number, note in diary:
             self.wellness.add(self.person, kind, number, note)

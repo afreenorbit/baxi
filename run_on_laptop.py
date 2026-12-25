@@ -53,7 +53,7 @@ logging.getLogger("werkzeug").setLevel(logging.WARNING)
 read_env_file()
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-    settings = Settings(data_dir=Path(folder), key="laptop", session_minutes=2, offer_gap=30, offer_wait=45,
+    settings = Settings(data_dir=Path(folder), key="laptop", session_minutes=2, settle=45, offer_gap=30, offer_wait=45,
                         break_minutes=1, ai="sarvam" if args.real else "practice", daily_rupees=args.rupees)
     people = {"Afreen": Person("Afreen"), "Abhishek": Person("Abhishek", "hi-IN"), "Akshay": Person("Akshay", "kn-IN")}
     people[args.person] = Person(args.person, args.language)
