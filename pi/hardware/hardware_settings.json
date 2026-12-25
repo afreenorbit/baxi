@@ -1,0 +1,41 @@
+{
+  "servos": {
+    "enabled": false,
+    "channels": [
+      0
+    ],
+    "min_angle": 75,
+    "max_angle": 105,
+    "center": 90,
+    "step_degrees": 2,
+    "step_seconds": 0.04,
+    "min_pulse_us": 1000,
+    "max_pulse_us": 2000
+  },
+  "leds": {
+    "enabled": false,
+    "gpio": 12,
+    "count": 12,
+    "brightness": 0.1,
+    "order": "GRB"
+  },
+  "speaker": {
+    "enabled": false,
+    "device": "",
+    "volume": 0.1
+  },
+  "button": {
+    "enabled": false,
+    "gpio": 22,
+    "cooldown_seconds": 5
+  },
+  "rtc": {
+    "device": "/dev/rtc1",
+    "driver_contains": "rtc-ds1307",
+    "battery_backup_verified": false
+  },
+  "touch": {
+    "enabled": false,
+    "gpio": null
+  }
+}
