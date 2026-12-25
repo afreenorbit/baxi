@@ -1,0 +1,164 @@
+# Features
+
+Times are the normal settings. "Dodge" means putting off an offer.
+
+## 1. Dump a task on Baxi
+
+Say or type it. Baxi works out the title, the kind of task, who it's for and any due date, repeats it
+back, and saves it.
+
+| Kind | Example | What Baxi prepares |
+| --- | --- | --- |
+| `email` | "I have to email Prof. Rao about the internship" | A draft email |
+| `work` | "I need to finish the DBMS assignment by Friday" | An outline and 2 to 6 small steps |
+| `form` | A form you show it | A list of what it needs, and small steps |
+| `time` | "Find me time to study physics" | A free half hour, 9 am to 9 pm, in the next 7 days |
+
+To correct a date, say "no, it's Monday". To remove a task, say "forget this task" and then yes.
+**Code:** `Assistant._understand`, `Brain.understand`. **Language:** Saaras detects it, and Baxi answers in it.
+
+## 2. It starts without you
+
+A background worker prepares each task straight after you add it, and the LCD shows "making a start...".
+If the AI fails, the task is kept as one plain step. Unfinished work continues after a restart.
+**Code:** `Assistant.prepare`, `Brain.plan`, `Brain.email`.
+
+### Showing it a notice or form
+
+Press `n` in the face window, then `y` to send the photo. Or use the camera, drop a file or choose one on the laptop page: photo, PDF or Word.
+Baxi reads the date aloud and waits for you to confirm it. It uses a date only if those words are really
+on the page; otherwise it asks.
+If your calendar is connected, a clear yes also puts the due date there.
+
+**Bigger work and forms go to the Sarvam agent.** It looks at when you're free, finds sources on the web, writes a first page, makes small steps and
+picks one or two free hours before the deadline. Then Baxi asks: "I've started your DBMS report. Shall I book 60 minutes today at 5 PM and Sunday at
+9 AM?" Say yes and both go in your calendar. Say "no, tomorrow at 6" and it checks that time and asks again. See [SARVAM.md](SARVAM.md).
+**Code:** `agent.py`, `Assistant._agent`, `_ask_slots`, `_book_slots`.
+If the page has several coming dates, such as an assignment, a quiz and a viva, Baxi reads them all out, and one clear yes
+puts every one on your calendar. The dates come from fixed rules; the AI only gives each one a short name.
+**Code:** `Assistant.notice`, `Brain.notice`, `Brain.all_dates`, `Assistant._save_dates`, `SarvamAI.read_document`.
+
+## 3. It catches you at the right moment
+
+The laptop reports who it sees about once a second. After three matching reports, Baxi greets you and
+brings up **one** task: the nearest due date first. The same task isn't raised again for 20 minutes.
+
+- The first time you sit down each day, Baxi starts with **your day** (section 9).
+- Each person gets their own name, tasks, language and colour on every screen ([SCREENS.md](SCREENS.md)).
+- If a different known face appears, the last person's things are hidden at once.
+- If someone else is there, the task disappears from the screen and Baxi won't talk about it.
+- A lone "Unknown" is forgiven for 4 seconds, in case you turned your head.
+- With no face or movement for 2 minutes, Baxi decides you've left.
+
+**Code:** `Assistant.seen`, `_read_day`, `tick`, `_choose`, `_offer_line`.
+
+## 4. You finish it together
+
+**Emails.** Baxi reads the draft. Say what to change, or "send it". If it has no address, type one on the
+laptop page. The LCD then shows the name, the address, YES and NO. Only a clear yes sends. After 60 seconds
+with no answer, nothing is sent.
+**Code:** `_review`, `_ask_send`, `_send`, `mailer.py`.
+
+**Bigger tasks.** Say yes and a 10-minute ring starts. Say "done" to finish early or "stop" to end it. When
+time is up, Baxi asks whether you finished. If not, it offers 5 more minutes.
+**Code:** `_start`, `_finish_step`.
+
+**Free time.** Baxi suggests a time, and books it only after a clear yes.
+**Code:** `_book`, `gcal.py`.
+
+## 5. Dodge twice and it asks why
+
+Saying "later", or ignoring an offer for 90 seconds while sitting there, is a dodge. Walking away isn't.
+Ask "what should I do now?" and Baxi offers one task to begin; "later" to that counts too.
+On the second dodge, the LCD shows four icons and you answer by voice:
+
+| Answer | What Baxi does |
+| --- | --- |
+| Too big | Offers a much smaller step, up to 5 minutes |
+| Confusing | Explains it in one sentence, then a small step |
+| Tired | Offers up to 3 easy minutes, a 10-minute break, or tomorrow |
+| Forgot | Offers a small step right now |
+
+It also asks why when a task has gone quiet: 4 hours without progress if it's due within a day, 18 hours within 3 days,
+36 hours within a week, otherwise 3 days.
+
+For a finished email draft, it simply offers to read it. You can also say "it's too big" at any offer or
+during a session.
+**Code:** `_dodge`, `_ask_why`, `_help`, `words.reason`, `Brain.smaller`.
+
+## 6. Documents
+
+Show Baxi a report or notes and it gives a short summary, then answers questions: "what does the document say about cost?"
+It answers only from the document. It remembers the words only until it restarts, and only for the person who shared it.
+"Forget this document" removes it at once.
+**Code:** `Assistant._document`, `Brain.about_document`.
+
+## 7. Calendar by voice
+
+"Add dentist to my calendar on Monday at 4 pm", "What's on my calendar tomorrow?", "Delete the dentist event on Monday".
+Baxi asks for anything missing, reads back exactly what it will do, and does it only after a clear yes. If several events
+match, it asks which one. It always uses the calendar of the person whose face it recognises, and nobody else's. It reminds you 20 and 5 minutes before events, only when you're alone.
+"Do I have any work tomorrow?" looks in the calendars and at the tasks due that day. If the calendar can't be read, Baxi says so, never "nothing".
+You can just talk. If something is missing, Baxi asks and remembers the rest: "Put the submission on the 29th", "What time?", "5 in the evening".
+"Team practice on the 26th and 29th" makes one on each day. "No, I meant Tuesday" or "make it 7 pm" moves what it has just booked. A move is
+read out and needs a clear yes; the new time is added before the old one is removed. "Never mind" drops it. Friendly talk can't change the
+calendar, so a reply that says it did is never spoken.
+**Code:** `calendar_voice.py`, `gcal.py`, `Assistant._calendar`, `_whats_on`, `watch_calendar` in `baxi_server.py`.
+
+## 8. A small companion
+
+- **Chat:** anything that isn't a task. If you sound low, it may suggest talking to a friend.
+- **Diary:** "I drank two glasses of water", "my mood is 4", "note down that...". Only what you really said is saved.
+- **Gentle reminders:** stretch, rest your eyes, water, mood, bedtime. Never two within 5 minutes, never during a task,
+  never with company. `BAXI_NUDGES=off` turns them off.
+- **This week:** a private page with water, desk time, breaks and mood, opened from the laptop page.
+
+Baxi is a companion, not a medical device.
+**Code:** `wellness.py`, `Brain.talk`, `words.diary`.
+
+## 9. Your day
+
+Say everything at once: "Today I want to learn graph algorithms, buy a notebook, and lab quiz tomorrow at 10". Baxi splits it up:
+
+| What you said | Where it goes |
+| --- | --- |
+| Small things and things to learn | Today's list. Learning goals also get small steps |
+| Bigger work with a date | Your tasks, and today's list on the day it's due |
+| Something at a set time | Your calendar, after a clear yes. Without a calendar, the list |
+| "I finished the lab record" | Ticked off. Say "no" within half a minute to put it back |
+
+The list shows on the LCD and the laptop page, and changes as you finish things. Unfinished things stay for the next day.
+Each day opens with its own screen and face:
+
+| The day | Screen | Face |
+| --- | --- | --- |
+| Something is due | Deadline day | Wide eyes, and that task is offered first |
+| 3 or more events, or 5 or more things | Busy day | Calm |
+| Something to learn | Learning day | Happy |
+| Nothing yet | Free day, "One small thing?" | Happy |
+| Everything ticked | All done! | Hearts |
+
+After 8 pm, once, Baxi says how much you finished.
+**Code:** `day.py`, `Brain.actions`, `Assistant._several`, `_read_day`, `_tick_off`, `_recap`.
+
+## 10. It notices what you're doing
+
+Optional. Start `laptop/activity.py`, or `start_laptop.ps1 -Activity`. The laptop then sends one word, never names or pictures
+([SAFETY.md](SAFETY.md)).
+
+| What happens | What Baxi does |
+| --- | --- |
+| You're coding, writing, reading or learning | Shows it for a few seconds each minute, and mostly holds back other tasks |
+| You're in a meeting | Stays silent. Event reminders only show on the screen |
+| 45 seconds of videos or chats during a session | Asks once, gently: "Still on DBMS assignment?" Not again for 5 minutes |
+| 10 minutes of videos or chats otherwise | Brings up one task |
+| Nothing touched for 5 minutes | Gets sleepy |
+| You leave during a session (works without the helper too) | Pauses the timer after about 20 seconds, and carries on when you're back |
+
+It works from fixed lists of programs and words, so it will sometimes guess wrong: a lecture without "lecture" in its name counts as fun.
+**Code:** `laptop/activity.py`, `day.Activity`, `Assistant._watch_session`, `_bring_up`.
+
+## Settings
+
+In `pi/baxi.env.example`: session length, time between offers, daily spending limit, real or practice email.
+Other timings are in `pi/baxi/config.py`.

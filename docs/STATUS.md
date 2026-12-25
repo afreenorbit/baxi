@@ -1,0 +1,77 @@
+# Status
+
+"Tested" means it was actually run. Update this page whenever that changes.
+
+## Tested with real Sarvam
+
+`check_sarvam.py` passed for every product, in English, Hindi and Kannada where it matters:
+
+| Product | What was checked |
+| --- | --- |
+| Bulbul v4 Flash, Saaras v4 | Bulbul spoke a sentence, and Saaras heard the same words in the right language. About 1 second for both |
+| Sarvam 105B | Tasks, dates, plans, emails, notices, questions about a document. About 0.4 seconds for a decision |
+| Sarvam 105B Conversations | Friendly replies |
+| Document AI | Read a made-up notice from a picture, about 3 seconds. The date and time were right |
+| Translate | A calendar message into Hindi |
+| Managed Agents | Eight tasks (4 English, 2 Hindi, 2 Kannada): each got a first page, small steps and free times, in 4 to 8 seconds |
+
+- **Several requests in one sentence:** 12 sentences (7 English, 3 Hindi, 2 Kannada) were split correctly, each in under a second. The rules were
+  adjusted on these same sentences.
+- **A whole pretend week:** a PDF with three dates, a plan for the day, ticking things off, then waking up on two later days. The calendar was a stand-in.
+
+- **Talking back and forth:** 12 typed conversations (8 English, 3 Hindi, 1 Kannada) with a pretend calendar: answering "What time?", "I told you the 26th, not
+  the 29th", "make it 7 pm", two days at once, "never mind". Every event ended on the right day. The rules were adjusted on these same conversations.
+- **The whole path with the agent:** a face from a saved photo, a spoken task, the agent, Baxi's question, a spoken yes, and both events in a real
+  Google Calendar (removed afterwards). In Hindi, with a PDF read by Document AI, a "no, tomorrow at 6" and a pretend calendar.
+
+Also with real Sarvam: three spoken conversations from start to finish (an email in English, an assignment in Hindi,
+a report in Kannada), and the laptop page with typed Hindi and a photographed notice.
+
+**Not an accuracy score:** the voices were Bulbul's, not people's, and the 30 sentences used to improve understanding were
+also the ones it was checked on (30 of 30 at the end). Real voices, accents and noisy rooms are untested.
+
+## Tested on a laptop, free
+
+- **Automatic tests:** behaviour, screens, routes, email results, calendar, documents, diary, dates and hardware logic. They
+  use a fake clock, mail server and calendar.
+- **Your day, drifting, leaving and coming back:** in the browser with `run_on_laptop.py`, using pretend activity.
+- **Face recognition:** the real model, on the project's saved test photos.
+- **The face chooses the calendar:** `run_on_laptop.py --face` with saved photos of two people and pretend calendars. Each event went only to the
+  recognised person's calendar.
+- **The page, in a browser:** desktop and phone width.
+
+## Not tested yet
+
+| What | Why it matters |
+| --- | --- |
+| Baxi on the Raspberry Pi | So far it has only run on a laptop |
+| `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
+| Talking through the page with a real microphone | Sarvam heard recorded voices, and the silence detector passed its tests, but not together with a person |
+| `activity.py` during a real working day | Its word lists were only checked on sample window names |
+| Sending a real email | Only a fake mail server was used |
+| Reading more than the main calendar, with a real account | It needs a new sign-in. Only tested with a stand-in for Google |
+| Hindi and Kannada on the LCD | The test computer lacked the library that joins letters. Without it, Baxi uses English |
+| Hindi and Kannada sentences | They need a check by a fluent speaker |
+| Lights, head, button, robot speaker | Only simulated |
+
+Face recognition scored 98.8%, but on only 83 photos of three people. One test photo of Afreen only just
+passed (0.55, with 0.525 needed), so add more photos.
+In `test_3.jpeg` no face is found at all, because it fills the whole picture: sit at a normal desk distance.
+
+## Known limits
+
+- **A photo of your face might fool the camera.** That's why sending also needs a spoken or pressed yes.
+- **Baxi can't tell voices apart.** It assumes the person in front of the camera is the one talking.
+- **Laptop webcams are weak at small print.** For a full page, upload a phone photo on the laptop page.
+- **A booked time isn't checked again** for clashes added after Baxi found it.
+- **What the agent writes is a starting point.** Baxi checks its form, times and links, not whether every sentence is right.
+- **The check for made-up details in emails** catches numbers, days and "I have finished / attached" claims, mostly in English.
+  Always listen to the draft.
+
+## Next steps, in order
+
+1. Talk to `run_on_laptop.py --real` with a real microphone, in all three languages.
+2. Run practice mode on the Pi with the LCD and sensor, then the laptop programs with a live webcam.
+3. Have fluent speakers check the Hindi and Kannada.
+4. Test one real email, sent to yourself.
+5. Compare avoided tasks started with and without Baxi, with a few friends.

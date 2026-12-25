@@ -1,0 +1,14 @@
+# DO NOT install until battery backup and an offline boot have been tested.
+# The helper also refuses restoration unless battery_backup_verified is true.
+[Unit]
+Description=Restore BAXI time from verified external DS3231
+After=systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+Before=baxi2.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 "/home/baxi/baxi2/hardware/rtc.py" --restore
+
+[Install]
+WantedBy=multi-user.target
