@@ -89,7 +89,7 @@ For a finished email draft, it simply offers to read it. You can also say "it's 
 during a session.
 **Code:** `_dodge`, `_ask_why`, `_help`, `words.reason`, `Brain.smaller`.
 
-If the Sarvam Voice Agent is set up, Baxi can also **call you** about it and talk it through: [VOICE_AGENT.md](VOICE_AGENT.md).
+If the Sarvam Voice Agent is set up, Baxi can also **call you** about it and talk it through. **Call my cell phone** rings your real phone and tells you your day: [VOICE_AGENT.md](VOICE_AGENT.md).
 
 ## 6. Documents
 

@@ -1,7 +1,9 @@
 # Baxi's calls
 
 When you keep putting something off, Baxi rings. You press **Answer** and talk with a
-[Sarvam Voice Agent](https://docs.sarvam.ai/voice-agents/introduction). For now it rings on the laptop page, so no phone number is needed.
+[Sarvam Voice Agent](https://docs.sarvam.ai/voice-agents/introduction). That rings on the laptop page, so no phone number is needed.
+
+There is also a **Call my cell phone** button. It rings your real phone, tells you your day and sends you back to the screen.
 
 ## When it rings
 
@@ -27,6 +29,18 @@ Your own words decide. The voice agent has no tool to book, send or delete anyth
 
 Sarvam 105B reads the call and suggests which of these it was. Fixed rules in `brain.after_call` then check that you really said it.
 
+## Call my cell phone
+
+Press the button under **Today**, or say "call my cell phone". Baxi never calls your phone by itself.
+
+1. Your phone rings. Baxi says hello and reads out what's left of today: events from your calendar and things on your list.
+2. It suggests going back to the screen to start, and hangs up.
+3. At the screen, Baxi goes on with the first task. While you talk on the phone, it stays quiet at the desk.
+
+Nothing said on the phone starts, books or finishes anything. Only "stop calling me" counts: no more calls that day. Baxi calls a phone at most
+5 times a day, with 2 minutes in between, and only when it sees you alone at the desk. A 45-second call costs ₹3.90 without GST. A call you don't
+answer is free. Setting it up: [Your own phone](#your-own-phone).
+
 ## Set it up, once
 
 You need a Sarvam account with Voice Agents. It costs ₹3.50 for each started minute, without GST. Baxi hangs up after 3 minutes and stops
@@ -44,6 +58,8 @@ calling when `BAXI_DAILY_RUPEES` (or `--rupees`) could be passed.
 | `due` | Friday |
 | `next_step` | Open your notes and write the heading |
 | `minutes` | 5 |
+| `place` | screen |
+| `day` | 5 PM Dentist; DBMS assignment, due |
 
    A new agent also has a sample variable, `user_name`. Delete it, or edit it and turn off **Include in context**.
 
@@ -104,6 +120,13 @@ If they agree to start, say you will start the timer together, and end the call.
 If they name a time, repeat it once, say you will ask them on the screen before booking it, and end the call.
 If they say no, that is fine. Ask once if another time suits them, then say goodbye and end the call.
 
+On a phone
+This call is on a {{place}}. On a screen, do everything above. On a phone, only do this: tell them their day, answer short questions about it, then
+send them back to the screen. Keep it under one minute.
+Their day: {{day}}. The greeting already says it, so repeat it only if they ask. Never add anything that is not in it.
+When they answer, say something like "Okay, let's head back to the screen and work on it together", then end the call. On a phone you can't start a
+timer or book a time, so never say you will: they can tell you at the screen.
+
 Never
 Never say that you booked, sent, saved or changed anything. You can't. Never do the work for them or give answers to homework.
 Never ask for passwords, money or personal details. If they ask you to stop calling, say okay and end the call at once.
@@ -118,11 +141,26 @@ Baxi rings -> you press Answer -> the page asks Baxi for a one-time address -> B
 ```
 
 - The key stays with Baxi. The page gets one address for one call.
-- The agent gets your first name, the task, its due date and the next step. It never gets your calendar or other tasks.
+- On the page, the agent gets your first name, the task, its due date and the next step. It never gets your calendar or other tasks.
+- For a phone call you asked for, it also gets today's list, with calendar events, because it reads that to you.
 - Sarvam keeps call records and recordings in your Voice Agents account. Delete them there.
 - `laptop/ui/voice_agents.js` is Sarvam's own page program (`@sarvam/voice-agents-sdk` 0.0.42, MIT licence), bundled so nothing loads from another site.
 
-## Not done yet: ringing a real phone
+## Your own phone
 
-Sarvam's [instant outbound call](https://docs.sarvam.ai/api-reference/instant-outbound/create) can ring a phone with the same agent. It needs a phone
-number rented in Voice Agents (₹59 for 30 days when this was written) and an identity check by the account owner.
+Sarvam bills this by use, from your credits: ₹59 for a number for 30 days, ₹3.50 a started minute, and ₹0.20 for each started 30 seconds on the line.
+All without GST. The number renews every 30 days until you release it.
+
+1. In Voice Agents, open [Phone numbers](https://indus.sarvam.ai/samvaad/deploy/phone-numbers). Under **Rent from Sarvam**, press **Get started**.
+2. Choose **Individual** or **Business** and finish the identity check yourself. An individual needs a PAN or Aadhaar.
+3. Buy a number.
+4. Fill in `.env`:
+
+| In `.env` | What to put |
+| --- | --- |
+| `SARVAM_PHONE_CONNECTION` | The ID of the "Sarvam Vobiz" connection |
+| `SARVAM_PHONE_NUMBER` | The number you rented, like `+918012345678` |
+| `SARVAM_VOICE_VERSION` | The committed version to call with, like `2`. Empty means 1 |
+| `BAXI_PHONE_AFREEN` | Afreen's own cell phone, with the country code. For Akshay it's `BAXI_PHONE_AKSHAY`, and so on |
+
+Only put in someone's number if they agreed to be called. Restart Baxi after changing `.env`.

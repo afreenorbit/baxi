@@ -67,7 +67,7 @@
     <div class="card" id="contact" hidden><h2 id="contactTitle"></h2>
       <form class="row"><input type="text" id="cname" aria-label="Name" placeholder="Name, like Prof. Rao" required>
       <input type="email" id="cmail" aria-label="Email address" placeholder="Email address" required><button class="main">Save</button></form></div>
-    <div class="card" id="day" hidden><h2>Today <span id="dayCount"></span></h2><ul id="dayList"></ul><p id="now"></p></div>
+    <div class="card" id="day" hidden><h2>Today <span id="dayCount"></span></h2><ul id="dayList"></ul><p id="now"></p><div class="row"><button id="cell" hidden>Call my cell phone</button></div></div>
     <div class="card"><h2>Your tasks</h2><div id="tasks"></div></div>
     <div class="card" id="doc" hidden><h2 id="docName"></h2><p id="docInfo"></p><ul id="docPoints"></ul>
       <div class="row" id="docButtons"><button class="main" data-say="Take my viva">Take my viva</button><button data-say="Summarise this document">Sum it up</button><button class="quiet" data-say="Forget this document">Forget it</button></div></div>
@@ -215,6 +215,7 @@ async function hangUp(tell=true){
   if(tell)await post('call/end',JSON.stringify({lines:mine.lines}),'application/json');
   busy--;call=null;if(!busy&&!rec)status()}
 $('answer').onclick=answer;
+$('cell').onclick=async()=>{$('cell').disabled=true;const r=await fetch('/api/phone',{method:'POST',headers:H});if(!r.ok)fail(await r.text()||"Baxi can't call your phone right now.");refresh()};
 $('hangup').onclick=()=>{if(call)hangUp();else{ringing(false);$('call').close();say('later')}};
 $('call').addEventListener('cancel',e=>{e.preventDefault();$('hangup').click()});
 
@@ -271,7 +272,7 @@ async function refresh(){try{const r=await fetch('/api/status');if(!r.ok)throw 0
     if(owner&&now!==owner){                       // someone else is here: remove the last person's words and stop reading them aloud
       if(playing)playing.pause();$('chat').replaceChildren();for(const id of ['text','cname','cmail'])$(id).value='';$('contact').hidden=true}
     if(now!==owner)lastTasks='';owner=now;
-    if(calls!==!!s.calls){calls=!!s.calls;lastTasks=''} callBox(other&&!call?null:s.call);      // only the page that speaks rings
+    if(calls!==!!s.calls){calls=!!s.calls;lastTasks=''} $('cell').hidden=!s.phone;$('cell').disabled=!!s.on_phone;$('cell').textContent=s.on_phone?'Calling your cell phone…':'Call my cell phone'; callBox(other&&!call?null:s.call);      // only the page that speaks rings
     $('answers').hidden=!s.yes_no;drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
     $('session').hidden=!s.session;if(s.session){$('left').textContent=Math.floor(s.session.left/60)+':'+String(s.session.left%60).padStart(2,'0');$('step').textContent=(s.session.paused?'Paused while you are away. ':'')+s.session.step}
     drawMic(s.mic||null);

@@ -397,6 +397,8 @@ def never_mind(text):
 
 
 _CALL_ME = re.compile(r"\b(call|ring|phone) me\b|\b(mujhe|muje) (call|phone) kar|मुझे (कॉल|फ़ोन|फोन) कर|(ನನಗೆ|ನಂಗೆ) (ಕಾಲ್|ಕರೆ|ಫೋನ್) ಮಾಡ", re.I)
+_MY_PHONE = re.compile(r"\b(call|ring) (me on )?my (phone|mobile|cell)\b|\b(call|ring|phone) me on (the|my) (phone|mobile)\b|\b(mere|mera) (phone|mobile) (par|pe) call|"
+                       r"मेरे (फ़ोन|फोन|मोबाइल) (पर|पे) (कॉल|call)|ನನ್ನ (ಫೋನ್|ಮೊಬೈಲ್)[\s\u200c]?ಗೆ (ಕಾಲ್|ಕರೆ|call)", re.I)
 _START_NOW = re.compile(r"\b(start|begin|do it) (it |this )?(right )?now\b|\blet.?s (start|begin|go|do it)\b|\bi.?(ll| will) (start|begin)\b|"
                         r"\bshuru (kar|kart)|शुरू कर|ಶುರು ಮಾಡ|ಈಗಲೇ ಮಾಡ", re.I)
 
@@ -417,6 +419,11 @@ def already_done(text):
 def wants_call(text):
     """"Call me about this", but not "remind me to call me back" or a longer request."""
     return bool(_CALL_ME.search(text)) and not no_calls(text) and len(tokens(text)) <= 8 and not has_to(text)
+
+
+def wants_phone(text):
+    """"Call my phone": the real one, not Baxi's own ringing on the page."""
+    return bool(_MY_PHONE.search(text)) and not no_calls(text) and len(tokens(text)) <= 12
 
 
 def starts_now(text):
@@ -590,6 +597,20 @@ PHRASES = {
     "call_hi": ("Hi {name}, it's Baxi. {title} is still waiting. What's making it hard to start?",
                 "नमस्ते {name}, मैं बैक्सी। {title} अभी बाकी है। शुरू करने में क्या मुश्किल आ रही है?",
                 "ಹಾಯ್ {name}, ನಾನು ಬ್ಯಾಕ್ಸಿ. {title} ಇನ್ನೂ ಬಾಕಿ ಇದೆ. ಶುರು ಮಾಡಲು ಏನು ಕಷ್ಟ ಆಗ್ತಿದೆ?"),
+    "phone_hi": ("Hi {name}, it's Baxi. {day} Shall we head back to the screen and start with {title}?",
+                 "नमस्ते {name}, मैं बैक्सी। {day} चलिए, screen पर वापस चलते हैं और {title} से शुरू करते हैं?",
+                 "ಹಾಯ್ {name}, ನಾನು ಬ್ಯಾಕ್ಸಿ. {day} ಸ್ಕ್ರೀನ್‌ಗೆ ಹಿಂತಿರುಗಿ {title} ಶುರು ಮಾಡೋಣವೇ?"),
+    "phone_hi_free": ("Hi {name}, it's Baxi. {day} Shall we head back to the screen and plan something?",
+                      "नमस्ते {name}, मैं बैक्सी। {day} चलिए, screen पर वापस चलकर कुछ plan करते हैं?",
+                      "ಹಾಯ್ {name}, ನಾನು ಬ್ಯಾಕ್ಸಿ. {day} ಸ್ಕ್ರೀನ್‌ಗೆ ಹಿಂತಿರುಗಿ ಏನಾದರೂ ಯೋಜಿಸೋಣವೇ?"),
+    "phone_day": ("Here's your day: {items}.", "आज ये है: {items}।", "ಇಂದು ಇವು ಇವೆ: {items}."),
+    "phone_day_free": ("You have nothing planned for today.", "आज कुछ तय नहीं है।", "ಇಂದು ಏನೂ ನಿಗದಿಯಾಗಿಲ್ಲ."),
+    "phoning": ("Okay, I'm calling your cell phone.", "ठीक है, आपके phone पर call कर रही हूँ।", "ಸರಿ, ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡುತ್ತಿದ್ದೇನೆ."),
+    "phone_back": ("Good talking to you, {name}. Now let's get going.", "बात करके अच्छा लगा, {name}। अब काम शुरू करते हैं।",
+                   "ಮಾತಾಡಿ ಖುಷಿಯಾಯ್ತು, {name}. ಈಗ ಶುರು ಮಾಡೋಣ."),
+    "phone_missed": ("You didn't pick up, {name}. I'm here when you're ready.", "आपने phone नहीं उठाया, {name}। जब मन हो, मैं यहीं हूँ।",
+                     "ನೀವು ಫೋನ್ ತೆಗೆಯಲಿಲ್ಲ, {name}. ನೀವು ಸಿದ್ಧವಾದಾಗ ನಾನು ಇಲ್ಲೇ ಇರುತ್ತೇನೆ."),
+    "no_phone": ("I can't call your phone right now.", "अभी आपके phone पर call नहीं कर सकती।", "ಈಗ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ."),
     "ringing": ("I'm calling you about {title}.", "{title} के लिए आपको call कर रही हूँ।", "{title} ಬಗ್ಗೆ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಿದ್ದೇನೆ."),
     "no_calls": ("Okay, no more calls today. {title} stays on your list.", "ठीक है, आज और call नहीं करूँगी। {title} लिस्ट में रहेगा।",
                  "ಸರಿ, ಇವತ್ತು ಇನ್ನು ಕರೆ ಮಾಡಲ್ಲ. {title} ಪಟ್ಟಿಯಲ್ಲಿ ಇರುತ್ತದೆ."),

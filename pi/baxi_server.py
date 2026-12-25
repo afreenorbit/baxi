@@ -33,7 +33,7 @@ from baxi.sarvam_ai import WORD, AIError, SarvamAI
 from baxi.screens import touched
 from baxi.sound import seconds as wav_seconds
 from baxi.store import Store
-from baxi.voice_agent import VoiceAgent
+from baxi.voice_agent import Phone, VoiceAgent
 from baxi.words import OFTEN_SAID, calls_baxi, tokens
 
 HERE = Path(__file__).resolve().parent
@@ -80,7 +80,7 @@ def create_app(settings, assistant, ai, display, robot=None):
     voice_lock = threading.Lock()
     mic = app.mic = Mic()                      # the microphone on the Pi, if pi_audio.py --laptop is running
     mic.wake, mic.anyone = settings.wake, assistant.alone
-    mic.on_call = lambda: assistant.mode in ("ringing", "calling")
+    mic.on_call = lambda: assistant.mode in ("ringing", "calling") or assistant.on_phone()
 
     @app.before_request
     def check_key():
@@ -272,6 +272,11 @@ def create_app(settings, assistant, ai, display, robot=None):
     def call_me(task_id):
         return ("", 204) if assistant.call_me(task_id) else abort(400, "Baxi can't call about that right now")
 
+    @app.post("/phone")
+    def phone_me():
+        why = assistant.phone_problem()
+        return ("", 204) if not why and assistant.phone_me() else (why, 400, {"Content-Type": "text/plain; charset=utf-8"})
+
     @app.post("/call/answer")
     def answer_call():
         told = assistant.answer_call()
@@ -355,6 +360,7 @@ def build(settings, people, **parts):
                           parts.get("mailer") or Mailer(settings), parts.get("calendars", None) or Calendars(people),
                           clock, now, parts.get("start_worker", True))
     assistant.caller = parts.get("caller") or (VoiceAgent.from_env() if settings.ai == "sarvam" and "ai" not in parts else None)
+    assistant.phone = parts.get("phone") or (Phone.from_env() if settings.ai == "sarvam" and "ai" not in parts else None)
     display = Display(assistant.current_screen, parts.get("lcd"), clock)
     display.someone = lambda: bool(assistant.person)
     robot = parts.get("robot")

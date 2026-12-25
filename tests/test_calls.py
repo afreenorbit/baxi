@@ -57,7 +57,7 @@ def test_the_agent_hears_only_about_this_task(robot):
     robot.calendar.day = [{"summary": "Secret", "start": {"dateTime": "2030-01-07T18:00:00+05:30"}}]
     robot.a.call_me(robot.task)
     told = robot.a.answer_call()
-    assert set(told["variables"]) == {"person_name", "task", "due", "next_step", "minutes"} and "Secret" not in str(told)
+    assert set(told["variables"]) == {"person_name", "task", "due", "next_step", "minutes", "place", "day"} and told["variables"]["day"] == "not known" and "Secret" not in str(told)
     assert told["language"] == "English" and "Backsy" in told["hello"]
     assert robot.a.answer_call() is None                   # answered once only
 

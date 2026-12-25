@@ -16,6 +16,7 @@ The Pi listens on port 5000. Every route except `/health` needs the header `X-Ba
 | `POST /call/answer` | Nothing | JSON for the voice agent: `variables`, `language`, `hello`, `seconds`. 409 if nothing is ringing |
 | `GET /voice/...` | | Sarvam's one-time address for this call, once. Never the key |
 | `POST /call/end` | `{"lines": [["me", "..."], ["baxi", "..."]]}` | Voice: what Baxi does next. Nothing is booked without another yes |
+| `POST /phone` | Nothing | 204 if Baxi now calls your cell phone, 400 if it can't |
 | `POST /state` | `listening` | 204. Baxi looks attentive |
 | `GET /events` | | Voice when Baxi starts talking by itself, or 204 |
 | `GET /status` | | JSON. Tasks, `colour` and `sarvam` (what each Sarvam product just did) appear only when their owner is alone |

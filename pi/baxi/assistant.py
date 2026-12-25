@@ -51,6 +51,7 @@ CONFIRMS = ("confirm_send", "confirm_book", "confirm_slots", "confirm_date", "co
 DID = {"read_page": "read your assignment", "web_search": "searched the web", "save_first_page": "wrote your first page",
        "save_steps": "made small steps", "get_free_times": "checked when you're free", "suggest_times": "picked times to suggest"}
 NEXT = {"read_page": "web_search", "web_search": "save_first_page", "save_first_page": "save_steps", "save_steps": "suggest_times"}
+PHONE_A_DAY, PHONE_GAP = 5, 120        # phone calls to one person: at most this many a day, and this many seconds apart
 CALL_GAP = 3 * 3600                    # seconds before Baxi calls about the same task again by itself
 MISSED = (5, 45)                       # minutes after a booked time began: nothing started, so Baxi calls
 PRIVATE = ("call", "clock", "reminder", "today", "doing", "paused", "drift", "viva")      # screens only their owner may see
@@ -107,6 +108,8 @@ class Assistant:
         self.pages = {}                                    # task -> the page it came from, in memory only, for the agent
         self.running = {}                                  # person -> jobs being done for them now
         self.caller = None                                 # the Sarvam Voice Agent, when it's set up (baxi_server.py)
+        self.phone = None                                  # rings real phones, when a number is rented (baxi_server.py)
+        self.phoned = []                                   # phone calls going on: dicts with who, which call and when to look again
         self.rang, self.call_next = {}, set()              # task -> when Baxi last called about it; tasks to call about next
         self.no_calls = {}                                 # person -> the day they told Baxi to stop calling
         if hasattr(brain.ai, "on_use"):
@@ -388,6 +391,7 @@ class Assistant:
             now = self.clock()
             while self.outbox and now >= self.outbox[0].expires:
                 self.outbox.popleft()                      # nobody was listening: don't let it block new lines
+            self._watch_phones(now)
             if self.person and now - max(self.face_at, self.moved_at) > self.s.away_after:
                 self.store.log(self.person, "left")
                 self._leave()
@@ -427,7 +431,7 @@ class Assistant:
             elif self.mode == "idle" and self.alone() and not self.outbox and not self.reading_day and self.current_screen()["kind"] not in ("done", "today"):
                 info, lang, after = self.pending.get(self.person, (None, None, 0))
                 what, seconds, still = self.activity.now()
-                if what == "meeting":
+                if what == "meeting" or self.on_phone():
                     pass                                   # never talk over a meeting
                 elif self.day_told.get(self.person) != self.today() and self.now().hour >= 5:
                     self._new_day()                        # still here from last night
@@ -722,6 +726,102 @@ class Assistant:
                     return True
         return False
 
+    # Their own cell phone, only when they ask for it. It tells them their day and sends them back to the screen.
+    # Nothing said there starts, books or finishes anything.
+    def on_phone(self):
+        """Baxi stays quiet at the desk while it's talking with them on the phone."""
+        return any(call["person"] == self.person for call in self.phoned)
+
+    def phone_problem(self):
+        """Why Baxi can't call their cell phone now, for the page, or "" if it can."""
+        if not self.phone or not self.alone() or not self.phone.of(self.person) or self.mode in ("viva", "ringing", "calling") or self.on_phone():
+            return "Baxi can't call your phone right now."
+        today = [h["ts"] for h in self.store.history(self.person) if h["what"] == "phoned" and self.clock() - h["ts"] < 86400]
+        most = voice_agent.rupees(voice_agent.MINUTES * 60)
+        if self.no_calls.get(self.person) == self.today():
+            return "You asked Baxi to stop calling today."
+        if len(today) >= PHONE_A_DAY:
+            return f"Baxi has called your phone {PHONE_A_DAY} times today. That's the most it will."
+        if self.clock() - max(today, default=-1e9) < PHONE_GAP:
+            return "Baxi called you a moment ago. Try again in two minutes."
+        if self.store.spent(self.today().isoformat()) + most > self.s.daily_rupees:
+            return f"A call could cost ₹{most:g}, which is more than what's left of today's ₹{self.s.daily_rupees:g} limit."
+        return ""
+
+    def phone_me(self):
+        """They pressed the button or asked for it. Counts the dearest it can cost first, so the daily limit holds. True if it's about to ring."""
+        with self.lock:
+            if self.phone_problem():
+                return False
+            day = self.today().isoformat()
+            self.store.add_spend(day, "phone", voice_agent.rupees(voice_agent.MINUTES * 60))
+            self.store.log(self.person, "phoned")
+            call = {"id": None, "person": self.person, "day": day, "began": self.clock(), "next": self.clock() + 20}
+            self.phoned.append(call)
+            self.jobs.put(("phone", self.person, call, self._briefing()))
+            return True
+
+    def _briefing(self):
+        """What the voice agent gets for a phone call: today's list, and the first thing to do."""
+        lang = self.lang()
+        items = [f"{i['clock']} " * bool(i["clock"]) + (say("due_item", lang, title=i["title"]) if i["due"] else i["title"])
+                 for i in self._items(lang) if i["mark"] != "done"][:6]
+        day = say("phone_day", lang, items="; ".join(items)) if items else say("phone_day_free", lang)
+        task = next((t for t in self._tasks_in_order() if self.store.next_step(t["id"])), None)
+        told = self._told({**dict(task), "language": lang}, self.store.next_step(task["id"]), "phone_hi", "phone", day=day) if task else {
+            "language": voice_agent.LANGUAGES[lang], "hello": say("phone_hi_free", lang, name=self.person, day=day).replace("Baxi", NAME_ALOUD[lang]),
+            "variables": {"person_name": self.person, "task": "nothing yet", "due": "no date given", "next_step": "tell Baxi what to do first", "minutes": "5", "place": "phone"}}
+        told["variables"]["day"] = "; ".join(items) or "nothing planned"
+        return told
+
+    def _ring_phone(self, person, call, told):
+        attempt = self.phone.ring(person, told)
+        with self.lock:
+            call["id"] = attempt
+            if attempt:
+                self._used("Sarvam Voice Agent", "called your cell phone", person)
+                return
+            self.phoned.remove(call)
+            if self.person == person and self.alone():
+                self._announce("no_phone", emotion="sad")
+
+    def _watch_phones(self, now):
+        for call in self.phoned:
+            if call["id"] and now >= call["next"]:
+                call["next"] = now + 10
+                self.jobs.put(("phone_over", call["person"], call))
+
+    def _phone_over(self, person, call):
+        """Afterwards: the real cost, whether they said to stop calling, and back to the screen."""
+        result = self.phone.outcome(call["id"])
+        with self.lock:
+            if call not in self.phoned or not result and self.clock() - call["began"] < 330:
+                return
+            self.phoned.remove(call)
+            if result:
+                self.store.add_spend(call["day"], "phone", voice_agent.rupees(result["seconds"]) - voice_agent.rupees(voice_agent.MINUTES * 60))
+                if any(words.no_calls(text) for text in result["said"]):
+                    self.no_calls[person] = self.today()
+                    return
+            if self.person != person or not self.alone() or self.mode != "idle":
+                return
+            lang = self.lang()
+            if result and not result["seconds"]:
+                return self._announce("phone_missed", lang, name=person)
+            line, offer = self._line("phone_back", lang, "happy", name=person), self._offer(ignore_gap=True, reply=True)
+            if offer:
+                offer.text = line.text + " " + offer.text
+            line = offer or line
+            line.expires = self.clock() + 45
+            self.outbox.append(line)
+
+    def _told(self, task, step, hello, place, **more):
+        """All that the voice agent gets to know."""
+        lang, minutes = task["language"] or self.people[task["person"]].language, round(min(step["minutes"], self.s.session_minutes))
+        return {"language": voice_agent.LANGUAGES[lang], "hello": say(hello, lang, name=task["person"], title=task["title"], **more).replace("Baxi", NAME_ALOUD[lang]),
+                "variables": {"person_name": task["person"], "task": task["title"], "due": self.due(task, lang) or "no date given",
+                              "next_step": step["text"], "minutes": str(minutes), "place": place, "day": "not known"}}
+
     def call_me(self, task_id=None):
         """They asked for a call, on the page or in words, so the 3-hour gap doesn't apply. True if it's ringing."""
         with self.lock:
@@ -745,10 +845,7 @@ class Assistant:
             self._watch_call(now)
             self.store.log(self.person, "answered", task["id"])
             self._used("Sarvam Voice Agent", "called you about a task")
-            return {"language": voice_agent.LANGUAGES[lang], "hello": say("call_hi", lang, name=self.person, title=task["title"]).replace("Baxi", NAME_ALOUD[lang]),
-                    "seconds": voice_agent.MINUTES * 60,
-                    "variables": {"person_name": self.person, "task": task["title"], "due": self.due(task, lang) or "no date given",
-                                  "next_step": step["text"], "minutes": str(round(min(step["minutes"], self.s.session_minutes)))}}
+            return {"seconds": voice_agent.MINUTES * 60, **self._told({**dict(task), "language": lang}, step, "call_hi", "screen")}
 
     def call_address(self):
         """The one-time address, once per call and only while it's going on."""
@@ -1678,6 +1775,8 @@ class Assistant:
             if words.reason(text) and len(words.tokens(text)) <= 6:
                 self._set("why", 120, task_id=task["id"], lang=lang)
                 return self._help(words.reason(text), lang)
+        if self.phone and words.wants_phone(text):
+            return self._line("phoning", lang, "happy") if self.phone_me() else self._line("no_phone", lang)
         if words.wants_call(text) and self.call_me(c.get("task_id")):
             return self._line("ringing", lang, "happy", title=self.ctx["title"])
         if words.what_now(text) and self.store.open_tasks(self.person):      # name one thing and offer to begin it
@@ -1820,7 +1919,7 @@ class Assistant:
             self.run_job(self.jobs.get())
 
     def run_job(self, job):
-        person = job[1] if job[0] in ("notice", "today", "events") else (self.store.task(job[1]) or {}).get("person")
+        person = job[1] if job[0] in ("notice", "today", "events", "phone", "phone_over") else (self.store.task(job[1]) or {}).get("person")
         with self.lock:
             self.running[person] = self.running.get(person, 0) + 1
         try:
@@ -1830,6 +1929,10 @@ class Assistant:
                 self._read_day(person)
             elif job[0] == "events":
                 self.read_events(person)
+            elif job[0] == "phone":
+                self._ring_phone(*job[1:])
+            elif job[0] == "phone_over":
+                self._phone_over(*job[1:])
             else:
                 self._read_notice(*job[1:])
         except Exception as e:
@@ -1954,7 +2057,8 @@ class Assistant:
                 return {**out, "person": None if not self.person else self.person, "mode": "private"}
             out["yes_no"] = self.mode in (*CONFIRMS, "offered", "check_done")
             out["doing"] = self.busy.get(self.person)
-            out["calls"] = self._can_call()
+            out["calls"], out["phone"] = self._can_call(), bool(self.phone and self.phone.of(self.person))
+            out["on_phone"] = self.on_phone()
             if self.mode in ("ringing", "calling"):
                 out["call"] = {"state": self.mode, "title": self.ctx["title"]}
             out["sarvam"] = [{"ago": round(self.clock() - at), "product": product, "did": did}

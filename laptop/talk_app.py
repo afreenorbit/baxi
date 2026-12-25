@@ -24,7 +24,7 @@ import link
 PORT = 8765
 PASS = ("X-Transcript", "X-Reply", "X-Emotion", "X-Language", "Content-Type")
 GET = {"events", "status", "screen.png", "report", "voice"}
-POST = {"call", "talk", "text", "notice", "contact", "state", "close", "new_chat", "mic"}
+POST = {"call", "phone", "talk", "text", "notice", "contact", "state", "close", "new_chat", "mic"}
 URL = f"http://localhost:{PORT}"
 BROWSERS = [os.path.expandvars(p) for p in (
     r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe", r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
