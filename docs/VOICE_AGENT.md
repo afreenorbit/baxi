@@ -32,21 +32,49 @@ Sarvam 105B reads the call and suggests which of these it was. Fixed rules in `b
 You need a Sarvam account with Voice Agents. It costs ₹3.50 for each started minute, without GST. Baxi hangs up after 3 minutes and stops
 calling when `BAXI_DAILY_RUPEES` (or `--rupees`) could be passed.
 
-1. Open [Voice Agents](https://indus.sarvam.ai/samvaad/build/my-agents) and choose **Create from Scratch**. Name it `Baxi`.
-2. In **Variables**, add five input variables: `person_name`, `task`, `due`, `next_step`, `minutes`.
-3. In **Instructions**, paste the greeting and the instructions below. Type `@` to put in each variable where you see `{{...}}`.
-4. In **Settings**: allow English, Hindi and Kannada, start in English, and turn on **Switch language during call**. Choose a **Bulbul V4** voice.
-   Set **Max call length** to 3 minutes, and turn on **Nudge quiet callers** and **Hang up after unanswered nudges**.
-5. Try it in **test agent**, then **commit** it. Baxi can only call with a committed version.
-6. Copy these into `.env`:
+1. Sign in to [Voice Agents](https://indus.sarvam.ai/samvaad/home). Skip "Get a phone number" and "Upgrade your plan": calls on the page use neither.
+2. Open [Agents](https://indus.sarvam.ai/samvaad/build/my-agents) and press **Create from scratch**. The name needs at least 8 characters, so call
+   it `Baxi desk robot`.
+3. In **Variables**, press **Add** once for each of these. The default values are only used when you test the agent.
+
+| Variable name | Default value |
+| --- | --- |
+| `person_name` | friend |
+| `task` | DBMS assignment |
+| `due` | Friday |
+| `next_step` | Open your notes and write the heading |
+| `minutes` | 5 |
+
+   A new agent also has a sample variable, `user_name`. Delete it, or edit it and turn off **Include in context**.
+
+4. In **Instructions**, replace the sample greeting and put in the instructions, both from below. Where you see `{{task}}`, type `@task` and click
+   **task** under "Variables" in the list. Don't press Enter there: that makes a new variable. If "translations are out of date" shows, press
+   **Regenerate**.
+5. In **Settings**, change these and leave the rest. Each change saves by itself.
+
+| Setting | Value |
+| --- | --- |
+| Voice | Aparna - E-Learning Tutor |
+| Per-language voices | On. English: Aparna - E-Learning Tutor. Hindi: Suman - AI Companion. Kannada: Chaitra - Conversational Voice |
+| Starting language | English. Set this before the next one |
+| Languages allowed | English, Hindi and Kannada only |
+| Switch language during call | On |
+| Nudge quiet callers | On, after 10 seconds |
+| Hang up after unanswered nudges | On |
+| Voicemail | Off |
+| Max call length | 3 |
+
+6. Click **v1 · Draft** at the top, then **Commit agent**, write a short note and press **Commit**. Baxi can only call with a committed version, so
+   commit again after every change. **Test agent** lets you talk to it first.
+7. Copy these into `.env`:
 
 | In `.env` | Where to find it |
 | --- | --- |
-| `SARVAM_VOICE_KEY` | **Settings → API Key** in Voice Agents |
-| `SARVAM_VOICE_ORG`, `SARVAM_VOICE_WORKSPACE` | [Deploy with code](https://indus.sarvam.ai/samvaad/deploy/with-code), in the example code |
+| `SARVAM_VOICE_ORG`, `SARVAM_VOICE_WORKSPACE` | At the top of the [API Key page](https://indus.sarvam.ai/samvaad/settings/api-key), next to "Org" and "Workspace" |
 | `SARVAM_VOICE_AGENT` | The agent's **···** menu, **Copy agent ID** |
+| `SARVAM_VOICE_KEY` | The same API Key page, **Create API key**. This is not your `SARVAM_API_KEY`. Keep it secret |
 
-7. Start Baxi with `python run_on_laptop.py --real --rupees 40`. Tasks now have a **Call me about it** button.
+8. Start Baxi with `python run_on_laptop.py --real --rupees 40`. Tasks now have a **Call me about it** button. Allow the microphone when the browser asks.
 
 ### Greeting
 

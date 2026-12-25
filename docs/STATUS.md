@@ -61,7 +61,7 @@ Not a measure of accuracy: one person, one quiet session.
 
 | What | Why it matters |
 | --- | --- |
-| A call with a real Sarvam Voice Agent | It needs the agent and its key first ([VOICE_AGENT.md](VOICE_AGENT.md)) |
+| A call with a real Sarvam Voice Agent | The agent is made and committed. It still needs its key ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
 | Talking through the page with a real microphone | Sarvam heard recorded voices, and the silence detector passed its tests, but not together with a person |
 | Viva in Hindi and Kannada, and how fair the marks are | Only one English viva so far |
