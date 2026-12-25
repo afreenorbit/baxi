@@ -12,6 +12,7 @@ from pathlib import Path
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont, features
 
+from .day import FACES
 from .face import EYE_COLOUR, H, W, draw_face
 from .words import EN, HI, KN, REASONS, label
 
@@ -74,19 +75,41 @@ def write(d, xy, text, size, fill=WHITE):
         x += font(s, size).getlength(t)
 
 
-def day_row(d, y, clock, title, colour):
-    """One line of the day: the time in the person's colour, then what it is."""
-    left = 16
+def left_text(d, x, y, text, size, fill):
+    for s, t in runs(text):
+        d.text((x, y), t, font=font(s, size), fill=fill, anchor="ls")
+        x += font(s, size).getlength(t)
+    return x
+
+
+def day_row(d, y, clock, title, mark, colour, column):
+    """One line of the day: the time, or a circle to tick, then what it is."""
     if clock:
-        x = left
-        for s, t in runs(clock):
-            d.text((x, y), t, font=font(s, 20), fill=colour, anchor="ls")
-            x += font(s, 20).getlength(t)
-        left = max(x + 12, 114)
-    text, size = fit(title if can_draw(title) else "Your event", 22, W - 12 - left, 1)
-    for s, t in runs(text[0]):
-        d.text((left, y), t, font=font(s, size), fill=WHITE, anchor="ls")
-        left += font(s, size).getlength(t)
+        left_text(d, 16, y, clock, 19, colour)
+    elif mark == "done":
+        tick(d, column - 20, y - 7, 9)
+    elif mark == "open":
+        d.ellipse((column - 29, y - 16, column - 11, y + 2), outline=colour, width=3)
+    text, size = fit(title if can_draw(title) else "Your event", 21, W - 12 - column, 1)
+    left_text(d, column, y, text[0], size, GREY if mark == "done" else WHITE)
+
+
+def activity_icon(d, what, cx, cy, c):
+    if what == "code":
+        for side in (-1, 1):
+            d.line([(cx + side * 12, cy - 14), (cx + side * 28, cy), (cx + side * 12, cy + 14)], fill=c, width=6, joint="curve")
+        d.line([(cx + 5, cy - 16), (cx - 5, cy + 16)], fill=c, width=5)
+    elif what == "write":
+        d.polygon([(cx - 24, cy + 18), (cx - 18, cy + 2), (cx + 12, cy - 20), (cx + 22, cy - 8), (cx - 8, cy + 14)], fill=c)
+    elif what in ("read", "learn"):
+        d.polygon([(cx, cy - 10), (cx - 30, cy - 18), (cx - 30, cy + 12), (cx, cy + 20)], fill=c)
+        d.polygon([(cx, cy - 10), (cx + 30, cy - 18), (cx + 30, cy + 12), (cx, cy + 20)], fill=tuple(int(v * .75) for v in c))
+    elif what == "meeting":
+        d.rounded_rectangle((cx - 28, cy - 16, cx + 10, cy + 16), 7, fill=c)
+        d.polygon([(cx + 14, cy - 4), (cx + 30, cy - 15), (cx + 30, cy + 15), (cx + 14, cy + 4)], fill=c)
+    else:                                  # a cup
+        d.rounded_rectangle((cx - 22, cy - 12, cx + 12, cy + 18), 7, fill=c)
+        d.arc((cx + 4, cy - 6, cx + 26, cy + 12), -90, 90, fill=c, width=5)
 
 
 def fit(text, size, max_width, max_lines):
@@ -157,7 +180,7 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
     kind = screen["kind"]
     mine = ImageColor.getrgb(screen["colour"]) if screen.get("colour") else EYE_COLOUR
     if kind == "face":
-        return draw_face(emotion, state, openness, look, t, mine)
+        return draw_face(screen.get("emotion") if emotion == "neutral" and screen.get("emotion") else emotion, state, openness, look, t, mine)
     lang = screen_language(screen.get("lang", EN))
     img = Image.new("RGB", (W, H), (0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -208,13 +231,32 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
             y = block(d, screen["title"] if can_draw(screen["title"]) else "Your next task", 150, 24, 1)
             if screen.get("due"):
                 block(d, label("due", lang, due=screen["due"]), y + 2, 20, 1, GREY)
-    elif kind == "today":                  # the day's events; wide eyes when something is due
-        eyes(img, "surprised" if screen.get("urgent") else "happy", state, openness, look, t, (W / 2, 38), 0.36, mine)
-        write(d, (W / 2, 96), screen["day"], 26, mine)
-        for i, (clock, title) in enumerate(screen["items"][:3]):
-            day_row(d, 134 + i * 34, clock, title, mine)
-        if len(screen["items"]) > 3:
-            write(d, (W / 2, 229), label("more", lang, n=len(screen["items"]) - 3), 16, GREY)
+    elif kind == "today":                  # the day's list. Its face and heading depend on the kind of day
+        rows = [(*r, "event")[:3] for r in screen["items"]]
+        what = screen.get("look", "plain")
+        eyes(img, FACES[what], state, openness, look, t, (W / 2, 32), 0.32, mine)
+        write(d, (W / 2, 86), screen["day"] if what == "plain" and screen.get("day") else label("look_" + what, lang), 25, mine)
+        done = sum(m == "done" for _, _, m in rows)
+        if done:
+            write(d, (W - 28, 26), f"{done}/{len(rows)}", 18, GREY)
+        if not rows:
+            block(d, label("one_thing", lang), 120, 26, 2, GREY)
+        column = 112 if any(c for c, _, _ in rows) else 46
+        for i, (clock, title, mark) in enumerate(rows[:4 if len(rows) == 4 else 3]):
+            day_row(d, 122 + i * 33, clock, title, mark, mine, column)
+        if len(rows) > 4:
+            write(d, (W / 2, 221), label("more", lang, n=len(rows) - 3), 16, GREY)
+    elif kind == "doing":                  # what you're busy with, seen from the laptop
+        eyes(img, "happy" if screen["what"] in ("learn", "fun") else "neutral", state, openness, look, t, (W / 2, 46), 0.42, mine)
+        activity_icon(d, screen["what"], W / 2, 118, mine)
+        block(d, label("do_" + screen["what"], lang), 140, 30, 1)
+        write(d, (W / 2, 212), label("minutes", lang, n=screen["minutes"]), 20, GREY)
+    elif kind in ("paused", "drift"):      # a session is waiting for you
+        eyes(img, "sleepy" if kind == "paused" else "sad", "idle", openness, look, t, (W / 2, 56), 0.5, mine)
+        title = screen["title"] if can_draw(screen["title"]) else "your task"
+        block(d, label("paused", lang) if kind == "paused" else label("still_on", lang, title=title), 104, 30, 2)
+        secs = math.ceil(max(0, screen["left"]))
+        write(d, (W / 2, 220), f"{secs // 60}:{secs % 60:02d}", 26, GREY)
     elif kind == "reminder":               # an event is about to start, with the minutes left
         minutes = max(0, math.ceil(screen["left"] / 60))
         eyes(img, "surprised", "idle", openness, look, t, (W / 2, 40), 0.36, mine)
@@ -241,8 +283,11 @@ def samples(lang=EN):
         "6_working": {"kind": "working", "what": "reading"},
         "7_clock": {"kind": "clock", "now": dt.datetime(2030, 1, 7, 16, 25), "title": task[0], "due": task[1]},
         "8_reminder": {"kind": "reminder", "title": "Project review with Prof. Rao", "left": 1190},
-        "9_today": {"kind": "today", "day": {EN: "Today", HI: "आज", KN: "ಇಂದು"}[lang], "urgent": True,
-                    "items": [("10 AM", "Lab quiz"), ("2:30 PM", "Project meeting"), ("5 PM", task[0])]},
+        "9_today": {"kind": "today", "look": "due", "items": [("10 AM", "Lab quiz", "event"), ("5 PM", task[0], "open"),
+                                                             ("", "Buy a notebook", "done")]},
+        "10_doing": {"kind": "doing", "what": "code", "minutes": 25},
+        "11_paused": {"kind": "paused", "title": task[0], "left": 312},
+        "12_drift": {"kind": "drift", "title": task[0], "left": 312},
     }
 
 
