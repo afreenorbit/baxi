@@ -11,7 +11,10 @@
 | You finish a step | ![done](screens/5_done.png) | `done` |
 | It's reading or preparing | ![working](screens/6_working.png) | `working` |
 | Nothing going on, 15 seconds in every minute | ![clock](screens/7_clock.png) | `clock` |
-| Your first time at the desk each day, or when you ask what's on a day | ![today](screens/9_today.png) | `today` |
+| Your first time at the desk each day, when your list changes, and for 10 seconds each minute | ![today](screens/9_today.png) | `today` |
+| You're busy on the laptop (optional) | ![doing](screens/10_doing.png) | `doing` |
+| You left during a session | ![paused](screens/11_paused.png) | `paused` |
+| You drifted during a session | ![drift](screens/12_drift.png) | `drift` |
 | An event is about to start | ![reminder](screens/8_reminder.png) | `reminder` |
 | Nothing going on | Baxi's animated face | `face` |
 
