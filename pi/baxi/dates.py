@@ -1,0 +1,165 @@
+"""Reads days and times from English, Hindi and Kannada words with fixed rules.
+
+The AI is good at finding the sentence with a deadline but gets weekdays and hours wrong
+("Monday" became a Tuesday, "5 PM" became 15:00), so whatever these rules find wins over the AI.
+"""
+import datetime as dt
+import re
+import unicodedata
+
+_DAYS = ("monday somvar somavara सोमवार ಸೋಮವಾರ", "tuesday mangalvar mangalavara मंगलवार ಮಂಗಳವಾರ",
+         "wednesday budhvar budhavara बुधवार ಬುಧವಾರ", "thursday guruvar guruvara गुरुवार गुरूवार बृहस्पतिवार ಗುರುವಾರ",
+         "friday shukravar shukravara शुक्रवार ಶುಕ್ರವಾರ", "saturday shanivar shanivara शनिवार ಶನಿವಾರ",
+         "sunday ravivar bhanuvara रविवार इतवार ಭಾನುವಾರ ರವಿವಾರ")
+_MONTHS = ("jan जनवरी ಜನವರಿ", "feb फरवरी ಫೆಬ್ರವರಿ", "mar मार्च ಮಾರ್ಚ್", "apr अप्रैल ಏಪ್ರಿಲ್", "may मई ಮೇ", "jun जून ಜೂನ್",
+           "jul जुलाई ಜುಲೈ", "aug अगस्त ಆಗಸ್ಟ್", "sep सितंबर सितम्बर ಸೆಪ್ಟೆಂಬರ್", "oct अक्टूबर अक्तूबर ಅಕ್ಟೋಬರ್",
+           "nov नवंबर नवम्बर ನವೆಂಬರ್", "dec दिसंबर दिसम्बर ಡಿಸೆಂಬರ್")
+_NEAR = {0: "today aaj ivattu indu आज ಇಂದು ಇವತ್ತು", 1: "tomorrow kal naale nale कल ನಾಳೆ", 2: "parso parson naadiddu परसों ನಾಡಿದ್ದು"}
+_NEXT = "next agle अगले अगली ಮುಂದಿನ"
+
+
+def _clean(text):
+    # Compose, drop the dot under Hindi letters (फ़ and फ are both common), and turn Hindi and Kannada digits into 0-9.
+    text = unicodedata.normalize("NFD", (text or "").casefold()).replace("\u093c", "")
+    text = unicodedata.normalize("NFC", text)
+    return "".join(str(unicodedata.digit(c)) if c.isdigit() and not c.isascii() else c for c in text)
+
+
+def _list(words):
+    return tuple(_clean(words).split())
+
+
+_DAYS, _MONTHS = [_list(d) for d in _DAYS], [_list(m) for m in _MONTHS]
+_NEAR, _NEXT = {n: _list(w) for n, w in _NEAR.items()}, _list(_NEXT)
+_NUMERIC = re.compile(r"(?<![\d/.-])(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4}|\d{2})(?!\d)")
+_ISO = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
+
+
+def _date(y, m, d):
+    try:
+        return dt.date(y, m, d)
+    except ValueError:
+        return None
+
+
+def _starts(word, names):
+    """Kannada and Hindi join endings on ("ಸೋಮವಾರದೊಳಗೆ"), so the beginning is enough for them."""
+    return any(word.startswith(n) if not n.isascii() else word in (n, n + "s") for n in names)
+
+
+_ENGLISH_MONTHS = {m[:n] for m in ("january february march april may june july august september october november december").split()
+                   for n in (3, len(m))} | {"sept"}
+
+
+def find_day(text, today):
+    """The one day this text names, or None if it names none or several. A date wins over a weekday."""
+    text, dates, near = _clean(text), set(), set()
+    dates |= {_date(int(y), int(m), int(d)) for y, m, d in _ISO.findall(text)}
+    text = _ISO.sub(" ", text)
+    dates |= {_date(int(y) + (2000 if len(y) == 2 else 0), int(m), int(d)) for d, m, y in _NUMERIC.findall(text)}  # Indian order
+    rest = "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in _NUMERIC.sub(" ", text))
+    rest = " ".join(re.sub(r"\b(\d{1,2})(?:\s*(?:st|nd|rd|th))?(?:\s+of)?\b", r"\1", rest).split())
+    if "day after tomorrow" in rest:
+        near.add(today + dt.timedelta(days=2))
+        rest = rest.replace("day after tomorrow", "")
+    t = rest.split()
+    for i, w in enumerate(t):
+        for n, names in _NEAR.items():
+            if w in names or any(len(x) > 2 and not x.isascii() and w.startswith(x) for x in names):
+                near.add(today + dt.timedelta(days=n))
+        for n, names in enumerate(_DAYS):
+            if _starts(w, names):                                # "next Friday" is in the week that starts next Monday
+                near.add(today + dt.timedelta(days=7 - today.weekday() + n if i and t[i - 1] in _NEXT
+                                              else (n - today.weekday()) % 7 or 7))
+        for n, names in enumerate(_MONTHS, 1):
+            if (w in _ENGLISH_MONTHS if w.isascii() else True) and any(w.startswith(x) for x in names):
+                number = next((int(x) for x in (t[i - 1] if i else "", t[i + 1] if i + 1 < len(t) else "")
+                               if re.fullmatch(r"\d{1,2}", x)), None)
+                if number is None:
+                    continue
+                year = next((int(x) for x in t[i + 1:i + 3] if re.fullmatch(r"20\d\d", x)), None)
+                day = _date(year or today.year, n, number)
+                dates.add(_date(today.year + 1, n, number) if day and not year and day < today else day)
+    dates.discard(None)
+    found = dates or near
+    return found.pop() if len(found) == 1 else None
+
+
+def names_a_day(text):
+    """True if any day, weekday or month is mentioned, in any of the three languages."""
+    t = "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in _clean(text)).split()
+    names = [*_NEAR.values(), *_DAYS, *_MONTHS]
+    return any(_starts(w, n) for w in t for n in names)
+
+
+_PARTS = {"सुबह": "am", "subah": "am", "morning": "am", "दोपहर": "noon", "dopahar": "noon", "afternoon": "noon",
+          "शाम": "pm", "shaam": "pm", "sham": "pm", "evening": "pm", "रात": "night", "raat": "night", "night": "night",
+          "ಬೆಳಿಗ್ಗೆ": "am", "ಬೆಳಗ್ಗೆ": "am", "beligge": "am", "ಮಧ್ಯಾಹ್ನ": "noon", "madhyahna": "noon",
+          "ಸಂಜೆ": "pm", "sanje": "pm", "ರಾತ್ರಿ": "night", "ratri": "night"}
+_AMPM = re.compile(r"(?<![\d:.])(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*([ap])\.?\s?m\b", re.I)
+_CLOCK24 = re.compile(r"(?<![\d:./-])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])\s*(hrs?|hours)?", re.I)
+_PART = "|".join(_PARTS)
+_PART_FIRST = re.compile(rf"({_PART})\s*(?:को|ko|के|ke|at|around)?\s*(\d{{1,2}})(?:\s*[:.]\s*(\d{{2}}))?(?!\s*[/\d])", re.I)
+_PART_LAST = re.compile(rf"(?<![\d:./-])(\d{{1,2}})(?:\s*[:.]\s*(\d{{2}}))?\s*(?:o'?clock)?\s*(?:in the|at)\s*({_PART})", re.I)
+
+
+def find_times(text):
+    """Every clear time in the text, as a set. "5 baje" alone could be morning or evening, so it isn't included."""
+    text, found = _NUMERIC.sub(" ", _clean(text)), set()
+
+    def add(hour, minute):
+        if 0 <= hour < 24 and 0 <= minute < 60:
+            found.add(dt.time(hour, minute))
+
+    def am_pm(m):
+        hour = int(m[1])
+        if 1 <= hour <= 12:
+            add(hour % 12 + (12 if m[3].lower() == "p" else 0), int(m[2] or 0))
+        return " "
+
+    def part(which, hour, minute):
+        hour, minute = int(hour), int(minute or 0)
+        if not 1 <= hour <= 12:
+            add(hour, minute)
+        elif which == "am":
+            add(hour % 12, minute)
+        elif which == "noon":
+            add(hour if hour >= 11 else hour + 12, minute)
+        elif which == "pm":
+            add(hour % 12 + 12, minute)
+        elif hour >= 7 and hour != 12:                           # "raat 9 baje" is 21:00; "raat 2 baje" is unclear
+            add(hour + 12, minute)
+        return " "
+
+    text = _AMPM.sub(am_pm, text)
+    text = _PART_LAST.sub(lambda m: part(_PARTS[m[3].lower()], m[1], m[2]), text)
+    text = _PART_FIRST.sub(lambda m: part(_PARTS[m[1].lower()], m[2], m[3]), text)
+    for hour, minute, hrs in _CLOCK24.findall(text):
+        if hrs or int(hour) >= 13 or hour == "00":               # a bare 5:00 could be morning or evening
+            add(int(hour), int(minute))
+    said = text.split()
+    if "noon" in said:
+        add(12, 0)
+    if "midnight" in said:
+        add(23, 59)
+    return found
+
+
+def mentions_time(text):
+    """True if there is a time at all, even an unclear one like "5 baje" or "5:00"."""
+    text = _NUMERIC.sub(" ", _clean(text))
+    return bool(find_times(text) or re.search(r"\d{1,2}:\d{2}|\d\s*(?:बजे|baje|ಗಂಟೆ|gante|o'?clock)", text))
+
+
+def read_time(text, guess=""):
+    """The time in this text, or None. The AI's guess counts only if some time was really mentioned."""
+    times = find_times(text)
+    if len(times) == 1:
+        return next(iter(times))
+    try:
+        guess = dt.datetime.strptime(str(guess or ""), "%H:%M").time()
+    except ValueError:
+        guess = None
+    if times:                                                    # "10 AM to 5 PM"
+        return guess if guess in times else max(times)
+    return guess if guess and mentions_time(text) else None
