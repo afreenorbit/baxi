@@ -9,6 +9,10 @@ import unicodedata
 LANGUAGES = EN, HI, KN = "en-IN", "hi-IN", "kn-IN"
 
 
+# Short names Saaras can mishear. It listens for these, and for the person's own tasks and contacts.
+OFTEN_SAID = ("DBMS", "SQL", "OS", "viva", "lab record", "assignment", "internship", "scholarship")
+
+
 def tokens(text):
     text = unicodedata.normalize("NFC", (text or "").casefold())
     text = re.sub("['\u2019\u200c\u200d]", "", text)   # don't -> dont; drop invisible joiners
@@ -318,6 +322,15 @@ PHRASES = {
     "offer_time": ("{name}, you're free {when}. Shall I book {minutes} minutes for {title}?",
                    "{name}, आप {when} खाली हैं। {title} के लिए {minutes} मिनट बुक कर दूँ?",
                    "{name}, ನೀವು {when} ಬಿಡುವಾಗಿದ್ದೀರಿ. {title} ಗಾಗಿ {minutes} ನಿಮಿಷ ಬುಕ್ ಮಾಡಲೇ?"),
+    "offer_slots": ("{name}, I've started {title} for you: a first page and {n} small steps. Shall I book {when}, for {minutes} minutes?",
+                    "{name}, मैंने {title} शुरू कर दिया है: पहला पन्ना और {n} छोटे कदम। {when}, {minutes} मिनट के लिए बुक कर दूँ?",
+                    "{name}, ನಿಮಗಾಗಿ {title} ಶುರು ಮಾಡಿದ್ದೇನೆ: ಮೊದಲ ಪುಟ ಮತ್ತು {n} ಸಣ್ಣ ಹೆಜ್ಜೆಗಳು. {when}, {minutes} ನಿಮಿಷಕ್ಕೆ ಬುಕ್ ಮಾಡಲೇ?"),
+    "offer_slots_steps": ("{name}, I've split {title} into {n} small steps. Shall I book {when}, for {minutes} minutes?",
+                          "{name}, मैंने {title} को {n} छोटे कदमों में बाँट दिया है। {when}, {minutes} मिनट के लिए बुक कर दूँ?",
+                          "{name}, {title} ಅನ್ನು {n} ಸಣ್ಣ ಹೆಜ್ಜೆಗಳಾಗಿ ಮಾಡಿದ್ದೇನೆ. {when}, {minutes} ನಿಮಿಷಕ್ಕೆ ಬುಕ್ ಮಾಡಲೇ?"),
+    "and": ("and", "और", "ಮತ್ತು"),
+    "busy_then": ("You already have something then. Which other time suits you?", "उस समय आपका कुछ और है। कौन सा और समय ठीक रहेगा?",
+                  "ಆ ಸಮಯಕ್ಕೆ ನಿಮಗೆ ಬೇರೆ ಏನೋ ಇದೆ. ಬೇರೆ ಯಾವ ಸಮಯ ಆಗುತ್ತದೆ?"),
     "saved": ("Got it: {title}. I'm making a start on it now.",
               "समझ गई: {title}। मैं अभी शुरुआत कर रही हूँ।",
               "ಸರಿ: {title}. ನಾನು ಈಗಲೇ ಶುರು ಮಾಡುತ್ತಿದ್ದೇನೆ."),
@@ -524,6 +537,12 @@ SCREEN = {   # short words drawn on the LCD
     "forget": ("Delete {title}?", "{title} हटाऊँ?", "{title} ಅಳಿಸಲೇ?"),
     "in_minutes": ("in {minutes} min", "{minutes} मिनट में", "{minutes} ನಿಮಿಷದಲ್ಲಿ"), "now": ("NOW", "अभी", "ಈಗ"),
     "reading": ("reading your page", "पढ़ रही हूँ", "ಓದುತ್ತಿದ್ದೇನೆ"),
+    "work_on": ("Work on {title}", "काम: {title}", "ಕೆಲಸ: {title}"),
+    "read_page": ("reading the assignment", "काम पढ़ रही हूँ", "ಕೆಲಸ ಓದುತ್ತಿದ್ದೇನೆ"),
+    "web_search": ("looking for sources", "जानकारी खोज रही हूँ", "ಮಾಹಿತಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ"),
+    "save_first_page": ("writing the first page", "पहला पन्ना लिख रही हूँ", "ಮೊದಲ ಪುಟ ಬರೆಯುತ್ತಿದ್ದೇನೆ"),
+    "save_steps": ("making small steps", "छोटे कदम बना रही हूँ", "ಸಣ್ಣ ಹೆಜ್ಜೆ ಮಾಡುತ್ತಿದ್ದೇನೆ"),
+    "suggest_times": ("finding you a free time", "खाली समय ढूँढ रही हूँ", "ಬಿಡುವಿನ ಸಮಯ ಹುಡುಕುತ್ತಿದ್ದೇನೆ"),
     "making": ("making a start", "शुरुआत कर रही हूँ", "ಶುರು ಮಾಡುತ್ತಿದ್ದೇನೆ"),
 }
 _INDEX = {EN: 0, HI: 1, KN: 2}
