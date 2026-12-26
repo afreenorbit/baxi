@@ -76,9 +76,9 @@ calling when `BAXI_CHAT_RUPEES` or `BAXI_DAILY_RUPEES` (or `--rupees`) could be 
 | Setting | Value |
 | --- | --- |
 | Voice | Aparna - E-Learning Tutor |
-| Per-language voices | On. English: Aparna - E-Learning Tutor. Hindi: Suman - AI Companion. Kannada: Chaitra - Conversational Voice |
+| Per-language voices | On. English: Aparna - E-Learning Tutor. Hindi: Suman - AI Companion. Kannada: Chaitra - Conversational Voice. For the others, any calm voice |
 | Starting language | English. Set this before the next one |
-| Languages allowed | English, Hindi and Kannada only |
+| Languages allowed | All 12: English, Hindi, Kannada, Assamese, Bengali, Gujarati, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu |
 | Switch language during call | On |
 | Nudge quiet callers | On, after 10 seconds |
 | Hang up after unanswered nudges | On |
@@ -103,7 +103,7 @@ calling when `BAXI_CHAT_RUPEES` or `BAXI_DAILY_RUPEES` (or `--rupees`) could be 
 Hi {{person_name}}, it's Backsy. {{task}} is still waiting. What's making it hard to start?
 ```
 
-Baxi sends its own greeting in the person's language. This one is for the test agent. "Backsy" makes the voice say the name right.
+Baxi sends its own greeting in the person's language. If that is one Voice Agents can't speak, such as Urdu or Nepali, the call is in English. This one is for the test agent. "Backsy" makes the voice say the name right.
 
 ### Instructions
 

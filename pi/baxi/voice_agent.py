@@ -21,6 +21,8 @@ NAMES = ("SARVAM_VOICE_KEY", "SARVAM_VOICE_ORG", "SARVAM_VOICE_WORKSPACE", "SARV
 PHONE_NAMES = ("SARVAM_PHONE_CONNECTION", "SARVAM_PHONE_NUMBER")
 LINE_RUPEES = 0.2                  # the phone line: each started 30 seconds, on top of the minutes
 LANGUAGES = {"en-IN": "English", "hi-IN": "Hindi", "kn-IN": "Kannada"}
+MORE = {"as-IN": "Assamese", "bn-IN": "Bengali", "gu-IN": "Gujarati", "ml-IN": "Malayalam", "mr-IN": "Marathi", "od-IN": "Odia", "pa-IN": "Punjabi",
+        "ta-IN": "Tamil", "te-IN": "Telugu"}                       # with the three above, every language Voice Agents can speak
 
 
 class VoiceAgent:
