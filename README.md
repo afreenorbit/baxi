@@ -3,11 +3,20 @@
 # Baxi: every app reminds you, Baxi has already started
 
 Baxi is a small desk robot for people who keep putting things off. You tell it a task once, in
-English or any of 10 Indian languages. It does the first bit by itself, waits until you sit down, and finishes
+English or any of 22 Indian languages. It does the first bit by itself, waits until you sit down, and finishes
 it with you.
 
-**[Watch the touchscreen video](https://x.com/afreenorbit/status/2136842137887220081)** ·
-[Try it on your laptop](#try-it-now-without-the-robot) · [How it works](#how-it-works) · [Sarvam in Baxi](#made-with-sarvam-ai) · [Set up the robot](#set-up-the-real-thing)
+### [Talk to Baxi in your browser: heybaxi.vercel.app](https://heybaxi.vercel.app)
+
+[Watch the touchscreen video](https://x.com/afreenorbit/status/2136842137887220081) ·
+[Use the website](#use-it-now-on-the-website) · [Run it on your computer](#run-it-on-your-own-computer) · [Build the robot](#build-the-robot) ·
+[Phone app](#the-phone-app) · [How it works](#how-it-works) · [Sarvam in Baxi](#made-with-sarvam-ai) · [Languages](#languages)
+
+| Baxi comes as | You need | What's special |
+| --- | --- | --- |
+| **The website** | A browser | Works for anyone, in a minute. Same program, drawn on the page |
+| **The robot** | Raspberry Pi 5, LCD touchscreen, presence sensor, a laptop | Knows your face, notices when you sit down, and you can tap it |
+| **The phone app** | An Android phone, and the robot | Your talks at the desk, wherever you are |
 
 ## Tap it, or just say it
 
@@ -23,6 +32,99 @@ This is the real screen, filmed on a desk. A tap says yes. A tap on "tired" turn
 | **It asks first.** Nothing goes into your Google Calendar without your yes. | **It calls your real phone.** It tells you your day and sends you back to work. |
 
 The pictures come from our videos, which are cut shorter. The phone with Baxi's eyes is drawn; the call was real.
+
+## Use it now, on the website
+
+Open **[heybaxi.vercel.app](https://heybaxi.vercel.app)** on a laptop or a phone.
+
+![The website: the first page, setting up, Baxi with its live screen, and past chats](docs/pictures/website.jpg)
+
+**Only curious?** Press **Look around first**. No account needed. You get a Baxi with a pretend calendar for a day.
+
+**To keep it:**
+
+1. Press **Sign in with Google**. There is no password to make.
+2. Write your name and pick **one of 23 languages**. Baxi's screen on the page shows how it will look.
+3. Press **Connect my calendar**. If Google says it hasn't checked this app yet, press **Advanced**, then **Go to Baxi**, and tick both boxes. You can skip this.
+4. For calls, add your mobile number and tick that it's yours.
+5. Choose how long one sitting lasts (5, 10 or 25 minutes) and whether you want water and stretch reminders. Try your microphone.
+6. Press **Start with Baxi**, then **Talk**, and say what you keep putting off.
+
+| On the website | |
+| --- | --- |
+| **Baxi** | Talk or type. Its LCD is live on the page. Your tasks, today's list, timers, and **Show Baxi a page** for a PDF, Word file or photo |
+| **Call my cell phone** | Baxi rings you, tells you your day and sends you back to work. Twice a day |
+| **Chats** | Everything you've said before. Read it or delete it |
+| **Profile** | Name, language, colour, calendar, number, reminders. Sign out, or delete everything |
+| **Guide** | What to say, and help when you're stuck |
+
+What people store is encrypted before it reaches the database, and everyone has a daily limit. How it's built, and how to put up your own:
+[website/README.md](website/README.md).
+
+## Run it on your own computer
+
+You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). In PowerShell:
+
+```powershell
+git clone https://github.com/afreenorbit/baxi
+cd baxi
+python -m venv .venv
+.\.venv\Scripts\pip install -r pi\requirements.txt -r laptop\requirements.txt
+```
+
+**Free, without any key** (simple English rules, basic drafts):
+
+```powershell
+.\.venv\Scripts\python run_on_laptop.py
+```
+
+**With real Sarvam:** copy the settings file, and put your key from [dashboard.sarvam.ai](https://dashboard.sarvam.ai) after `SARVAM_API_KEY=`.
+
+```powershell
+copy .env.example .env
+notepad .env
+.\.venv\Scripts\python run_on_laptop.py --real
+```
+
+It spends up to about ₹5 of Sarvam credits. Emails are never really sent from here. Add any of these at the end:
+
+| Add | What it does |
+| --- | --- |
+| `--language ta-IN` | Starts in Tamil. [All the codes](#languages) |
+| `--rupees 20` | Lets it spend more |
+| `--face` | Your webcam decides who is there. Needs [your own face model](face_training/) |
+| `--calendar` | Your real Google Calendar, after [connecting it](docs/GOOGLE_CALENDAR.md) |
+
+### All the settings
+
+They go in `.env`, which is never pushed. Only the first is needed.
+
+| Setting | What it turns on | How to get it |
+| --- | --- | --- |
+| `SARVAM_API_KEY` | Everything Sarvam does, except calls | [dashboard.sarvam.ai](https://dashboard.sarvam.ai) |
+| `SARVAM_VOICE_KEY`, `_ORG`, `_WORKSPACE`, `_AGENT`, `_VERSION` | Calls on the page | [docs/VOICE_AGENT.md](docs/VOICE_AGENT.md) |
+| `SARVAM_PHONE_CONNECTION`, `SARVAM_PHONE_NUMBER` | Calls to your real phone | [Rent a number](docs/VOICE_AGENT.md#your-own-phone) |
+| `BAXI_PHONE_YOURNAME` | Whose phone rings | Your own number, like +919876543210 |
+| `BAXI_WEB_…`, `GOOGLE_CLIENT_…` | Your own copy of the website | [website/README.md](website/README.md) |
+
+To see the screens change, type one of these in the same window and press Enter: a name such as `Akshay`, `nobody`, `doing fun 60`,
+or `day 2030-01-07 09:00` to jump ahead. To check every Sarvam product and language (about ₹5): `.\.venv\Scripts\python check_sarvam.py`
+
+**The website, on your computer:**
+
+```powershell
+.\.venv\Scripts\pip install -r requirements-demo.txt
+.\.venv\Scripts\python website\server.py
+```
+
+## Build the robot
+
+1. Wire the LCD touchscreen: [docs/WIRING_LCD.md](docs/WIRING_LCD.md)
+2. Set up the Raspberry Pi, with two commands: [docs/SETUP_PI.md](docs/SETUP_PI.md)
+3. Connect the laptop, which sees faces and lends its microphone: [docs/SETUP_LAPTOP.md](docs/SETUP_LAPTOP.md)
+4. Teach it your face: [face_training/](face_training/)
+
+The 3D-printed body is optional: [body/PRINT_GUIDE.md](body/PRINT_GUIDE.md)
 
 ## What it does
 
@@ -108,7 +210,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Sarvam product | What it does in Baxi |
 | --- | --- |
-| **Saaras v4** | Hears you in English, Hindi and Kannada |
+| **Saaras v4** | Hears you, in all 23 languages |
 | **Sarvam 105B** | Understands what you mean, and plans |
 | **Managed Agents** | Starts the work by itself: searches, writes, splits it into steps, picks free times |
 | **Document AI** | Reads assignments, notices and forms |
@@ -118,27 +220,72 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | **Sarvam Prism** | Checks each sentence of an email against what you really said, before you hear it |
 | **Token Factory** (EmbeddingGemma 2) | Finds the right part of a long PDF when you ask about it |
 | **105B Conversations** | Friendly talk |
-| **Translate** | Carries eight more languages both ways between you and Baxi |
+| **Translate** | Carries twenty more languages both ways between you and Baxi, and put the words on every screen into them |
 
 The page shows each of them working, live. More in [docs/SARVAM.md](docs/SARVAM.md).
 
+### What to say
+
+| To | Say, in your own language |
+| --- | --- |
+| Hand over a task | "My DBMS assignment is due Friday, I keep avoiding it" |
+| Hear your day | "What's on my calendar today?" |
+| Add an event | "Add project review tomorrow at 5 pm", then "yes" |
+| Start | "Let's start", or "start a timer for 10 minutes" |
+| Put it off | "Later", "I'm tired", "it's too big" |
+| Get a call | "Call my phone in 5 minutes" |
+| Study | Show it a PDF, then "take my viva" |
+| Keep notes | "Take a note", then talk freely |
+| Change language | "Speak in Tamil" |
+
 ## Languages
 
-Choose one at the top of the page, then talk or type.
+Baxi speaks **all 23 languages Sarvam lists**: English and 22 Indian ones. Say "speak in Tamil", start talking in another language, or pick one on
+the website, the laptop page or in the phone app. Its voice, the robot's screen, the pages and the app all change.
 
-| How | Languages |
-| --- | --- |
-| Baxi's own sentences and rules | English, हिंदी, ಕನ್ನಡ |
-| Through Sarvam Translate, with a Bulbul voice for each | বাংলা, ગુજરાતી, മലയാളം, मराठी, ଓଡ଼ିଆ, ਪੰਜਾਬੀ, தமிழ், తెలుగు |
+![The same screens in every language](docs/screens/every_language.png)
 
-A yes is matched with fixed words in the language you really spoke. A translation never counts as a yes. In the eight translated
-languages, the robot's small screen, task names and first pages stay in English.
+| Language | Code | Hears you | Speaks | Calls you | Screen, pages and app |
+| --- | --- | --- | --- | --- | --- |
+| English | `en-IN` | yes | own voice | yes | yes |
+| हिंदी Hindi | `hi-IN` | yes | own voice | yes | yes |
+| ಕನ್ನಡ Kannada | `kn-IN` | yes | own voice | yes | yes |
+| বাংলা Bengali | `bn-IN` | yes | own voice | yes | yes |
+| ગુજરાતી Gujarati | `gu-IN` | yes | own voice | yes | yes |
+| മലയാളം Malayalam | `ml-IN` | yes | own voice | yes | yes |
+| मराठी Marathi | `mr-IN` | yes | own voice | yes | yes |
+| ଓଡ଼ିଆ Odia | `od-IN` | yes | own voice | yes | yes |
+| ਪੰਜਾਬੀ Punjabi | `pa-IN` | yes | own voice | yes | yes |
+| தமிழ் Tamil | `ta-IN` | yes | own voice | yes | yes |
+| తెలుగు Telugu | `te-IN` | yes | own voice | yes | yes |
+| অসমীয়া Assamese | `as-IN` | yes | nearest voice | yes | yes |
+| डोगरी Dogri | `doi-IN` | yes | nearest voice | in English | yes |
+| मैथिली Maithili | `mai-IN` | yes | nearest voice | in English | yes |
+| नेपाली Nepali | `ne-IN` | yes | nearest voice | in English | yes |
+| संस्कृतम् Sanskrit | `sa-IN` | yes | nearest voice | in English | yes |
+| सिन्धी Sindhi | `sd-IN` | yes | nearest voice | in English | yes |
+| اردو Urdu | `ur-IN` | yes | nearest voice | in English | yes |
+| कोंकणी Konkani | `kok-IN` | mixed | nearest voice | in English | yes |
+| کٲشُر Kashmiri | `ks-IN` | mixed | nearest voice | in English | yes |
+| बड़ो Bodo | `brx-IN` | weak, better to type | nearest voice | in English | yes |
+| ꯃꯤꯇꯩꯂꯣꯟ Manipuri | `mni-IN` | weak, better to type | nearest voice | in English | yes |
+| ᱥᱟᱱᱛᱟᱲᱤ Santali | `sat-IN` | weak, better to type | nearest voice | in English | yes |
+
+"Nearest voice" means Bulbul has no voice for that language yet, so Baxi uses the closest one. "In English" means Voice Agents don't speak it yet.
+English, Hindi and Kannada are Baxi's own sentences and rules; the other twenty go through Sarvam Translate.
+
+A yes is matched with fixed words in the language you really spoke. A translation never counts as a yes. In the twenty translated
+languages, your own task names and the first pages Baxi writes stay in English. How each one did: [docs/STATUS.md](docs/STATUS.md).
 
 ## The phone app
 
-Sign in and see every talk you've had with Baxi, and tell it about yourself. Each person sees only their own.
+Sign in and see every talk you've had with the robot, and tell it about yourself. Pick any of the 23 languages there, and the robot follows.
+Each person sees only their own.
 
-![Sign in, chats, one chat and the profile, with made-up chats](phone_app/screens.png)
+![Sign in, Baxi's first page, chats and the profile, with made-up chats](phone_app/screens.png)
+
+For now it has three accounts, for the three of us. Anyone else can use the website, which has the same look and the same tabs.
+To build the app with accounts of your own: [phone_app/README.md](phone_app/README.md).
 
 ## The body
 
@@ -146,51 +293,13 @@ The screen and the Raspberry Pi work today. The 3D-printed body is still printin
 
 ![Baxi's body as a 3D model, with the LCD screen and Raspberry Pi inside](docs/pictures/body.jpg)
 
-## Try it now, without the robot
-
-In PowerShell, inside this folder:
-
-```powershell
-python -m venv .venv
-```
-
-```powershell
-.\.venv\Scripts\pip install -r pi\requirements.txt -r laptop\requirements.txt
-```
-
-```powershell
-.\.venv\Scripts\python run_on_laptop.py
-```
-
-That is free practice mode, with simple English rules and basic drafts. For the real thing, copy `.env.example` to `.env`
-in this folder, put your Sarvam key in it, then:
-
-```powershell
-.\.venv\Scripts\python run_on_laptop.py --real
-```
-
-It spends Sarvam credits, up to about ₹5 (`--rupees` changes that). Emails are never really sent from here.
-To see the screens change, type one of these in the same window and press Enter: a name such as `Akshay`, `nobody`, `doing fun 60`,
-or `day 2030-01-07 09:00` to jump ahead.
-
-To check every Sarvam product and language (about ₹5): `.\.venv\Scripts\python check_sarvam.py`
-
-## Put it online for anyone to try
-
-`public_demo.py` gives every visitor a Baxi of their own, with a pretend calendar, no real emails, no calls and a spending limit:
-[docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md)
-
-## Set up the real thing
-
-1. [docs/SETUP_PI.md](docs/SETUP_PI.md)
-2. [docs/SETUP_LAPTOP.md](docs/SETUP_LAPTOP.md)
-
 ## Folders
 
 | Folder | What's in it |
 | --- | --- |
 | `pi/` | Everything that runs on the robot. Copy this folder to the Pi |
 | `laptop/` | Face recognition, and the page with the microphone and speaker |
+| `website/` | The website: sign-in, setup, chats, and a Baxi for each person. [How to put up your own](website/README.md) |
 | `phone_app/` | The Android app: your own chats with Baxi and your profile, behind your own login. [How to set it up](phone_app/README.md) |
 | `face_training/` | Photos, the training notebook and a program to test recognition |
 | `body/` | The robot's 3D-printed shell |
@@ -209,6 +318,7 @@ To check every Sarvam product and language (about ₹5): `.\.venv\Scripts\python
 | [docs/SARVAM.md](docs/SARVAM.md) | Sarvam models, prices and the spending limit |
 | [docs/VOICE_AGENT.md](docs/VOICE_AGENT.md) | Baxi's calls, and how to turn them on |
 | [docs/HARDWARE.md](docs/HARDWARE.md), [WIRING_LCD.md](docs/WIRING_LCD.md), [PI_MICROPHONE.md](docs/PI_MICROPHONE.md) | The robot's parts |
-| [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md) | The web page anyone can open |
+| [website/README.md](website/README.md) | The website, its limits, and putting it online |
+| [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md) | A smaller demo without accounts, for one always-on server |
 | [docs/GOOGLE_CALENDAR.md](docs/GOOGLE_CALENDAR.md) | Connecting a calendar |
 | [docs/SAFETY.md](docs/SAFETY.md) | Rules about sending, privacy and secrets |

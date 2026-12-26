@@ -4,7 +4,7 @@
 
 ## Tested with real Sarvam
 
-`check_sarvam.py` passed for every product, in English, Hindi and Kannada where it matters, and for the eight translated languages:
+`check_sarvam.py` passed for every product, in English, Hindi and Kannada where it matters, and for the translated languages as below:
 
 | Product | What was checked |
 | --- | --- |
@@ -14,6 +14,8 @@
 | Document AI | Read a made-up notice from a picture, about 3 seconds. The date and time were right |
 | Translate | A calendar message into Hindi |
 | Eight more languages (Bengali, Gujarati, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu) | One calendar question each, translated, spoken by Bulbul, heard by Saaras and translated back: the event, day and time survived in all eight. Their words for yes and no were heard as yes and no. Bengali first lost the event's name and Odia gained a stray word, so those two use `sarvam-translate:v1` |
+| Twelve more (Assamese, Bodo, Dogri, Kashmiri, Konkani, Maithili, Manipuri, Nepali, Sanskrit, Santali, Sindhi, Urdu) | The same question and yes/no, in the nearest Bulbul voice. **Good:** Assamese, Dogri, Maithili, Nepali, Sanskrit, Sindhi, Urdu. **Mixed:** Konkani and Kashmiri, right in some runs only. **Weak:** Bodo, Manipuri and Santali: yes or no may be heard, but whole sentences come back wrong or in part. Typing works better in these. Nothing was ever taken for a yes by mistake |
+| The words on the screens | Sarvam 105B and Translate put the LCD, laptop page and phone app into 22 languages. The letters were looked at on every kind of screen, and shifted lines in Kashmiri were found and fixed. One Sanskrit sentence stays in English. No fluent speaker has read them yet |
 | Dictate | "Tuesday, no, Wednesday" became Wednesday in English, Hindi and Kannada, spoken by Bulbul |
 | Sarvam Prism | Four made-up email drafts, from requests in all three languages: it was at least 95% sure about each of the 3 sentences nobody said in the last three, and at most 48% about the 8 honest ones. It found the one in the first too |
 | Token Factory | Found one fact near the end of a made-up document of about 90,000 letters |
@@ -30,6 +32,9 @@
 
 Also with real Sarvam: three spoken conversations from start to finish (an email in English, an assignment in Hindi,
 a report in Kannada), and the laptop page with typed Hindi and a photographed notice.
+
+**The laptop page in all 23 languages:** picked one after another; every word changed and every button still fitted. Tamil and Urdu were also typed to, and
+"speak in Malayalam" changed the voice, the replies and the page.
 
 **Call my cell phone, on a real phone:** Sarvam rang a real phone in English. Baxi read out the day, answered, hung up by itself after 31 seconds and
 spoke again at the screen about 13 seconds later. A call that was cut was noticed after 2 minutes and cost nothing.
@@ -53,6 +58,20 @@ English and Hindi, and caught a wrong number. It bent a fact once and called one
 
 Not a measure of accuracy: one person, one quiet session.
 
+## Tested on the website
+
+Run on a laptop, with real Sarvam and the real Supabase project:
+
+- **A guest in English:** typed a task; the Sarvam agent wrote a first page, steps and free times in about 10 seconds, for ₹0.21. Its server was then stopped the
+  hard way, and Baxi woke up with the task still there.
+- **Tamil and Hindi:** in Tamil, "add project review tomorrow at 5" and a yes went into the pretend calendar. In Hindi the pages were looked at.
+- **Speech and a photo:** a spoken sentence (Bulbul's voice) was understood, and the date on a made-up notice was read right.
+- **The database:** `setup.sql` ran on a separate Postgres and then on Supabase. A wrong key, or no key, gets nothing.
+- **Automatic tests** (`tests/test_website.py`, with stand-ins for Google, Sarvam and Supabase): signing in, two people kept apart, one copy at a time,
+  two calls a day for a person and for a number, "stop calling me", limits, deleting an account.
+
+Not tested yet: signing in with a real Google account, a real phone call from the website, many people at once, and a fluent reader for the new words.
+
 ## Tested on a laptop, free
 
 - **Automatic tests:** behaviour, screens, routes, email results, calendar, documents, diary, dates and hardware logic. They
@@ -75,7 +94,10 @@ Not a measure of accuracy: one person, one quiet session.
 | What | Why it matters |
 | --- | --- |
 | The public page with real Sarvam and many visitors | Only tried in practice mode. 40 pretend visitors needed under 100 MB |
-| The eight translated languages in a whole conversation, with a person's own voice, and their words for yes and no checked by a fluent speaker | A missing word only makes Baxi ask again. Waking up on "Baxi" isn't set up for them |
+| Calls in the nine newer call languages (Assamese, Bengali, Gujarati, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu) | The hello and the after-call rules are tested with stand-ins. The agent must also allow them ([VOICE_AGENT.md](VOICE_AGENT.md)) |
+| The language picked in the phone app, with the real Supabase | Tested with a stand-in. `setup.sql` has to be run once more |
+| The new languages on the real LCD | Drawn with the Pi's own fonts on a computer, not yet on the robot |
+| The twenty translated languages in a whole conversation, with a person's own voice, and their words for yes and no checked by a fluent speaker | A missing word only makes Baxi ask again. Waking up on "Baxi" isn't set up for them |
 | "Take a note" with a person's own voice | Dictate only heard Bulbul's voice |
 | A whole call with a real Sarvam Voice Agent | Sarvam accepts the key and gives a call address. Nobody has talked through it yet ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |

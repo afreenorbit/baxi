@@ -1,5 +1,7 @@
 # The public demo
 
+The full website, with sign-in, calendars, calls and past chats, is in [website/](../website/README.md). This page is about the smaller demo.
+
 `public_demo.py` puts Baxi on a web page that anyone can open. It is the robot's own program, without the robot.
 
 | On the robot | On the public page |
@@ -25,7 +27,7 @@ That is practice mode, on http://localhost:7860.
 
 ## Put it online
 
-Any host that runs a `Dockerfile` as **one** always-on program works. Serverless hosts don't, because the visitors are kept in memory.
+Any host that runs a `Dockerfile` as **one** always-on program works. Serverless hosts such as Vercel don't, because the visitors are kept in memory. The [website](../website/README.md) does run there.
 
 1. Give it this folder.
 2. In the host's own secrets page, add `SARVAM_API_KEY`. Never put it in a file here.

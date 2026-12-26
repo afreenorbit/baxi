@@ -1,5 +1,8 @@
 # Connect Google Calendar to BAXI
 
+This is for the robot and `run_on_laptop.py`. On the website, people press **Connect my calendar** instead; its Google setup is in
+[website/README.md](../website/README.md#2-google-sign-in).
+
 You only do this once. Google changes its menu names now and then, so look for the closest match.
 
 ## 1. Create BAXI's Google access (about 10 minutes)

@@ -14,6 +14,8 @@
 | An email with made-up facts | Drafts are checked for numbers, days and "I have finished" claims you never said, and you hear the draft first |
 | The Sarvam agent does something you didn't ask for | It can only read, search and suggest. Baxi checks every answer, reads the times aloud, and books exactly those after your yes |
 | The wrong event is deleted | Baxi names the event, day and time first. If the event changed meanwhile, it isn't deleted |
+| Someone else opens your Baxi on the website | Google says who you are. What is stored is encrypted, and only the website's own key opens the database |
+| The website calls a stranger | Only Indian mobiles, only after a press or a request, only a number ticked as your own, twice a day. "Stop calling me" blocks the number for good |
 | Another website presses YES | The laptop page rejects requests from other sites |
 
 Real email is off until `BAXI_SEND_EMAIL=on`.

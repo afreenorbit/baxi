@@ -11,7 +11,7 @@
 | Friendly talk | Chat | `sarvam-105b-conversations` | The same |
 | Speaks | Text to speech | `bulbul:v4-flash` | ₹2 per 1,000 characters |
 | Reads photos, PDFs and Word files | Document AI Parse | default | ₹0.50 a page |
-| Google Calendar's messages, and everything said in the eight extra languages, both ways (`pi/baxi/interpreter.py`) | Translate | `mayura:v1`; `sarvam-translate:v1` for Bengali and Odia | ₹2 per 1,000 characters |
+| Google Calendar's messages, and everything said in the twenty extra languages, both ways, and the words on the screens (`pi/baxi/interpreter.py`, `translate_screens.py`) | Translate | `mayura:v1`; `sarvam-translate:v1` for Bengali, Odia and the twelve that `mayura` doesn't know | ₹2 per 1,000 characters |
 | Writes down a note after "take a note" | Dictate, clip | default | ₹0.50 a minute |
 | Checks an email draft for things you never said | Decisions API | `sarvam-prism` | ₹4 per million tokens in |
 | Finds the part of a long document you asked about | Token Factory, embeddings | `embeddinggemma-2` | ₹2 per million tokens in |
