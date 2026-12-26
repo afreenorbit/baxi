@@ -1,10 +1,10 @@
-"""Tests every Sarvam product Baxi uses, for real, with the key in .env. Costs about five rupees.
+"""Tests every Sarvam product Baxi uses, for real, with the key in .env. Costs about fifteen rupees.
 
     python check_sarvam.py              all of them
     python check_sarvam.py translate    only one: voice, understand, notice, chat, document, viva, translate, agent,
-                                        dictate, prism, search, languages (the eight that go through Translate), or one such as ta-IN
+                                        dictate, prism, search, languages (the twenty that go through Translate), or one such as ta-IN
 
-It uses the same code as Baxi, stops at 8 rupees, and never prints the key.
+It uses the same code as Baxi, stops at 25 rupees, and never prints the key.
 """
 import datetime as dt
 import io
@@ -52,7 +52,7 @@ def main(only=()):
     due = today + dt.timedelta(days=12)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         store = Store(Path(folder) / "check.db")
-        ai = SarvamAI(store, Settings(data_dir=Path(folder), daily_rupees=8), lambda: today)
+        ai = SarvamAI(store, Settings(data_dir=Path(folder), daily_rupees=25, chat_rupees=25), lambda: today)
         brain = Brain(ai, lambda: today)
 
         def voice(lang):
