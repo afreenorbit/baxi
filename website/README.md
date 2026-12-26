@@ -75,10 +75,13 @@ To put every push online by itself, open the project on Vercel, then **Settings 
 | `BAXI_PERSON_RUPEES` | 50 | Sarvam for one person, a day |
 | `BAXI_GUEST_RUPEES` | 8 | Sarvam for one guest |
 | `BAXI_SITE_RUPEES` | 500 | Sarvam for everyone together, a day |
+| `BAXI_EMAILS_A_DAY` | 10 | Emails the Sarvam agent writes for one person, a day. After that Baxi writes simpler ones |
 | `BAXI_CALLS_A_DAY` | 2 | Phone calls for one person, and to one number |
 | `BAXI_CALLS_EVERYONE` | 40 | Phone calls for everyone together, a day |
 | `BAXI_GUESTS_A_DAY` | 60 | New guests a day |
 | `BAXI_GUESTS_EACH` | 15 | New guests a day from one connection |
+
+The website never sends an email. The draft stays on the page and in Chats, with **Copy** and **Open in my email app**.
 
 Baxi calls only Indian mobiles, only when asked, and only a number its owner ticked as their own. "Stop calling me", said in a call, blocks that number
 on the whole website, for good.

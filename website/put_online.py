@@ -20,7 +20,7 @@ from baxi.config import read_env_file  # noqa: E402
 NEEDED = ("SARVAM_API_KEY", "BAXI_WEB_SUPABASE_URL", "BAXI_WEB_SUPABASE_KEY", "BAXI_WEB_KEY", "BAXI_WEB_SECRET")
 MORE = {"GOOGLE_CLIENT_ID": "Google sign-in", "GOOGLE_CLIENT_SECRET": "Google sign-in", "SARVAM_VOICE_KEY": "calls", "SARVAM_VOICE_ORG": "calls", "SARVAM_VOICE_WORKSPACE": "calls",
         "SARVAM_VOICE_AGENT": "calls", "SARVAM_VOICE_VERSION": "calls", "SARVAM_PHONE_CONNECTION": "phone calls", "SARVAM_PHONE_NUMBER": "phone calls",
-        **{n: "" for n in ("BAXI_PERSON_RUPEES", "BAXI_GUEST_RUPEES", "BAXI_SITE_RUPEES", "BAXI_CALLS_A_DAY", "BAXI_CALLS_EVERYONE", "BAXI_GUESTS_A_DAY", "BAXI_GUESTS_EACH")}}
+        **{n: "" for n in ("BAXI_PERSON_RUPEES", "BAXI_GUEST_RUPEES", "BAXI_SITE_RUPEES", "BAXI_EMAILS_A_DAY", "BAXI_CALLS_A_DAY", "BAXI_CALLS_EVERYONE", "BAXI_GUESTS_A_DAY", "BAXI_GUESTS_EACH")}}
 
 
 def main():
@@ -39,7 +39,13 @@ def main():
 
     def vercel(*words, **how):
         return subprocess.run([program, *words, "--cwd", str(ROOT)], **how).returncode == 0
-    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+
+    def quietly(*words, value=None):
+        """For the small steps. Vercel's program may not ask anything here, because nobody would see the question."""
+        try:
+            return vercel(*words, "--non-interactive", input=value or b"", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
+        except subprocess.TimeoutExpired:
+            return False
 
     missing = [n for n in NEEDED if not os.environ.get(n, "").strip()]
     if missing:
@@ -48,18 +54,20 @@ def main():
     if without:
         print("Not set up yet, so these stay off:", ", ".join(without))
 
-    if not vercel("whoami", **quiet):
+    if not quietly("whoami"):
         print("Sign in to Vercel. Your browser opens, or open the link it prints.", flush=True)
         if not vercel("login"):
             raise SystemExit("You aren't signed in to Vercel. Run this again.")
-    vercel("project", "add", args.name, **quiet)           # it may be there already
-    if not vercel("link", "--project", args.name, "--yes", **quiet):
+    print("Opening the project on Vercel...", flush=True)
+    quietly("project", "add", args.name)           # it may be there already
+    if not quietly("link", "--project", args.name, "--yes"):
         raise SystemExit(f"Vercel couldn't open a project called {args.name}. Try --name with another name.")
-    vercel("project", "update", args.name, "--framework", "container", "--yes", **quiet)      # Dockerfile.vercel usually says this by itself
+    quietly("project", "update", args.name, "--framework", "container", "--yes")      # Dockerfile.vercel usually says this by itself
 
     settings = {"BAXI_AI": "sarvam", **{n: os.environ[n].strip() for n in (*NEEDED, *MORE) if os.environ.get(n, "").strip()}}
-    for n, value in settings.items():
-        if not vercel("env", "add", n, "production", "--sensitive", "--force", "--yes", input=value.encode(), **quiet):
+    for i, (n, value) in enumerate(settings.items(), 1):
+        print(f"Sending setting {i} of {len(settings)}: {n}", flush=True)
+        if not quietly("env", "add", n, "production", "--sensitive", "--force", "--yes", value=value.encode()):
             raise SystemExit(f"Vercel didn't take {n}. Nothing was put online. Run this again.")
     print(f"{len(settings)} settings are on Vercel: {', '.join(settings)}", flush=True)
 
