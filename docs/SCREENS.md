@@ -1,6 +1,6 @@
 # LCD screens
 
-320 x 240 pixels, no touch. One thing at a time, in big text. The laptop page shows a live copy.
+320 x 240 pixels. Touch is optional ([WIRING_LCD.md](WIRING_LCD.md)). One thing at a time, in big text. The laptop page shows a live copy.
 
 | Moment | Screen | `kind` |
 | --- | --- | --- |
