@@ -113,8 +113,12 @@ class Assistant:
         self.hush_until = 0.0                              # they said no or later: no offers before this, unless they ask
         self.just_added = (None, None, -1e9)               # (person, task, when), in case Baxi got them wrong
         self.chat_app = None                               # keeps chats for the phone app, when it's set up (phone_app.py)
+        self.in_their_words = lambda line: line.text       # the server puts the interpreter in these three: their history is in their language,
+        self.call_in = lambda told, person: told           # calls greet them in it,
+        self.from_call = lambda person, texts: texts       # and what they said in a call comes back in English
         self.caller = None                                 # the Sarvam Voice Agent, when it's set up (baxi_server.py)
         self.phone = None                                  # rings real phones, when a number is rented (baxi_server.py)
+        self.phone_a_day = PHONE_A_DAY                     # the website allows fewer (website/one_baxi.py)
         self.phoned = []                                   # phone calls going on: dicts with who, which call and when to look again
         self.rang, self.call_next = {}, set()              # task -> when Baxi last called about it; tasks to call about next
         self.no_calls = {}                                 # person -> the day they told Baxi to stop calling
@@ -348,7 +352,7 @@ class Assistant:
             while self.outbox:
                 line = self.outbox.popleft()
                 if self.clock() < line.expires and (not line.private or (line.person == self.person and not self.company)):
-                    self._keep("baxi", line.text)
+                    self._keep_line(line)
                     return line
             return None
 
@@ -871,8 +875,8 @@ class Assistant:
         most = voice_agent.rupees(voice_agent.MINUTES * 60)
         if self.no_calls.get(who) == self.today():
             return say("phone_stopped", lang)
-        if len(today) >= PHONE_A_DAY:
-            return say("phone_max", lang, n=PHONE_A_DAY)
+        if len(today) >= self.phone_a_day:
+            return say("phone_max", lang, n=self.phone_a_day)
         if self.clock() + wait - max(today, default=-1e9) < PHONE_GAP:
             return say("phone_soon", lang)
         kept = most * sum(c["id"] is not None for c in self.phoned) if wait else 0      # set aside for a call that will be over, and is free if it was declined
@@ -910,7 +914,7 @@ class Assistant:
         return told
 
     def _ring_phone(self, person, call, told):
-        attempt = self.phone.ring(person, told)
+        attempt = self.phone.ring(person, self.call_in(told, person))
         with self.lock:
             call["id"] = attempt
             if attempt:
@@ -933,6 +937,8 @@ class Assistant:
     def _phone_over(self, person, call):
         """Afterwards: the real cost, whether they said to stop calling, and back to the screen."""
         result = self.phone.outcome(call["id"])
+        if result:
+            result["said"] = self.from_call(person, result["said"])
         with self.lock:
             if call not in self.phoned or not result and self.clock() - call["began"] < 330:
                 return
@@ -1008,15 +1014,16 @@ class Assistant:
             self._idle()
         return True
 
-    def end_call(self, lines):
-        """The call is over. Their own words decide what happens. Nothing is booked here: a new time is asked again."""
+    def end_call(self, lines, originals=None):
+        """The call is over. Their own words decide what happens. Nothing is booked here: a new time is asked again.
+        originals: the same lines before they were translated, for their history."""
         with self.lock:
             if self.mode != "calling" or not self.alone():
                 return None
             task, lang = self.store.task(self.ctx["task_id"]), self.ctx["lang"]
-            for who, text in lines:
+            for (who, text), (_, original) in zip(lines, originals or lines):
                 self._remember("user" if who == "me" else "assistant", text)
-                self._keep("you" if who == "me" else "baxi", text)
+                self._keep("you" if who == "me" else "baxi", original)
             if any(who == "me" and words.feels_low(text) for who, text in lines):
                 self.settled_at = max(self.settled_at, self.clock() + 1800)       # as in heard(): no more tasks for half an hour
             what, detail = self.brain.after_call(lines, lang)
@@ -1688,8 +1695,9 @@ class Assistant:
             text = "unclear"
         return f"no, {text}" if own == "no" and words.answer(text) != "no" else text
 
-    def heard(self, text, lang=None, own=None):
-        """Something was said or typed. Always returns a Line to say back. own: see _checked; None if nothing was translated."""
+    def heard(self, text, lang=None, own=None, original=""):
+        """Something was said or typed. Always returns a Line to say back. own: see _checked; None if nothing was translated.
+        original: their own words, if `text` is a translation. Only their history needs them."""
         with self.lock:
             if own is not None:
                 text = self._checked(text, own)
@@ -1704,7 +1712,7 @@ class Assistant:
                 return self._line("who", lang)
             text = text.strip()
             self._remember("user", text)
-            self._keep("you", text)
+            self._keep("you", original or text)
             if words.feels_low(text):
                 self.settled_at = max(self.settled_at, self.clock() + 1800)       # no tasks for half an hour, unless they ask
             try:
@@ -1713,7 +1721,7 @@ class Assistant:
                 print("AI problem:", e)
                 line = self._trouble(e, lang)
             self._remember("assistant", line.text)
-            self._keep("baxi", line.text)
+            self._keep_line(line)
             self.said = (text, self.clock())
             return line
 
@@ -1780,6 +1788,18 @@ class Assistant:
     def _remember(self, role, text):
         if self.person:
             self.history.setdefault(self.person, deque(maxlen=12)).append({"role": role, "content": text[:400]})
+
+    def new_language(self, asked, name, can=True):
+        """They asked Baxi to speak another language. The caller has already changed it."""
+        with self.lock:
+            line = self._line("new_language" if can else "cant_language", self.lang(), "happy" if can else "neutral", language=name)
+            self._keep("you", asked)
+            self._keep_line(line)
+            return line
+
+    def _keep_line(self, line):
+        if self.chat_app and self.alone():
+            self._keep("baxi", self.in_their_words(line))
 
     def _keep(self, who, text):
         """For their own phone app. Only while they are recognised and alone, like everything private."""
@@ -2173,7 +2193,7 @@ class Assistant:
                     "They haven't shared a document. If they want to, they can add one on the laptop page."))
         if self.phone and self.phone.of(self.person):
             facts += (" You CAN ring their cell phone, when they say so, such as \"call my cell phone in two minutes\": never say that you can't. You leave two minutes between "
-                      "calls and make at most five a day. You can't start a call in this reply.")
+                      f"calls and make at most {self.phone_a_day} a day. You can't start a call in this reply.")
         if self.person in self.timers:
             facts += (f" A timer they asked for is running, with {timer.spoken(max(1, self.timers[self.person]['ends'] - self.clock()), EN)} left. "
                       "You can't stop or change it in this reply: they can say \"stop the timer\". Never say that it is over.")

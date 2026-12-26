@@ -7,7 +7,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 LANGUAGES = ("en-IN", "hi-IN", "kn-IN")
-TRANSLATED = ("bn-IN", "gu-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN")      # through Sarvam Translate: interpreter.py
+TRANSLATED = ("as-IN", "bn-IN", "brx-IN", "doi-IN", "gu-IN", "kok-IN", "ks-IN", "mai-IN", "ml-IN", "mni-IN", "mr-IN", "ne-IN", "od-IN", "pa-IN",
+              "sa-IN", "sat-IN", "sd-IN", "ta-IN", "te-IN", "ur-IN")       # through Sarvam Translate: interpreter.py
 # One per person, in people.json order. Orange is Baxi's own colour, for when it isn't talking to anyone.
 # No red or green, because those mean no and yes.
 COLOURS = ("#50b4ff", "#ff78be", "#ffe646", "#b996ff", "#46e1d7")

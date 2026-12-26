@@ -7,7 +7,7 @@
   chat         Sarvam 105B Conversations quick, friendly replies
   speak        Bulbul v4 Flash           text -> voice
   read_document  Document AI (Parse)     photo, PDF or Word file -> text
-  translate    Translate                 Baxi's answers into eight more languages, and to_english back again (interpreter.py)
+  translate    Translate                 Baxi's answers into twenty more languages, and to_english back again (interpreter.py)
   dictate      Dictate                   a spoken note -> tidy text, without the "um"s
   decide       Sarvam Prism              yes-or-no questions, answered with how likely yes is
   vectors      Token Factory, EmbeddingGemma 2   finds the parts of a long document that a question is about
@@ -27,6 +27,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from . import sound
+from .letters import BORROWED, for_voice
 
 STT_MODEL, THINK_MODEL, CHAT_MODEL, TTS_MODEL = "saaras:v4", "sarvam-105b", "sarvam-105b-conversations", "bulbul:v4-flash"
 # Its name has the "a" of "cat". Written as "Baxi", the voices say "Boxy", so only the voice gets these spellings.
@@ -36,11 +37,14 @@ VOICES = {"en-IN": "aparna_en_companion", "hi-IN": "suman_hi_companion", "kn-IN"
           "bn-IN": "roopa_bn_conversational", "gu-IN": "pooja_gu_conversational", "ml-IN": "anagha_ml_companion", "mr-IN": "ishita_mr_conversational",
           "od-IN": "rashmita_or_companion", "pa-IN": "anand_pa_conversation", "ta-IN": "nila_ta_customer", "te-IN": "sravani_te_companion"}
 OWN = {"en-IN", "hi-IN", "kn-IN"}                               # heard without choosing them first. The rest: interpreter.py
+HEARD = set(VOICES) | set(BORROWED)                            # Saaras and Translate know all 23
+SWITCH_WORDS = 5                                               # speaking this many words of a new language is enough to change to it
 STT_PER_MINUTE, TTS_PER_1000, PAGE = 0.49, 2.00, 0.50          # rupees
 CHAT_IN_PER_MILLION, CHAT_CACHED_PER_MILLION, CHAT_OUT_PER_MILLION, TRANSLATE_PER_1000 = 10, 0.25, 25, 2.00
 TRANSLATE_MODEL = "mayura:v1"
 # In real calls Mayura put stray words into Odia and lost words from Bengali. This one kept them.
-TRANSLATE_BETTER = {"bn-IN": "sarvam-translate:v1", "od-IN": "sarvam-translate:v1"}
+# It is also the only one that knows the twelve languages with a borrowed voice.
+TRANSLATE_BETTER = {lang: "sarvam-translate:v1" for lang in ("bn-IN", "od-IN", *BORROWED)}
 DECIDE_MODEL, SEARCH_MODEL, SEARCH_URL = "sarvam-prism", "embeddinggemma-2", "https://api.sarvam.ai/v2/embeddings"
 DICTATE_PER_MINUTE, DECIDE_PER_MILLION, SEARCH_PER_MILLION = 0.50, 4, 2
 FINISHED = {"completed", "partially_completed", "failed", "rejected"}
@@ -204,9 +208,13 @@ class SarvamAI:
         wav = sound.louder(wav)
         if wav is None:
             return "", None
-        if usual in VOICES and usual not in OWN:               # they chose Tamil: don't guess between neighbours
+        if usual in HEARD and usual not in OWN:                # they chose Tamil: don't guess between neighbours
             return self._hear(wav, keyterms, usual)[0], usual
         text, langs = self._hear(wav, keyterms, "unknown")
+        if usual == "en-IN" and len(langs) == 1 and len(text.split()) >= SWITCH_WORDS:
+            from .interpreter import script_of                 # a whole sentence, written in a script only that language uses: it's no mistake
+            if script_of(text) in langs:
+                return text, script_of(text)
         if langs and not langs & OWN:
             text, langs = self._hear(wav, keyterms, usual)
         known = [x for x in ("kn-IN", "hi-IN", "en-IN") if x in langs]
@@ -253,6 +261,7 @@ class SarvamAI:
         return sound.join([self._say(piece, lang) for piece in sentences(text)] or [sound.pack(b"\0\0" * 2000, 22050)])
 
     def _say(self, text, lang):
+        text, lang = for_voice(text, lang)
         voice = VOICES.get(lang, VOICES["en-IN"])
         text = re.sub(r"\bBaxi\b|बैक्सी|बक्सी|ಬ್ಯಾಕ್ಸಿ|ಬಕ್ಸಿ", NAME_ALOUD.get(lang, NAME_ALOUD["en-IN"]), text)
         path = self.cache / (hashlib.sha256(f"{TTS_MODEL}|{voice}|{lang}|{text}".encode()).hexdigest() + ".wav")

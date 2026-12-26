@@ -59,6 +59,7 @@ class PhoneApp:
         self.profiles = {}                     # person -> what they wrote about themselves in the app
         self.token, self.token_until, self.read_at = "", 0, -1e9
         self.last_at, self.problem = 0.0, ""
+        self.chosen, self.on_language = {}, lambda person, lang: None      # the language picked in the app, and who wants to know when it changes
 
     @classmethod
     def from_env(cls, store, env=None):
@@ -160,6 +161,11 @@ class PhoneApp:
                 if wait:
                     return wait
                 self.profiles, self.read_at = {p["baxi_name"]: p for p in found or []}, time.monotonic()
+                for person, p in self.profiles.items():
+                    lang = p.get("language")               # only a new choice counts, so one made at the desk isn't undone
+                    if lang and lang != self.chosen.get(person):
+                        self.chosen[person] = lang
+                        self.on_language(person, lang)
             while row := self.store.next_for_app():
                 body = json.loads(row["body"])
                 answer, wait = self._ask("baxi_save", body)

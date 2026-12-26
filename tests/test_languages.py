@@ -1,4 +1,4 @@
-"""The eight languages Baxi speaks through Sarvam Translate. The rule that matters most: a translation is never a yes."""
+"""The twenty languages Baxi speaks through Sarvam Translate. The rule that matters most: a translation is never a yes."""
 import pytest
 
 from baxi import interpreter, words
@@ -11,6 +11,11 @@ YES = {"bn-IN": "হ্যাঁ", "gu-IN": "હા", "ml-IN": "അതെ", "mr-
 NO = {"bn-IN": "না", "gu-IN": "ના", "ml-IN": "വേണ്ട", "mr-IN": "नको", "od-IN": "ନାହିଁ", "pa-IN": "ਨਹੀਂ", "ta-IN": "வேண்டாம்", "te-IN": "వద్దు"}
 OKAY = {"bn-IN": "ঠিক আছে", "gu-IN": "ઠીક છે", "ml-IN": "ശരി", "mr-IN": "ठीक आहे", "od-IN": "ଠିକ୍ ଅଛି", "pa-IN": "ਠੀਕ ਹੈ", "ta-IN": "சரி", "te-IN": "సరే"}
 LATER = {"bn-IN": "পরে", "gu-IN": "પછી", "ml-IN": "പിന്നീട്", "mr-IN": "नंतर", "od-IN": "ପରେ", "pa-IN": "ਬਾਅਦ", "ta-IN": "பிறகு", "te-IN": "తర్వాత"}
+YES |= {"as-IN": "হয়", "brx-IN": "नंगौ", "doi-IN": "हां जी", "kok-IN": "होय", "ks-IN": "آ", "mai-IN": "हँ", "mni-IN": "ꯍꯣꯏ", "ne-IN": "हो", "sa-IN": "आम्", "sat-IN": "ᱦᱮᱸ", "sd-IN": "हा", "ur-IN": "جی ہاں"}
+NO |= {"as-IN": "নাই", "brx-IN": "नङा", "doi-IN": "नेईं", "kok-IN": "नाका", "ks-IN": "نہٕ", "mai-IN": "नहि", "mni-IN": "ꯅꯠꯇꯦ", "ne-IN": "होइन", "sa-IN": "न", "sat-IN": "ᱵᱟᱝ", "sd-IN": "न", "ur-IN": "نہیں"}
+OKAY |= {"as-IN": "ঠিক আছে", "brx-IN": "मोजां", "doi-IN": "ठीक ऐ", "kok-IN": "ठीक आसा", "ks-IN": "ٹھیک", "mai-IN": "ठीक अछि", "mni-IN": "ꯌꯥꯔꯦ", "ne-IN": "हुन्छ", "sa-IN": "अस्तु", "sat-IN": "ᱵᱮᱥ",
+         "sd-IN": "ठीक आहे", "ur-IN": "ٹھیک ہے"}
+LATER |= {"as-IN": "পিছত", "brx-IN": "उनाव", "doi-IN": "बाद", "kok-IN": "मागीर", "ks-IN": "پتہٕ", "mai-IN": "बादमे", "mni-IN": "ꯃꯇꯨꯡꯗ", "ne-IN": "पछि", "sa-IN": "पश्चात्", "sat-IN": "ᱛᱟᱭᱚᱢ", "sd-IN": "पोइ", "ur-IN": "بعد"}
 
 
 class Translator(PracticeAI):
@@ -49,10 +54,13 @@ def ready_to_send(robot):
 
 
 def test_every_language_has_its_words_a_voice_and_a_name():
-    from baxi.sarvam_ai import NAME_ALOUD, VOICES
-    assert len(EXTRA) == 8 and set(EXTRA) == set(YES)
+    from baxi.config import LANGUAGES, TRANSLATED
+    from baxi.letters import BORROWED
+    from baxi.sarvam_ai import HEARD, NAME_ALOUD, VOICES
+    assert len(EXTRA) == 20 and set(EXTRA) == set(YES) == set(TRANSLATED)
+    assert set(interpreter.NAMES) == HEARD == set(LANGUAGES + TRANSLATED) == set(interpreter.CALLED) and len(HEARD) == 23
     for lang in EXTRA:
-        assert VOICES[lang] and NAME_ALOUD[lang] and all(EXTRA[lang][k] for k in ("name", "yes", "okay", "no", "later", "tomorrow"))
+        assert VOICES[BORROWED.get(lang, lang)] and NAME_ALOUD[BORROWED.get(lang, lang)] and all(EXTRA[lang][k] for k in ("name", "yes", "okay", "no", "later", "tomorrow"))
 
 
 @pytest.mark.parametrize("lang", EXTRA)
@@ -192,3 +200,148 @@ def test_typing_in_a_new_script_switches_to_it(desk):
     assert baxi.hears("Afreen", "నేను అలసిపోయాను", None) == ("I am tired", "en-IN", "")
     assert desk.people["Afreen"].speaks == "te-IN"
     assert interpreter.script_of("hello") is None
+
+
+def test_no_language_calls_another_ones_no_a_yes():
+    for lang, w in EXTRA.items():
+        yes, no = set(words.tokens(w["yes"])), set(words.tokens(w["no"]))
+        assert not yes & (no | set(words.tokens(w["later"])) | set(words.tokens(w["okay"])) | words.NO | words.LATER), lang
+
+
+@pytest.mark.parametrize("said, lang", [
+    ("Speak in Tamil", "ta-IN"), ("Baxi, can you talk to me in Urdu please?", "ur-IN"), ("switch to English", "en-IN"), ("tamil mein baat karo", "ta-IN"),
+    ("मराठी में बात करो", "mr-IN"), ("ಹಿಂದಿಯಲ್ಲಿ ಮಾತಾಡಿ", "hi-IN"), ("ಕನ್ನಡದಲ್ಲಿ ಮಾತಾಡು", "kn-IN"), ("ತಮಿಳಿನಲ್ಲಿ ಮಾತಾಡು", "ta-IN"),
+    ("I want to learn Tamil", None), ("finish my Hindi homework", None), ("Tamil", None), ("don't speak Tamil", None), ("speak", None), ("say yes in Tamil", None),
+    ("Speak to my Tamil teacher", None), ("speak Tamil or Telugu", None)])
+def test_asking_for_a_language(said, lang):
+    assert interpreter.wanted(said) == lang
+
+
+def test_asking_baxi_to_change_language(desk):
+    from urllib.parse import unquote
+    r = desk.page.post("/text", data="Speak in Urdu please")
+    assert desk.people["Afreen"].speaks == "ur-IN" and r.headers["X-Language"] == "ur-IN" and "Urdu" in unquote(r.headers["X-Reply"])
+    desk.ai.english = "Speak in Hindi"                       # and from there, in their own words
+    desk.page.post("/text", data="ہندی میں بات کرو".encode())
+    assert (desk.people["Afreen"].language, desk.people["Afreen"].speaks) == ("hi-IN", "")
+    assert not desk.store.open_tasks("Afreen")
+
+
+def test_changing_language_answers_no_question(desk):
+    ready_to_send(desk)
+    desk.page.post("/text", data="Speak in Telugu")
+    assert desk.mailer.sent == [] and desk.a.mode == "confirm_send"
+
+
+def test_practice_mode_says_it_cannot_change(robot):
+    from urllib.parse import unquote
+    robot.sit("Afreen")
+    r = robot.app.test_client().post("/text", data="Speak in Tamil")
+    assert "real Sarvam" in unquote(r.headers["X-Reply"]) and robot.people["Afreen"].speaks == ""
+
+
+def test_shared_scripts_stay_with_the_language_they_chose(desk):
+    baxi = Interpreter(desk.ai, desk.people)
+    desk.ai.english = "I have to write a report"
+    for lang, text in (("ne-IN", "मलाई रिपोर्ट लेख्नु छ"), ("as-IN", "মই ৰিপ\u09cdৰ্ট লিখিব লাগে"), ("ks-IN", "مےٚ چھُ لیکھُن"), ("sd-IN", "مونکي لکڻو آهي"), ("mni-IN", "ꯑꯩ ꯏꯕ ꯄꯥꯝꯃꯤ")):
+        baxi.choose("Afreen", lang)
+        assert baxi.hears("Afreen", text, None)[0] == "I have to write a report"
+        assert desk.ai.asked[-1][1] == lang and desk.people["Afreen"].speaks == lang
+
+
+def test_a_whole_spoken_sentence_changes_the_language(desk):
+    baxi = Interpreter(desk.ai, desk.people)
+    baxi.choose("Afreen", "en-IN")
+    baxi.hears("Afreen", "எனக்கு நாளை ஒரு வேலை இருக்கிறது", "ta-IN")
+    assert desk.people["Afreen"].speaks == "ta-IN"
+
+
+def test_saaras_believes_a_new_language_only_for_a_whole_sentence(tmp_path):
+    from test_parts import sarvam, tone
+    for text, code, usual, heard in (("எனக்கு நாளை ஒரு வேலை இருக்கிறது", "ta-IN", "en-IN", "ta-IN"), ("ஆமாம்", "ta-IN", "en-IN", "en-IN"),
+                                     ("నాకు రేపు ఒక పని ఉంది", "te-IN", "kn-IN", "kn-IN"), ("मला उद्या एक काम आहे", "mr-IN", "en-IN", "en-IN")):
+        folder = tmp_path / f"{code}{len(text)}"
+        folder.mkdir()
+        ai, _, _ = sarvam(folder, {"/speech-to-text": {"request_id": "1", "transcript": text, "language_code": code}})
+        assert ai.transcribe(tone(), usual=usual)[1] == heard
+
+
+@pytest.mark.parametrize("lang, theirs, spelled", [("as-IN", "মোৰ ৱেব", "মোর ওয়েব"), ("sat-IN", "ᱵᱟᱝ ᱾", "বাং ।"), ("mni-IN", "ꯑꯣꯏ꯫", "ওই।"), ("ne-IN", "हुन्छ ५", "हुन्छ 5"), ("ta-IN", "சரி", "சரி")])
+def test_words_are_spelled_for_the_voice_that_reads_them(lang, theirs, spelled):
+    from baxi.letters import BORROWED, for_voice
+    assert for_voice(theirs, lang) == (spelled, BORROWED.get(lang, lang))
+
+
+def test_bulbul_is_asked_for_a_language_it_has(tmp_path):
+    import base64
+    import json
+    from baxi.letters import BORROWED
+    from baxi.sound import pack
+    from test_parts import sarvam
+    ai, seen, _ = sarvam(tmp_path, {"/text-to-speech": {"request_id": "1", "audios": [base64.b64encode(pack(b"\0\0" * 100, 22050)).decode()]}})
+    for lang, voice in BORROWED.items():
+        ai.speak(f"5 {len(lang)} {lang[:3]}", lang)          # a new line each time, because clips are kept
+        sent = json.loads(seen[-1].content)
+        assert (sent.get("language_code") or sent.get("target_language_code")) == voice in ("hi-IN", "bn-IN", "mr-IN")
+
+
+def test_the_lcd_is_in_their_language_and_never_waits(desk, monkeypatch):
+    from baxi import screens
+    monkeypatch.setattr(screens, "can_draw", lambda text: True)
+    baxi, waiting = Interpreter(desk.ai, desk.people), []
+    baxi.later = waiting.append
+    asked = {"kind": "confirm", "question": "Add Review, tomorrow at 5 PM?", "detail": "rao@example.com"}
+    assert baxi.screen(asked, "Afreen") == {**asked, "lang": "ta-IN"} and len(waiting) == 1       # English until it's ready
+    baxi.screen(asked, "Afreen")
+    assert len(waiting) == 1                                 # asked for once, not 15 times a second
+    waiting.pop()()
+    now = baxi.screen(asked, "Afreen")
+    assert now["question"] == "<Add Review, tomorrow at 5 PM?>" and now["detail"] == "rao@example.com"
+    desk.ai.back = lambda text: "எண் இல்லை"                  # it lost the time, so the English stays
+    late = {"kind": "confirm", "question": "Book 7 PM?"}
+    baxi.screen(late, "Afreen"), waiting.pop()()
+    assert baxi.screen(late, "Afreen")["question"] == "Book 7 PM?" and not waiting
+    assert baxi.screen({"kind": "face"}, "Afreen") == {"kind": "face"} and baxi.screen(asked, "Akshay") is asked and baxi.screen(asked, None) is asked
+
+
+def test_every_language_has_every_word_of_the_lcd():
+    from baxi.screens import REASONS
+    for lang in EXTRA:
+        for key in ("yes", "no", "hi", "why", "due", "count", "question", "minutes", "paused", "now", "look_done", "do_code", *REASONS):
+            text = words.label(key, lang, name="A", due="B", done=3, total=9, n=7, title="C")
+            assert "{" not in text and text, (lang, key)
+        assert own_answer(words.label("yes", lang), lang) == "yes" and own_answer(words.label("no", lang), lang) == "no"
+        assert words.label("count", lang, done=3, total=9).count("9") == 1
+
+
+def test_calls_are_in_their_language_where_sarvam_can(desk):
+    baxi = Interpreter(desk.ai, desk.people)
+    told = {"hello": "Hi Afreen, it's Backsy.", "language": "English", "variables": {}}
+    assert baxi.call(told, "Afreen", Line) == {"hello": "<Hi Afreen, it's Backsy.>", "language": "Tamil", "variables": {}}
+    desk.ai.back = lambda text: text                         # Translate is down
+    assert Interpreter(desk.ai, desk.people).call(told, "Afreen", Line) == told
+    baxi.choose("Afreen", "ne-IN")
+    assert baxi.call(told, "Afreen", Line) == told           # Voice Agents doesn't speak Nepali
+    assert baxi.call(told, "Akshay", Line) == told
+
+
+def test_what_they_said_in_a_call_reaches_the_rules_in_english(desk):
+    desk.ai.english = "Stop calling me"
+    baxi = Interpreter(desk.ai, desk.people)
+    assert baxi.from_call("Afreen", ["என்னை கூப்பிடாதே", "okay bye"]) == ["Stop calling me", "okay bye"]
+    assert baxi.from_call("Akshay", ["ಬೇಡ"]) == ["ಬೇಡ"]
+
+
+def test_their_history_keeps_their_own_words(desk):
+    kept = []
+    desk.a.chat_app = type("App", (), {"said": lambda self, who, role, text: kept.append((role, text)), "about": lambda self, who: "", "end": lambda self, who: None})()
+    desk.ai.english = "I have to finish my lab report by Friday"
+    desk.page.post("/text", data="வெள்ளிக்கிழமைக்குள் lab report முடிக்க வேண்டும்".encode())
+    assert kept[0] == ("you", "வெள்ளிக்கிழமைக்குள் lab report முடிக்க வேண்டும்") and kept[1][0] == "baxi" and kept[1][1].startswith("<")
+
+
+def test_the_language_picked_in_the_phone_app(desk):
+    desk.a.choose_language("Afreen", "sat-IN")
+    assert desk.people["Afreen"].speaks == "sat-IN"
+    desk.a.choose_language("Afreen", "xx-IN"), desk.a.choose_language("Nobody", "ta-IN")
+    assert desk.people["Afreen"].speaks == "sat-IN"

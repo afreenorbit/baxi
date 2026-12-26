@@ -22,12 +22,12 @@ from urllib.parse import quote, unquote
 from flask import Flask, Response, abort, jsonify, request
 
 from baxi import net
-from baxi.assistant import Assistant
+from baxi.assistant import Assistant, Line
 from baxi.brain import Brain
 from baxi.config import load, load_people
 from baxi.day import KINDS
 from baxi.display import Display
-from baxi.interpreter import EXTRA, NAMES, Interpreter
+from baxi.interpreter import CALLED, EXTRA, NAMES, Interpreter, wanted
 from baxi.mailer import Mailer
 from baxi.mic import KEEP, Mic
 from baxi.phone_app import PhoneApp
@@ -76,12 +76,25 @@ class Calendars(dict):
         return super().get(name, default)
 
 
+def call_words(interpreter, person, texts):
+    try:
+        return interpreter.from_call(person, texts)
+    except AIError as e:                       # the call still counts, with the words as they are
+        print("AI problem:", e)
+        return texts
+
+
 def create_app(settings, assistant, ai, display, robot=None):
     """robot: the optional lights, head and speaker (hardware/runtime.py), or None."""
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_FILE
     voice_lock = threading.Lock()
     interpreter = Interpreter(ai, assistant.people)
+    assistant.in_their_words = lambda line: interpreter.says(line, assistant.person).text
+    assistant.choose_language = lambda person, lang: interpreter.choose(person, lang) if person in assistant.people and lang in NAMES else None
+    assistant.call_in = lambda told, person: interpreter.call(told, person, Line)
+    assistant.from_call = from_call = lambda person, texts: call_words(interpreter, person, texts)
+    display.get_screen = lambda: interpreter.screen(assistant.current_screen(), assistant.person)
     app.understood = ""
     mic = app.mic = Mic()                      # the microphone on the Pi, if pi_audio.py --laptop is running
     mic.wake, mic.anyone = settings.wake, assistant.alone
@@ -156,12 +169,18 @@ def create_app(settings, assistant, ai, display, robot=None):
         return text, lang
 
     def answer(text, lang=None):
-        """What Baxi says to this. A note keeps their own words; anything else in one of the eight extra languages is translated first."""
+        """What Baxi says to this. A note keeps their own words; anything else in one of the twenty extra languages is translated first."""
         if assistant.taking_note():
             return assistant.heard(text, lang)
         said, lang, own = interpreter.hears(assistant.person, text, lang)
         app.understood = "" if said == text else said      # shown on the Pi, so a wrong translation can be seen
-        return assistant.heard(said, lang, own)
+        new = wanted(text) or wanted(said)
+        if new and assistant.alone():
+            can = new not in EXTRA or ai.spends_money
+            if can:
+                interpreter.choose(assistant.person, new)
+            return assistant.new_language(text, CALLED[new] if new in EXTRA else NAMES[new], can)
+        return assistant.heard(said, lang, own, "" if said == text else text)
 
     @app.post("/talk")
     def talk():
@@ -323,7 +342,8 @@ def create_app(settings, assistant, ai, display, robot=None):
 
     @app.post("/call/answer")
     def answer_call():
-        told = assistant.answer_call()
+        me, told = assistant.person, assistant.answer_call()
+        told = told and assistant.call_in(told, me)
         return jsonify(told) if told else abort(409, "That call is over")
 
     @app.get("/voice/<path:_>")
@@ -338,7 +358,8 @@ def create_app(settings, assistant, ai, display, robot=None):
         if not (isinstance(lines, list) and all(isinstance(x, list) and len(x) == 2 and x[0] in ("me", "baxi") and isinstance(x[1], str) for x in lines)):
             abort(400)
         show("thinking", 30)
-        line = assistant.end_call([(who, text.strip()[:400]) for who, text in lines[-60:] if text.strip()])
+        lines = [(who, text.strip()[:400]) for who, text in lines[-60:] if text.strip()]
+        line = assistant.end_call(list(zip([who for who, _ in lines], from_call(assistant.person, [text for _, text in lines]))), lines)
         return spoken(line) if line else ("", 204)
 
     @app.post("/state")
@@ -488,6 +509,7 @@ def main():
     print("Google Calendar:", ", ".join(connected) or "nobody has signed in yet (docs/GOOGLE_CALENDAR.md)")
     assistant.chat_app = PhoneApp.from_env(assistant.store)
     if assistant.chat_app:
+        assistant.chat_app.on_language = assistant.choose_language
         assistant.chat_app.start()
         print("Phone app: on. Chats are saved for each person's own login.")
     if assistant.caller:

@@ -223,3 +223,15 @@ def test_titles(said, title, kept):
 def test_a_long_title_is_cut_between_words():
     title, _ = title_of("I have to finish my database report before the end of this very long week")
     assert len(title) <= 50 and title.endswith("…") and " " in title
+
+
+def test_baxi_speaks_the_language_picked_in_the_app(desk):
+    picked = []
+    desk.app_link.on_language = lambda person, lang: picked.append((person, lang))
+    desk.app_link.step()
+    assert picked == []                                    # an older database gives no language at all
+    desk.online.profiles[0]["language"] = "ta-IN"
+    for _ in range(2):                                     # read twice, told once: a change made at the desk stays
+        desk.app_link.read_at = -1e9
+        desk.app_link.step()
+    assert picked == [("Afreen", "ta-IN")]
