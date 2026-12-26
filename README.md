@@ -1,37 +1,66 @@
-![Baxi, the robot on your desk. "Later" is crossed out](docs/pictures/baxi.jpg)
+# Baxi · Stop putting it off
 
-# Baxi: every app reminds you, Baxi has already started
+**[Try Baxi in your browser](https://heybaxi.vercel.app/) · [See the screenshots](docs/GALLERY.md) · [Set it up](#setup)**
 
-Baxi is a small desk robot for people who keep putting things off. You tell it a task once, in
-English or any of 22 Indian languages. It does the first bit by itself, waits until you sit down, and finishes
-it with you.
+Tell Baxi what you keep putting off. It can draft the email, open a study session with a first page, or turn a year's worth of unfinished plans into a short list. You can start on the website without a kit or an account.
 
-### [Talk to Baxi in your browser: heybaxi.vercel.app](https://heybaxi.vercel.app)
+**Sarvam AI** handles speech, translation, documents and planning. **Supabase** saves your website workspace and delivers the desk robot’s conversations to the Android companion.
 
-[Watch the touchscreen video](https://x.com/afreenorbit/status/2136842137887220081) ·
-[Use the website](#use-it-now-on-the-website) · [Run it on your computer](#run-it-on-your-own-computer) · [Build the robot](#build-the-robot) ·
-[Phone app](#the-phone-app) · [How it works](#how-it-works) · [Sarvam in Baxi](#made-with-sarvam-ai) · [Languages](#languages)
+## Contents
 
-| Baxi comes as | You need | What's special |
-| --- | --- | --- |
-| **The website** | A browser | Works for anyone, in a minute. Same program, drawn on the page |
-| **The robot** | Raspberry Pi 5, LCD touchscreen, presence sensor, a laptop | Knows your face, notices when you sit down, and you can tap it |
-| **The phone app** | An Android phone, and the robot | Your talks at the desk, wherever you are |
-
-## Tap it, or just say it
-
-This is the real screen, filmed on a desk. A tap says yes. A tap on "tired" turns "later" into three easy minutes.
-
-![A finger taps YES, then "tired", and Baxi offers three easy minutes](docs/pictures/touchscreen.gif)
-
-| | |
+| Explore | Go straight to |
 | --- | --- |
-| ![Presence sensor, LCD touchscreen and Raspberry Pi 5 on a desk](docs/pictures/on_the_desk.jpg) | ![Baxi corrects a wrong number to six](docs/pictures/viva.jpg) |
-| **Real parts on a desk.** A Raspberry Pi 5, an LCD touchscreen and a presence sensor. | **It takes your viva.** Three questions from your own PDF. It catches a wrong answer and tells you the right one. |
-| ![The LCD asks: Add Robotics meeting, today at 1 PM? YES or NO](docs/pictures/asks_first.jpg) | ![Baxi is calling you, on a phone](docs/pictures/call.jpg) |
-| **It asks first.** Nothing goes into your Google Calendar without your yes. | **It calls your real phone.** It tells you your day and sends you back to work. |
+| The project | [Problem and solution](#problem-and-solution) · [New Year resolution](#new-year-resolution) · [Impact](#impact) |
+| Try Baxi | [Website](#use-it-now-on-the-website) · [Android app](#the-phone-app) · [Desk robot](#tap-it-or-just-say-it) · [What to say](#what-to-say) |
+| Under the hood | [Sarvam AI and Cowork](#made-with-sarvam-ai) · [Supabase](#supabase) · [Architecture](#how-it-works) · [Privacy](#privacy-and-approvals) · [Languages](#languages) |
+| Setup | [Website and server](#website-and-server) · [Android preview and installation](#android-preview-and-installation) · [Laptop](#run-it-on-your-own-computer) · [Robot](#build-the-robot) · [Tests](#tests) |
+| Reference | [Features](#what-it-does) · [Screens](#the-screens) · [Settings](#all-the-settings) · [Folders](#folders) · [Guides](#read-more) |
 
-The pictures come from our videos, which are cut shorter. The phone with Baxi's eyes is drawn; the call was real.
+![Baxi on the desk with the word Later crossed out](docs/pictures/baxi.jpg)
+
+## Problem and solution
+
+A reminder that says *study DSA* still leaves you staring at a blank page. Where do you begin? How much can you do before class? What if you are already tired?
+
+Baxi tackles that first decision. A Sarvam agent can prepare a first page and split the work into steps. If you put a task off twice, Baxi asks why. Say **I'm tired** and it can offer a step of three minutes or less. At the desk, the robot can wait for you to return before bringing the task back.
+
+| Where | What you can do | What you need |
+| --- | --- | --- |
+| [Website](https://heybaxi.vercel.app/) | Talk, type, upload notes, make a plan and review drafts | A browser. Guest access is available now. |
+| Desk robot | Resume work at your desk, use touch controls and keep personal tasks private | Raspberry Pi 5, touchscreen, presence sensor and a laptop for face recognition |
+| Android companion | Read conversations from your robot and update your profile | A configured robot account and an Android build. Public release is planned. |
+
+## New Year resolution
+
+<a id="dont-carry-it-into-2027"></a>
+
+**Don’t carry it into 2027.** Stop Procrastinating is our [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) track. Our resolution is simple. Finish something we kept postponing in 2026 before it follows us into 2027.
+
+Open the [website](https://heybaxi.vercel.app/), choose **Look around first** and press **Clear my 2026 list**. Try this sentence from our guest demo.
+
+> I kept skipping DSA and not learning chess.
+
+| What Baxi heard | What appeared on the list |
+| --- | --- |
+| ![Typing the two avoided activities](docs/pictures/web/typed.png) | ![Practice DSA and Learn chess, both still open](docs/pictures/web/list.png) |
+
+Baxi turned *skipping DSA* into **Practice DSA**. It treated chess as a second goal. If you only say *applying*, Baxi asks what you are applying for. Say *skip* to leave that item out.
+
+For a mixed list, Baxi offers emails first because it can draft them immediately, then quick errands, then longer work. Mark one item done to move on. You can return to the unfinished list later.
+
+## Impact
+
+In the guest demo, one sentence became **two tasks**. For the first, data structures and algorithms (DSA), the agent prepared **a first page and six steps**. Baxi offered two study times and waited for a decision. The demo stopped before any booking.
+
+![Baxi offers two study sessions after preparing the DSA task](docs/pictures/web/chat.png)
+
+| What we tried | What happened |
+| --- | --- |
+| Resume a task after a server restart | In a separate English guest run, preparation took about 10 seconds and cost an estimated ₹0.21. The task survived the restart. |
+| Work from a PDF at the desk | In one hands-free session, the Pi asked three oral exam questions and heard all three replies. |
+| Review work away from the desk | A real Android phone showed one person's robot chats through Supabase. |
+
+These are individual runs. We have yet to measure how often people start or finish avoided tasks with Baxi. [Test conditions, language limitations and open questions](docs/STATUS.md)
 
 ## Use it now, on the website
 
@@ -58,15 +87,20 @@ The Android companion brings conversations from the **desk robot** to your phone
 
 The app is available to our testers. A public release is planned. Website accounts and Android logins are separate. [Try sample conversations locally](phone_app/README.md#local-preview) or [set up an installed build](phone_app/README.md#using-an-installed-build).
 
-## Don't carry it into 2027
+## Tap it, or just say it
 
-<img src="website/ui/pictures/16_year.png" width="320" alt="Baxi's screen: Not into 2027, with one of three things ticked off">
+This is the real screen, filmed on a desk. A tap says yes. A tap on "tired" turns "later" into three easy minutes.
 
-Press **Clear my 2026 list**. Baxi asks, *"What did you keep putting off in 2026?"* Say it all at once:
+![A finger taps YES, then "tired", and Baxi offers three easy minutes](docs/pictures/touchscreen.gif)
 
-> "Email my professor, renew my passport and book the dentist"
+| | |
+| --- | --- |
+| ![Presence sensor, LCD touchscreen and Raspberry Pi 5 on a desk](docs/pictures/on_the_desk.jpg) | ![Baxi corrects a wrong number to six](docs/pictures/viva.jpg) |
+| **Real parts on a desk.** A Raspberry Pi 5, an LCD touchscreen and a presence sensor. | **It takes your viva.** Three questions from your own PDF. It catches a wrong answer and tells you the right one. |
+| ![The LCD asks: Add Robotics meeting, today at 1 PM? YES or NO](docs/pictures/asks_first.jpg) | ![Baxi is calling you, on a phone](docs/pictures/call.jpg) |
+| **It asks first.** Nothing goes into your Google Calendar without your yes. | **It calls your real phone.** It tells you your day and sends you back to work. |
 
-It picks the easiest one and starts it straight away: here, it writes the email. When that's done, it goes on with the next, until nothing on your list is left for 2027.
+The pictures come from our videos, which are cut shorter. The phone with Baxi's eyes is drawn; the call was real.
 
 ## What it does
 
@@ -75,7 +109,7 @@ It picks the easiest one and starts it straight away: here, it writes the email.
    small steps and picks times. Baxi asks, you say yes, and it's in your calendar.
 3. **It catches you at the right moment.** You sit down, it recognises you and asks how you are. Only once you have settled in does it gently bring up one task.
 4. **You finish it together.** For an email, a second Sarvam agent finds the right office on the web and writes a draft. Change it by talking.
-   It is sent only after a clear yes, and on the website you send it yourself.
+   The website leaves sending to you. A mail-enabled robot requires your explicit confirmation.
    For bigger tasks it sits with you for 10 minutes.
 5. **If you put it off twice, it asks why** (too big, confusing, tired or forgot) and offers a smaller step.
 
@@ -99,11 +133,67 @@ Every screen changes to match the person Baxi recognises: their name, tasks, lan
 
 ![Baxi's screens for three people](docs/screens/each_person.png)
 
+## Made with Sarvam AI
+
+We used **Sarvam Cowork** for research and to build Baxi's [email agent](pi/baxi/mail_agent.py). At runtime, [Managed Agents](pi/baxi/agent.py) prepare work and Baxi checks the results before offering them to the person.
+
+| Sarvam product | What it does in Baxi |
+| --- | --- |
+| **Saaras v4** | Hears you, in all 23 languages |
+| **Sarvam 105B** | Understands what you mean, and plans |
+| **Managed Agents** | Two agents. One starts the work: searches, writes, splits it into steps, picks free times. One writes the emails you avoid |
+| **Document AI** | Reads assignments, notices and forms |
+| **Bulbul v4** | Speaks, and always asks before anything is booked or sent |
+| **Voice Agents** | Calls you about a task you avoid, on the page or on your own phone |
+| **Dictate** | "Take a note": talk freely, and it keeps the tidy version, without the "um"s |
+| **Sarvam Prism** | Checks each sentence of an email against what you really said, before you hear it |
+| **Token Factory** (EmbeddingGemma 2) | Finds the right part of a long PDF when you ask about it |
+| **105B Conversations** | Friendly talk |
+| **Translate** | Carries twenty more languages both ways between you and Baxi, and put the words on every screen into them |
+
+The **Sarvam at work** panel shows activity during a request. More in [docs/SARVAM.md](docs/SARVAM.md).
+
+### What to say
+
+| To | Say, in your own language |
+| --- | --- |
+| Hand over a task | "My DBMS assignment is due Friday, I keep avoiding it" |
+| Hear your day | "What's on my calendar today?" |
+| Add an event | "Add project review tomorrow at 5 pm", then "yes" |
+| Start | "Let's start", or "start a timer for 10 minutes" |
+| Don't carry it into 2027 | "Clear my 2026 list", then "email my professor, renew my passport and book the dentist" |
+| Write an email | "I keep avoiding that email to the passport office", then "make it shorter" |
+| Put it off | "Later", "I'm tired", "it's too big" |
+| Get a call | "Call my phone in 5 minutes" |
+| Study | Show it a PDF, then "take my viva" |
+| Keep notes | "Take a note", then talk freely |
+| Change language | "Speak in Tamil" |
+
+## Supabase
+
+Sarvam helps Baxi understand the request and prepare work. Supabase keeps the hosted workspace available between visits and carries conversations from the physical robot to the phone. These two paths use separate tables and identities.
+
+| Path | How it works | Source |
+| --- | --- | --- |
+| Website | Google sign-in or a temporary guest session identifies the visitor. The server encrypts profiles, saved state and chats before storage. A lock and version check keep server copies from overwriting each other. | [Web storage](website/cloud.py) · [Website SQL](website/setup.sql) |
+| Robot to Android | The Pi queues messages in SQLite until Supabase acknowledges them. The robot login can write chats and read profiles. Row-level security limits each person's access to their own conversations. | [Pi sync](pi/baxi/phone_app.py) · [App SQL](phone_app/supabase/setup.sql) |
+| Local practice | A clean checkout can use temporary local storage. The Android preview can run a local PostgreSQL stand-in with fictional chats. | [Website server](website/server.py) · [App test database](phone_app/tests/fake_supabase.mjs) |
+
+## Privacy and approvals
+
+- On the robot, private tasks are shown and spoken only to the recognised owner alone. The laptop sends names to the Pi. Our current face model recognises Afreen, Abhishek and Akshay. The website uses no face recognition.
+- The agents can research and suggest. Baxi checks confirmation words in the person's original language. An AI translation cannot supply a yes.
+- On a robot configured for mail, the person enters the address on the laptop and reviews the exact draft. A single send attempt is claimed in the database. After a lost connection, check Sent before taking any further action.
+
+[Safety rules](docs/SAFETY.md) · [How the assistant handles decisions](pi/baxi/assistant.py)
+
 ## How it works
 
 ![You talk, Saaras hears, Sarvam 105B understands, the Sarvam agent decides, Bulbul asks, you say yes, and it goes to Google Calendar](docs/pictures/sarvam_flow.jpg)
 
 ### The parts
+
+The diagram shows the physical robot. The [hosted server](website/one_baxi.py) runs the same assistant for each visitor and saves the session to Supabase.
 
 ```mermaid
 flowchart LR
@@ -149,44 +239,12 @@ sequenceDiagram
 The laptop sends the Pi names, not pictures. The only files sent are pages you choose to show Baxi.
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Made with Sarvam AI
-
-| Sarvam product | What it does in Baxi |
-| --- | --- |
-| **Saaras v4** | Hears you, in all 23 languages |
-| **Sarvam 105B** | Understands what you mean, and plans |
-| **Managed Agents** | Two agents. One starts the work: searches, writes, splits it into steps, picks free times. One writes the emails you avoid |
-| **Document AI** | Reads assignments, notices and forms |
-| **Bulbul v4** | Speaks, and always asks before anything is booked or sent |
-| **Voice Agents** | Calls you about a task you avoid, on the page or on your own phone |
-| **Dictate** | "Take a note": talk freely, and it keeps the tidy version, without the "um"s |
-| **Sarvam Prism** | Checks each sentence of an email against what you really said, before you hear it |
-| **Token Factory** (EmbeddingGemma 2) | Finds the right part of a long PDF when you ask about it |
-| **105B Conversations** | Friendly talk |
-| **Translate** | Carries twenty more languages both ways between you and Baxi, and put the words on every screen into them |
-
-The page shows each of them working, live. More in [docs/SARVAM.md](docs/SARVAM.md).
-
-### What to say
-
-| To | Say, in your own language |
-| --- | --- |
-| Hand over a task | "My DBMS assignment is due Friday, I keep avoiding it" |
-| Hear your day | "What's on my calendar today?" |
-| Add an event | "Add project review tomorrow at 5 pm", then "yes" |
-| Start | "Let's start", or "start a timer for 10 minutes" |
-| Don't carry it into 2027 | "Clear my 2026 list", then "email my professor, renew my passport and book the dentist" |
-| Write an email | "I keep avoiding that email to the passport office", then "make it shorter" |
-| Put it off | "Later", "I'm tired", "it's too big" |
-| Get a call | "Call my phone in 5 minutes" |
-| Study | Show it a PDF, then "take my viva" |
-| Keep notes | "Take a note", then talk freely |
-| Change language | "Speak in Tamil" |
-
 ## Languages
 
-Baxi speaks **all 23 languages Sarvam lists**: English and 22 Indian ones. Say "speak in Tamil", start talking in another language, or pick one on
+Baxi supports **23 language choices**: English and 22 Indian ones. Say "speak in Tamil", start talking in another language, or pick one on
 the website, the laptop page or in the phone app. Its voice, the robot's screen, the pages and the app all change.
+
+Voice quality varies, especially in the twelve languages that borrow another voice. The table describes configured capabilities. [See what was tested](docs/STATUS.md#tested-with-real-sarvam).
 
 ![The same screens in every language](docs/screens/every_language.png)
 
