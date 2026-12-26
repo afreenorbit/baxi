@@ -39,7 +39,7 @@ Pull down to refresh. Hold a chat to delete it.
 
 ### 4. One chat
 The same bubbles as Baxi's laptop page: yours on the right, Baxi's on the left, with the time.
-English, Hindi and Kannada all show properly.
+Every language Baxi speaks shows properly.
 
 ### 5. Profile
 - Name

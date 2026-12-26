@@ -12,6 +12,10 @@ create table if not exists public.profiles (
   save_chats boolean not null default true
 );
 
+alter table public.profiles add column if not exists language text         -- chosen in the app, like ta-IN. Baxi speaks it too
+  check (language in ('en-IN','as-IN','bn-IN','brx-IN','doi-IN','gu-IN','hi-IN','kn-IN',
+    'ks-IN','kok-IN','mai-IN','ml-IN','mni-IN','mr-IN','ne-IN','od-IN','pa-IN','sa-IN','sat-IN','sd-IN','ta-IN','te-IN','ur-IN'));
+
 create table if not exists public.sessions (     -- one chat
   id uuid primary key,
   person uuid not null references public.profiles (id) on delete cascade,
@@ -46,7 +50,7 @@ alter table public.messages enable row level security;
 
 revoke all on public.profiles, public.sessions, public.messages from public, anon, authenticated;
 grant select on public.profiles, public.sessions, public.messages to authenticated;
-grant update (name, age, what_i_do, working_on, about, save_chats) on public.profiles to authenticated;
+grant update (name, age, what_i_do, working_on, about, save_chats, language) on public.profiles to authenticated;
 grant delete on public.sessions to authenticated;
 
 drop policy if exists "see my profile" on public.profiles;
@@ -85,14 +89,15 @@ begin
   return 'saved';
 end $$;
 
-create or replace function public.baxi_profiles()
-returns table (baxi_name text, name text, age int, what_i_do text, working_on text, about text, save_chats boolean)
+drop function if exists public.baxi_profiles();              -- an older one gave back fewer columns
+create function public.baxi_profiles()
+returns table (baxi_name text, name text, age int, what_i_do text, working_on text, about text, save_chats boolean, language text)
 language plpgsql security definer set search_path = '' as $$
 begin
   if not exists (select 1 from baxi_private.robots r where r.id = auth.uid()) then
     raise exception 'Only Baxi can do this' using errcode = '42501';
   end if;
-  return query select p.baxi_name, p.name, p.age, p.what_i_do, p.working_on, p.about, p.save_chats from public.profiles p;
+  return query select p.baxi_name, p.name, p.age, p.what_i_do, p.working_on, p.about, p.save_chats, p.language from public.profiles p;
 end $$;
 
 revoke all on function public.baxi_save(text, uuid, text, boolean, uuid, text, text, timestamptz) from public, anon, authenticated;

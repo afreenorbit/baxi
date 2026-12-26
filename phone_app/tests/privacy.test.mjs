@@ -1,6 +1,7 @@
 // Can anyone see or change what isn't theirs? Runs the real setup.sql.   npm test
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 import { as, database } from './fake_supabase.mjs';
 
@@ -67,6 +68,20 @@ test('nobody can write chats, or change who they are', async () => {
   await refused(as(db, me, 'update public.profiles set id = $1', [ids.Akshay]));
   await refused(as(db, me, 'delete from public.profiles'));
   await refused(as(db, me, 'truncate public.messages'));
+});
+
+test('each person picks their own language, Baxi reads it, and only real ones are taken', async () => {
+  await as(db, ids.Afreen, "update public.profiles set language = 'ta-IN'");
+  const seen = (await as(db, ids.robot, 'select baxi_name, language from public.baxi_profiles()')).rows;
+  assert.deepEqual(seen.filter((p) => p.language), [{ baxi_name: 'Afreen', language: 'ta-IN' }]);
+  await assert.rejects(as(db, ids.Afreen, "update public.profiles set language = 'xx-IN'"), (e) => e.code === '23514');
+});
+
+test('the app has the same words in every language', async () => {
+  const words = JSON.parse(await readFile(new URL('../src/words.json', import.meta.url), 'utf8'));
+  assert.equal(Object.keys(words).length, 22);
+  const most = Math.max(...Object.values(words).map((w) => Object.keys(w).length));
+  for (const [lang, w] of Object.entries(words)) assert.equal(Object.keys(w).length, most, lang);
 });
 
 test('changing or deleting reaches only your own rows', async () => {

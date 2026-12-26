@@ -12,11 +12,14 @@ import { OneChat } from './src/OneChat';
 import { ProfileScreen } from './src/ProfileScreen';
 import { SignIn } from './src/SignIn';
 import { C, F, Face, FONTS, Robot } from './src/ui';
+import { lastLanguage, t, useLanguage } from './src/words';
 
-const TABS = { baxi: 'Baxi', chats: 'Chats', profile: 'Profile' };
+const TABS = { baxi: () => 'Baxi', chats: () => t('Chats'), profile: () => t('Profile') };
 type Tab = keyof typeof TABS;
 
 export default function App() {
+  useLanguage();                                           // the whole app is drawn again in the new language
+  useEffect(() => { lastLanguage(); }, []);
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
@@ -54,7 +57,7 @@ function Home({ me, email }: { me: string; email: string }) {
     return (
       <>
         <View style={s.top}>
-          <Pressable onPress={() => setChat(null)} accessibilityRole="button" accessibilityLabel="Back" style={s.back}>
+          <Pressable onPress={() => setChat(null)} accessibilityRole="button" accessibilityLabel={t('Back')} style={s.back}>
             <Text style={s.arrow}>‹</Text>
           </Pressable>
           <Text style={s.chatTitle} numberOfLines={1} accessibilityRole="header">{chat.title}</Text>
@@ -68,16 +71,16 @@ function Home({ me, email }: { me: string; email: string }) {
       {tab === 'baxi' ? <BaxiPage me={me} open={setChat} all={() => setTab('chats')} /> : (
         <>
           <View style={[s.top, { paddingHorizontal: 20 }]}>
-            <Text style={s.title} accessibilityRole="header">{TABS[tab]}</Text>
+            <Text style={s.title} accessibilityRole="header">{TABS[tab]()}</Text>
             <Face />
           </View>
           <View style={s.sheet}>{tab === 'chats' ? <Chats me={me} open={setChat} /> : <ProfileScreen me={me} email={email} />}</View>
         </>
       )}
       <View style={s.tabs} accessibilityRole="tablist">
-        {(Object.keys(TABS) as Tab[]).map((t) => (
-          <Pressable key={t} onPress={() => setTab(t)} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[s.tab, tab === t && s.here]}>
-            <Text style={s.tabText}>{TABS[t]}</Text>
+        {(Object.keys(TABS) as Tab[]).map((one) => (
+          <Pressable key={one} onPress={() => setTab(one)} accessibilityRole="tab" accessibilityState={{ selected: tab === one }} style={[s.tab, tab === one && s.here]}>
+            <Text style={s.tabText}>{TABS[one]()}</Text>
           </Pressable>
         ))}
       </View>
@@ -88,7 +91,7 @@ function Home({ me, email }: { me: string; email: string }) {
 const s = StyleSheet.create({
   app: { flex: 1, backgroundColor: C.desk },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  top: { flexDirection: 'row', alignItems: 'center', minHeight: 68 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68 },
   title: { flex: 1, color: C.ink, fontSize: 32, fontFamily: F.bold },
   chatTitle: { flex: 1, color: C.ink, fontSize: 20, fontFamily: F.bold, paddingRight: 20 },
   back: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },

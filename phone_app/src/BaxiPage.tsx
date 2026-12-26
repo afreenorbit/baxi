@@ -5,6 +5,7 @@ import { chats, lastWords, profile, type Chat } from './data';
 import { Bubble, C, F, Logo, Robot, wobble } from './ui';
 import { useLive } from './useLive';
 import { clock, day, daysAgo } from './when';
+import { t } from './words';
 
 const when = (chat: Chat) => (daysAgo(chat.last_at) < 1 ? clock(chat.last_at) : day(chat.last_at));
 
@@ -28,34 +29,34 @@ export function BaxiPage({ me, open, all }: { me: string; open: (chat: Chat) => 
         <View style={s.head}>
           <View style={s.hello}>
             <View style={s.marker} />
-            <Text style={s.hi} accessibilityRole="header" numberOfLines={1}>{data?.name ? `Hi ${data.name}` : 'Hello'}</Text>
+            <Text style={s.hi} accessibilityRole="header" numberOfLines={1}>{t('Hello')}{data?.name ? `, ${data.name}` : ''}</Text>
           </View>
           {!!now && (
             <Pressable onPress={() => open(now)} accessibilityRole="button" style={({ pressed }) => [wobble, s.small, pressed && { backgroundColor: C.yellow }]}>
-              <Text style={s.smallText}>Whole chat</Text>
+              <Text style={s.smallText}>{t('Whole chat')}</Text>
             </Pressable>
           )}
         </View>
         {!!problem && <Text style={s.problem} accessibilityRole="alert">{problem}</Text>}
         {!data && !problem && <ActivityIndicator color={C.ink} size="large" style={{ margin: 30 }} />}
-        {!!data && !data.said.length && <View style={[wobble, s.first]}><Text style={s.firstText}>Tell Baxi something you keep putting off.</Text></View>}
+        {!!data && !data.said.length && <View style={[wobble, s.first]}><Text style={s.firstText}>{t('Tell Baxi something you keep putting off.')}</Text></View>}
         {!!data?.said.length && (
           <View style={s.chat} accessibilityLiveRegion="polite">
             {data.said.map((m, i) => <Bubble key={m.id} mine={m.role === 'you'} words={m.body} newest={m.role === 'baxi' && i === data.said.length - 1} />)}
           </View>
         )}
-        {!!data && <Text style={s.hint}>{now ? `${day(now.last_at)}, ${clock(now.last_at)}. ` : ''}Talk to Baxi at your desk, and your words appear here.</Text>}
+        {!!data && <Text style={s.hint}>{now ? `${day(now.last_at)}, ${clock(now.last_at)}. ` : ''}{t('Talk to Baxi at your desk, and your words appear here.')}</Text>}
       </View>
       {!!older.length && (
         <View style={[wobble, s.card]}>
-          <Text style={s.cardTitle} accessibilityRole="header">Earlier chats</Text>
+          <Text style={s.cardTitle} accessibilityRole="header">{t('Earlier chats')}</Text>
           {older.map((chat, i) => (
             <Pressable key={chat.id} onPress={() => open(chat)} accessibilityRole="button" style={({ pressed }) => [s.row, i === 0 && { borderTopWidth: 0 }, pressed && { backgroundColor: C.yellow }]}>
               <Text style={s.time}>{when(chat)}</Text>
               <Text style={s.title} numberOfLines={1}>{chat.title}</Text>
             </Pressable>
           ))}
-          <Pressable onPress={all} accessibilityRole="button" style={s.link}><Text style={s.linkText}>See all chats</Text></Pressable>
+          <Pressable onPress={all} accessibilityRole="button" style={s.link}><Text style={s.linkText}>{t('See all chats')}</Text></Pressable>
         </View>
       )}
     </ScrollView>

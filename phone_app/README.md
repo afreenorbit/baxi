@@ -161,6 +161,8 @@ npm test
 npm run check
 ```
 
+- **Languages:** the app is in all 23, picked on the sign-in page or in Profile. Baxi then speaks it too. If your database is older than this, run
+  `setup.sql` once more: it adds one column and deletes nothing. Until then the app still changes, but Baxi isn't told.
 - `npm test` runs the real `setup.sql` in a small PostgreSQL on this computer and checks that nobody can reach anyone else's rows. No account is needed.
 - `node tests/fake_supabase.mjs` starts a stand-in for Supabase with made-up chats.
 - The look is in `src/ui.tsx`. `robot.png`, `logo.png` and the icons in `assets` are pictures of the drawings in `laptop/ui/index.html`, so change them together. The lettering is Shantell Sans; its open licence is in `assets/fonts`.

@@ -4,20 +4,21 @@ import { chats, deleteChat, plain, type Chat } from './data';
 import { ask, C, F, Robot, wobble } from './ui';
 import { useLive } from './useLive';
 import { clock, day, daysAgo, groups } from './when';
+import { t } from './words';
 
 export function Chats({ me, open }: { me: string; open: (chat: Chat) => void }) {
   const { data, setData, problem, refresh } = useLive(() => chats(me), 15);
   const [pulling, setPulling] = useState(false);
   const [failed, setFailed] = useState('');
 
-  const remove = (chat: Chat) => ask('Delete this chat?', `"${chat.title}" will be gone for good.`, 'Delete', async () => {
+  const remove = (chat: Chat) => ask(t('Delete this chat?'), `"${chat.title}"\n${t('It will be gone for good.')}`, t('Delete'), async () => {
     setFailed('');
     try {
       await deleteChat(chat.id);
       setData((now) => now?.filter((c) => c.id !== chat.id) ?? now);
       refresh();
     } catch (e) {
-      setFailed(`Not deleted. ${plain(e as Error)}`);
+      setFailed(`${t('Not deleted.')} ${plain(e as Error)}`);
     }
   });
 
@@ -31,14 +32,14 @@ export function Chats({ me, open }: { me: string; open: (chat: Chat) => void }) 
       ListEmptyComponent={problem ? undefined : (
         <View style={s.middle}>
           <Robot width={170} />
-          <Text style={s.empty}>No chats yet</Text>
-          <Text style={s.hint}>Sit down with Baxi and say hello.{'\n'}Your talk will appear here.</Text>
+          <Text style={s.empty}>{t('No chats yet')}</Text>
+          <Text style={s.hint}>{t('Sit down with Baxi and say hello.')}{'\n'}{t('Your talk will appear here.')}</Text>
         </View>
       )}
       renderSectionHeader={({ section }) => <Text style={s.group} accessibilityRole="header">{section.title}</Text>}
       renderItem={({ item }) => (
         <Pressable onPress={() => open(item)} onLongPress={() => remove(item)} accessibilityRole="button"
-          accessibilityHint="Opens the chat. Hold to delete it." accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
+          accessibilityHint={t('Opens the chat. Hold to delete it.')} accessibilityActions={[{ name: 'delete', label: t('Delete') }]}
           onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'delete') remove(item); }}
           style={({ pressed }) => [wobble, s.row, pressed && { backgroundColor: C.yellow }]}>
           <Text style={s.title} numberOfLines={1}>{item.title}</Text>

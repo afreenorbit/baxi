@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Alert, Animated, Image, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle,
 } from 'react-native';
+import { t } from './words';
 
 export const C = {
   desk: '#ffa840', shade: '#d6872a', paper: '#fffdf7', ink: '#17120c', yellow: '#f6d776', mine: '#ffdcb0', coral: '#ff6256', green: '#23874a',
   faint: '#d9cfc6', muted: '#6a5d52', red: '#a3211a', eyes: '#ffe14d',
 };
-/** The lettering has a file for each weight, so use these instead of fontWeight. Hindi and Kannada fall back to the phone's own font. */
+/** The lettering has a file for each weight, so use these instead of fontWeight. Indian scripts fall back to the phone's own font. */
 export const F = { body: 'Baxi', bold: 'Baxi-Bold' };
 export const FONTS = { [F.body]: require('../assets/fonts/Baxi.ttf'), [F.bold]: require('../assets/fonts/Baxi-Bold.ttf') };
 
@@ -54,7 +55,7 @@ export function Robot({ width = 220, asleep = false }: { width?: number; asleep?
 /** Something said, in the same bubbles as the laptop page: Baxi's have a tail, and its newest words are bigger. */
 export function Bubble({ mine, words, time, newest = false }: { mine: boolean; words: string; time?: string; newest?: boolean }) {
   return (
-    <View style={[wobble, s.bubble, mine ? s.you : s.baxi, newest && s.newest]} accessible accessibilityLabel={`${mine ? 'You' : 'Baxi'} said: ${words}`}>
+    <View style={[wobble, s.bubble, mine ? s.you : s.baxi, newest && s.newest]} accessible accessibilityLabel={`${mine ? t('You') : 'Baxi'}: ${words}`}>
       {!mine && <Image source={require('../assets/tail.png')} style={s.tail} accessible={false} />}
       <Text selectable style={[s.words, newest && s.newestWords]}>{words}</Text>
       {!!time && <Text style={s.time}>{time}</Text>}
@@ -100,7 +101,7 @@ export function ask(title: string, words: string, yes: string, then: () => void)
     if (globalThis.confirm(`${title}\n${words}`)) then();
     return;
   }
-  Alert.alert(title, words, [{ text: 'Cancel', style: 'cancel' }, { text: yes, style: 'destructive', onPress: then }]);
+  Alert.alert(title, words, [{ text: t('Cancel'), style: 'cancel' }, { text: yes, style: 'destructive', onPress: then }]);
 }
 
 const s = StyleSheet.create({

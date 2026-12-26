@@ -4,6 +4,7 @@ import { messages, type Chat } from './data';
 import { Bubble, C, F } from './ui';
 import { useLive } from './useLive';
 import { clock, day } from './when';
+import { t } from './words';
 
 export function OneChat({ chat }: { chat: Chat }) {
   const { data, problem } = useLive(() => messages(chat.id), 5);
@@ -16,7 +17,7 @@ export function OneChat({ chat }: { chat: Chat }) {
       </View>
     );
   }
-  if (!data.length) return <View style={s.middle}><Text style={s.when}>This chat was deleted.</Text></View>;
+  if (!data.length) return <View style={s.middle}><Text style={s.when}>{t('This chat was deleted.')}</Text></View>;
   return (
     <>
       {!!problem && <Text style={s.problem}>{problem}</Text>}
