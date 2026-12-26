@@ -1,5 +1,12 @@
 # Sarvam AI
 
+We used **Sarvam Cowork** to research the project and build the [email drafting agent](../pi/baxi/mail_agent.py). The deployed code calls Managed Agents for two different jobs.
+
+- The [task agent](../pi/baxi/agent.py) reads the supplied page, gathers sources, drafts a first page, splits work into steps and suggests free times.
+- The [email agent](../pi/baxi/mail_agent.py) researches the recipient and prepares a draft. [Baxi checks the draft](../pi/baxi/brain.py) against what the person supplied. The website lets the person copy it or open their mail app.
+
+Neither agent can send mail, book a time or delete an event. [Assistant](../pi/baxi/assistant.py) handles confirmations. The [API wrapper](../pi/baxi/sarvam_ai.py) records estimated usage and applies spending limits. [Test notes](STATUS.md) distinguish real service calls from practice mode.
+
 | Job | Product | Model | Price used by the limit |
 | --- | --- | --- | --- |
 | Hears you, detects the language | Speech to text | `saaras:v4` | ₹0.49 a minute |

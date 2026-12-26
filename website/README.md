@@ -1,24 +1,34 @@
 # Baxi's website
 
-Baxi for anyone with a browser: sign in with Google, pick a language, connect a calendar and talk. It runs the same program as the robot.
-What a visitor sees and can do is on the site's own Guide page (`ui/guide.html`).
+[Open Baxi](https://heybaxi.vercel.app/) · [User guide](https://heybaxi.vercel.app/guide) · [Server setup](#put-your-own-online) · [Limits](#limits)
+
+Guests get a temporary workspace. Google sign-in opens a separate personal workspace. New Google Calendar connections are paused pending verification. Use the demo calendar to try planning without changing real events.
 
 ## Try it on your computer
 
+Use Python 3.11 or newer. From the repository root in PowerShell, create the virtual environment once and install the server dependencies.
+
 ```powershell
-.\.venv\Scripts\pip install -r requirements-demo.txt
-```
-```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements-demo.txt
+$env:BAXI_AI = "practice"
 .\.venv\Scripts\python website\server.py
 ```
 
-Open http://localhost:7870 and press **Look around first**. This needs no keys and costs nothing. Everything is forgotten when you stop it.
-For real Sarvam, put `BAXI_AI=sarvam` in `.env`.
+Open [localhost:7870](http://localhost:7870) and choose **Look around first**. Type **Start a timer for 2 minutes**. With a clean checkout the server uses in-memory storage and forgets the session when stopped. An existing Supabase configuration still enables persistence in practice mode.
+
+For a local-only server that ignores saved settings, run this from the root instead of the last command.
+
+```powershell
+.\.venv\Scripts\python -c "from website.server import create_site, from_env; from waitress import serve; serve(create_site(from_env({})), host='127.0.0.1', port=7870, threads=32, send_bytes=1)"
+```
+
+For real inference, set `SARVAM_API_KEY` and `BAXI_AI=sarvam` in your private configuration and start the normal server in a new terminal. Real requests spend credits.
 
 ## Put your own online
 
 You need free accounts at [Supabase](https://supabase.com), [Vercel](https://vercel.com) and [Google Cloud](https://console.cloud.google.com), and a
-[Sarvam](https://dashboard.sarvam.ai) key. Every setting goes into `.env`, which is never pushed.
+[Sarvam](https://dashboard.sarvam.ai) key. Use a private `.env` in the repository root. If you do not already have one, copy `.env.example` and set `SARVAM_API_KEY`. Keep secrets out of Git. The deployment helper enables paid Sarvam calls on the published server.
 
 ### 1. The database
 
@@ -38,16 +48,15 @@ You need free accounts at [Supabase](https://supabase.com), [Vercel](https://ver
 
 ### 2. Google sign-in
 
-1. In [Google Cloud](https://console.cloud.google.com), choose your project and enable the **Google Calendar API**.
+1. In [Google Cloud](https://console.cloud.google.com), choose your project. Basic sign-in uses identity and email. The Calendar API is only needed for real calendars.
 2. **Google Auth Platform > Branding**: name `Baxi`, your email, and your site's address, with `/privacy` for the privacy policy.
 3. **Clients > Create client > Web application.** Under **Authorised redirect URIs** add both:
    - `https://YOUR-NAME.vercel.app/google/back`
    - `http://localhost:7870/google/back`
 4. Copy the client ID and the secret into `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=`.
-5. **Audience > Publish app.** Otherwise only your test users can sign in, and Google disconnects them every 7 days.
+5. Choose the intended audience for your OAuth app. For a test deployment, add your testers in Google Auth Platform. Check that the callback URL matches the deployed domain exactly.
 
-Until Google has checked the app, people who connect a calendar see "Google hasn't verified this app", and at most 100 people can do so.
-Signing in without a calendar has neither problem.
+The Profile screen disables **Connect my calendar** for new connections. Existing connections can be disconnected. Google sign-in and demo calendars work independently of this setting.
 
 ### 3. Calls (optional)
 
@@ -55,6 +64,8 @@ Signing in without a calendar has neither problem.
 `SARVAM_PHONE_…` lines.
 
 ### 4. Vercel
+
+Install Node.js and npm. Run these from the repository root. Replace YOUR-NAME with the project name used for the Google callback. The helper uploads production settings and deploys the server to that project.
 
 ```powershell
 npm i -g vercel
@@ -67,6 +78,13 @@ It lets you sign in to Vercel, sends the settings and puts the site online. Run 
 only `.env` changed. Vercel builds [Dockerfile.vercel](../Dockerfile.vercel). [vercel.json](../vercel.json) runs it in Mumbai, close to Sarvam.
 
 To put every push online by itself, open the project on Vercel, then **Settings > Git**, and connect your GitHub repository.
+
+## Check the deployment
+
+1. Open the homepage in a fresh browser and choose **Look around first**. Type a sample task and check the response and spending indicator.
+2. Return via **Home**. Check that **Sign in with Google** and **Continue as guest** are both available.
+3. With a test account, complete setup and return to **Chats** after reloading. Guest tasks should stay separate.
+4. If guest mode fails, check the Supabase schema and key fingerprint. If Google rejects the redirect, compare the full HTTPS callback with the URL configured for the OAuth client.
 
 ## Limits
 

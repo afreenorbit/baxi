@@ -3,6 +3,37 @@
 Your talks with Baxi, on your phone. Sign in and see your own chats and profile, nobody else's.
 The idea and the choices behind it are in [buildup.md](buildup.md).
 
+The Android app is a preview for provisioned robot users. Public release is planned. An installed build needs a login from the Supabase project configured in that build. Website accounts are separate.
+
+![Sign-in, Baxi, Chats and Profile with fictional messages](screens.png)
+
+## Local preview
+
+Use Node.js and npm. From the repository root, start the sample database in one PowerShell window.
+
+```powershell
+cd phone_app
+npm ci
+node tests/fake_supabase.mjs
+```
+
+In a second PowerShell window, also starting at the repository root, open the Expo web preview.
+
+```powershell
+cd phone_app
+$env:EXPO_PUBLIC_TEST_URL = "http://127.0.0.1:54999"
+npx expo start --web --localhost
+```
+
+Use the sample login in [the local fixture](tests/fake_supabase.mjs) under the constants for Akshay and the test password. Open **Cricket viva** in **Chats**. These conversations are fictional. Closing the database process resets the sample data. Close both terminals before making a real build so the local test URL stays out of it.
+
+## Using an installed build
+
+1. Sign in with the account provided for your robot. Choose a language on the sign-in page or in **Profile**.
+2. Turn on **Save my chats** if you want the robot to sync conversations. Your account must match the person mapped on the Pi.
+3. Open **Baxi** for the latest conversation or **Chats** for previous ones. Use **Profile** to update your preferences.
+4. If you manage the installation, follow [Making a new version](#making-a-new-version) to distribute an updated APK. No public store link is available yet.
+
 # Setting it up
 
 Do these once, in order. Supabase and Expo sometimes move their buttons, so a name may look a little different.
@@ -28,12 +59,14 @@ You should see: **Baxi's tables are ready.**
 
 ## 4. Make four logins
 
+This example uses the three people in our robot setup. For another household, adapt the names and addresses in the mapping SQL to the people your robot recognises. Keep the robot account separate.
+
 **Authentication > Users > Add user > Create new user**, with **Auto Confirm User** ticked:
 
 - one each for Akshay, Afreen and Abhishek, with their own emails
 - one for the robot. It needs its own email that no person uses, such as `robot@example.com`, and a long password. No mail is ever sent to it.
 
-Tell Afreen and Abhishek their first password in person. They can change it in the app under Profile.
+Give each person only their own sign-in details privately. They can change it in the app under Profile.
 
 ## 5. Say who is who
 
@@ -58,6 +91,7 @@ take out its `extra` part first, and Expo makes a new one.
 
 ```powershell
 cd phone_app
+npm ci
 ```
 ```powershell
 $env:EAS_NO_VCS = "1"
@@ -72,7 +106,7 @@ npx eas-cli@latest build -p android --profile phone
 Say **yes** when it asks to create the project and to make a new Android keystore. It then waits in a queue and builds online.
 At the end it shows a link and a QR code. Open it on the phone, download the app and install it. Android asks you to allow installing from the browser.
 
-Send the same link to Afreen and Abhishek.
+Share the build link only with your intended testers. This is an internal APK distribution.
 
 ## 8. Connect Baxi
 
