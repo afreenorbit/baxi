@@ -369,3 +369,84 @@ def test_every_page_opens(web):
     page = c.get("/baxi").get_data(as_text=True)
     assert "window.BAXI_SITE={" in page and "/ui/menu.css" in page
     assert c.get("/start").headers["X-Frame-Options"] == "DENY"
+
+
+# ---------- emails ----------
+class Writer:
+    """Stands in for the Sarvam agent that writes emails."""
+
+    def __init__(self, monkeypatch):
+        self.runs = 0
+        monkeypatch.setattr("baxi.practice_ai.PracticeAI.run_mail_agent", self.run, raising=False)
+
+    def run(self, job, on_step):
+        self.runs += 1
+        job.saw("rao@college.edu")
+        job.save_email("Internship", "Dear Professor,\n\nI would like to ask about the internship. Could we talk?\n\nThank you,\nAnn", "rao@college.edu")
+
+
+def write(app, c, times=1):
+    a = robot(app, c)
+    out = []
+    for _ in range(times):
+        task = a.store.add_task(a.person, "Email Professor", "email", "ask about the internship", "Professor")
+        a._write_email(a.store.task(task), "en-IN")
+        out.append(a._write_email(a.store.task(task), "en-IN").get("limit", False))
+    return out
+
+
+def robot(app, c):
+    c.get("/api/status")
+    return next(iter(app.site.homes.values())).assistant
+
+
+def test_ten_emails_a_day_follow_the_account_and_not_the_visit(web, monkeypatch):
+    writer = Writer(monkeypatch)
+    app = web()
+    assert write(app, ready(app), 4) == [False] * 4                    # 8 of 10
+    app.site.everyone_to_sleep()
+    other = web(app.site.cloud)                                        # another browser, on another copy of the website
+    assert write(other, sign_in(other), 2) == [False, True] and writer.runs == 10
+    c = sign_in(other)
+    c.delete("/me", headers=H)                                         # a new account doesn't bring new ones
+    assert write(other, ready(other), 1) == [True] and writer.runs == 10
+    bob = web(app.site.cloud)
+    assert write(bob, ready(bob, "bob"), 1) == [False]                 # someone else has their own ten
+
+
+def test_a_broken_counter_never_stops_an_email(web, monkeypatch):
+    writer, app = Writer(monkeypatch), web()
+    c = ready(app)
+    monkeypatch.setattr(app.site.cloud, "count", lambda *a: 1 / 0)
+    assert write(app, c) == [False] and writer.runs == 2
+
+
+def test_the_website_never_sends_an_email_and_keeps_the_draft(web, monkeypatch):
+    Writer(monkeypatch)
+    app = web()
+    c = ready(app)
+    a = robot(app, c)
+    monkeypatch.setattr(a.mailer, "send", lambda *x: pytest.fail("the website sent an email"))
+    say(c, "I have to email my professor about the internship")
+    rest(app)
+    task = a.store.open_tasks("Ann")[-1]
+    a.add_contact("Professor", "rao@college.edu")
+    a.lines = a._review(task, "en-IN")
+    assert "or is it ready?" in a.lines.text
+    a._keep_line(a.lines)
+    assert "I can't send emails from here" in say(c, "yes") and a.mode == "idle"
+    left = c.get("/api/status").json["tasks"][-1]
+    assert left["draft"]["body"].startswith("Dear Professor") and left["draft"]["found_to"] == "rao@college.edu"
+    rest(app)
+    chat = c.get("/my/chats").json[0]["id"]
+    assert any(m["body"].startswith("✉ ") and "📮 rao@college.edu" in m["body"] for m in c.get(f"/my/chats/{chat}").json)
+
+
+def test_an_email_from_someone_without_a_name_leaves_the_name_blank(web, monkeypatch):
+    signs = []
+    monkeypatch.setattr("baxi.practice_ai.PracticeAI.run_mail_agent", lambda me, job, on_step: signs.append(job.person), raising=False)
+    app = web()
+    c = app.test_client()
+    c.post("/guest", json={"language": "en-IN"}, headers=H)
+    write(app, c)
+    assert signs == ["[your name]"] * 2

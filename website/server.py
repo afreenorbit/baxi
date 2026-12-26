@@ -53,6 +53,7 @@ class Site:
         self.google = parts.get("google") or Google(env.get("GOOGLE_CLIENT_ID", "").strip(), env.get("GOOGLE_CLIENT_SECRET", "").strip())
         self.person_rupees, self.guest_rupees = n("BAXI_PERSON_RUPEES", 50), n("BAXI_GUEST_RUPEES", 8)
         self.calls = self.ai == "sarvam"
+        self.emails_a_day = int(n("BAXI_EMAILS_A_DAY", 10))
         self.calls_a_day, self.calls_everyone = int(n("BAXI_CALLS_A_DAY", 2)), int(n("BAXI_CALLS_EVERYONE", 40))
         self.guests_a_day, self.guests_each = int(n("BAXI_GUESTS_A_DAY", 60)), int(n("BAXI_GUESTS_EACH", 15))
         self.purse = Purse(self.cloud, n("BAXI_SITE_RUPEES", 500))

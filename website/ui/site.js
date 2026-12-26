@@ -8,6 +8,12 @@ async function ask(path,how={}){
     const json=(r.headers.get('Content-Type')||'').includes('json'),data=json?await r.json():await r.text();
     return r.ok?{ok:true,data}:{ok:false,why:!json&&data.length<200?data:'Something went wrong. Try again in a moment.'}}
   catch{return{ok:false,why:"I can't reach the internet. Check your connection."}}}
+/** An email draft in a chat (letter() in pi/baxi/phone_app.py) as {to, subject, body, address, sources}, or null. */
+function letterOf(text){const m=/^✉ (.*)\n(.*)\n\n([\s\S]+)$/.exec(text);if(!m)return null;
+  const lines=m[3].split('\n'),sources=[];let address='';
+  for(let last;(last=/^(📮|🔗) (\S+) ?(.*)$/u.exec(lines.at(-1)||''));lines.pop())last[1]==='📮'?address=last[2]:/^https?:\/\//.test(last[2])&&sources.unshift({url:last[2],title:last[3]||last[2]});
+  return{to:m[1],subject:m[2],body:lines.join('\n').trim(),address,sources}}
+const mailto=(address,subject,body)=>'mailto:'+encodeURIComponent(address||'').replace('%40','@')+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body.replace(/\r?\n/g,'\r\n'));
 /* The words in the language you picked. Anything marked data-words is translated; what has no translation stays in English. */
 let WORDS={},LANG='en-IN';const FIXED=[];
 const T=s=>WORDS[LANG]?.[s]||s;

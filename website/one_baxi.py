@@ -129,6 +129,26 @@ class WebPhone(Phone):
         return result
 
 
+class WebAllowance:
+    """Emails the Sarvam agent wrote for this account today. It counts online, so a new visit or another copy of the website starts no new ten."""
+
+    def __init__(self, cloud, lock, me):
+        self.cloud, self.what = cloud, f"emails:{lock.name_for('person', me)}"
+
+    def take(self, account, day, most):
+        try:
+            return self.cloud.count(self.what, day, most)
+        except Exception as e:                             # the spending limits still hold, and "you've used all ten" would be wrong
+            print("An email wasn't counted:", type(e).__name__)
+            return True
+
+    def give_back(self, account, day):
+        """A try that failed counts here: it may have cost something, and the online count only goes up."""
+
+    def used(self, account, day):
+        return self.cloud.counted(self.what, day)
+
+
 class OneBaxi:
     def __init__(self, me, profile, kept, site):
         self.me, self.profile, self.site, self.guest = me, profile, site, bool(profile.get("guest"))
@@ -140,7 +160,7 @@ class OneBaxi:
         if kept.get("db"):
             (self.folder / "baxi.db").write_bytes(kept["db"])
         mine = Settings(data_dir=self.folder, ai=site.ai, tz=site.tz, session_minutes=profile.get("minutes") or 10, settle=60, offer_gap=5 * 60, offer_wait=90,
-                        chat_rupees=0, daily_rupees=site.guest_rupees if self.guest else site.person_rupees, nudges=profile.get("nudges", True), wake=False)
+                        chat_rupees=0, emails_a_day=site.emails_a_day, daily_rupees=site.guest_rupees if self.guest else site.person_rupees, nudges=profile.get("nudges", True), wake=False)
         store = WebStore(self.folder / "baxi.db")
         store.purse = site.purse
         if kept.get("name") and kept["name"] != self.name:                     # they changed their name: their things stay theirs
@@ -156,6 +176,8 @@ class OneBaxi:
         pi, self.assistant, self.display, self.ai = build(mine, {self.name: person}, store=store, calendars={self.name: calendar}, start_worker=False)
         a = self.assistant
         a.caller, a.phone = None, None
+        a.allowance, a.own_mail = WebAllowance(site.cloud, site.lock, me), True
+        a.signs = "[your name]" if self.guest and self.name == "Guest" else ""
         if site.calls and not self.guest:
             a.caller, a.phone_a_day = VoiceAgent.from_env(site.env), site.calls_a_day
             a.phone = WebPhone(site.env, site.cloud, site.lock, me, profile.get("phone", ""), site.calls_a_day, site.calls_everyone, site.today) if Phone.from_env(site.env) else None

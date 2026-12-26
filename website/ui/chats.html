@@ -11,6 +11,7 @@
  .eyes.small-eyes{position:static;width:112px;height:66px;border-radius:12px;margin:0 auto 18px;transform:rotate(-2deg)}
  @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}body.open #left{display:none}body:not(.open) #one{display:none}}
  @media(min-width:861px){#backToList{display:none}#left{max-height:calc(100vh - 130px);overflow-y:auto}}
+ .letter b{display:block}.letter p{margin:10px 0 0}.letter .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 </style>
 </head>
 <body class="in">
@@ -29,8 +30,14 @@ async function list(){const r=await ask('/my/chats');const box=$('list');box.rep
   let last='';for(const c of r.data){const g=group(c.last_at);if(g!==last){box.append(make('h2',T(last=g)))}const b=make('button','','chat');b.append(make('span',c.title),make('time',when(c.last_at)));b.dataset.id=c.id;b.onclick=()=>show(c);if(open===c.id)b.setAttribute('aria-current','true');box.append(b)}
   $('allBox').hidden=!r.data.length;if(!r.data.length){box.append(make('p',T('No chats yet')));none('Tell Baxi something you keep putting off.')}return r.data}
 function none(words){open=null;document.body.classList.remove('open');$('none').hidden=false;$('noneText').textContent=T(words);$('talk').replaceChildren();$('title').textContent='';$('delete').hidden=true}
+function draft(b,l){const holes=[...new Set((l.subject+'\n'+l.body).match(/\[[^\]\n]+\]/g)||[])],row=make('div','','row'),copy=make('button',T('Copy'),'quiet'),mail=make('button',T('Open in my email app'),'quiet');
+  b.append(make('b',T('Recipient')+': '+l.to),make('b',T('Subject')+': '+l.subject),make('p',l.body));
+  if(holes.length)b.append(make('p',T('Still blank')+': '+holes.map(x=>x.slice(1,-1)).join(', '),'small'));
+  if(l.address)b.append(make('p',T('Address Baxi found')+': '+l.address+'. '+T('Check it before you use it.'),'small'));
+  if(l.sources.length){const p=make('p',T('Sources Baxi found')+': ','small');l.sources.forEach((s,i)=>{if(i)p.append(', ');const a=make('a',s.title);a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a)});b.append(p)}
+  copy.onclick=async()=>{await navigator.clipboard.writeText(l.body);copy.textContent=T('Copied')};mail.onclick=()=>{location.href=mailto(l.address,l.subject,l.body)};row.append(copy,mail);b.append(row)}
 async function show(c){open=c.id;sure=false;document.body.classList.add('open');for(const b of document.querySelectorAll('.chat'))b.toggleAttribute('aria-current',b.dataset.id===c.id);$('none').hidden=true;$('title').textContent=c.title;$('delete').hidden=false;$('delete').textContent=T('Delete');
-  const r=await ask('/my/chats/'+c.id);if(open!==c.id)return;$('talk').replaceChildren(...(r.ok?r.data.map(m=>{const b=make('div',m.body,'msg '+m.role);b.append(make('time',clock(m.said_at)));return b}):[make('p',T(r.why),'problem')]))}
+  const r=await ask('/my/chats/'+c.id);if(open!==c.id)return;$('talk').replaceChildren(...(r.ok?r.data.map(m=>{const l=m.role==='baxi'&&letterOf(m.body),b=make('div',l?'':m.body,'msg '+m.role+(l?' letter':''));if(l)draft(b,l);b.append(make('time',clock(m.said_at)));return b}):[make('p',T(r.why),'problem')]))}
 $('delete').onclick=async()=>{if(!sure){sure=true;$('delete').textContent=T('Delete this chat?');return}const r=await ask('/my/chats/'+open,{method:'DELETE'});if(r.ok){const left=await list();if(left.length)innerWidth>860?show(left[0]):none('Tell Baxi something you keep putting off.')}};
 $('all').onclick=()=>{$('allSure').hidden=false};$('allSure').onclick=async()=>{await ask('/my/chats',{method:'DELETE'});$('allSure').hidden=true;list()};
 $('backToList').onclick=()=>document.body.classList.remove('open');
