@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
-import { messages, type Chat, type Message } from './data';
-import { C, F, wobble } from './ui';
+import { messages, type Chat } from './data';
+import { Bubble, C, F } from './ui';
 import { useLive } from './useLive';
 import { clock, day } from './when';
 
@@ -22,29 +22,14 @@ export function OneChat({ chat }: { chat: Chat }) {
       {!!problem && <Text style={s.problem}>{problem}</Text>}
       <FlatList data={newest} inverted keyExtractor={(m) => m.id} contentContainerStyle={s.list} initialNumToRender={20}
         ListFooterComponent={<Text style={s.when}>{day(chat.started_at)}, {clock(chat.started_at)}</Text>}
-        renderItem={({ item }) => <Bubble m={item} />} />
+        renderItem={({ item }) => <Bubble mine={item.role === 'you'} words={item.body} time={clock(item.said_at)} />} />
     </>
   );
 }
 
-function Bubble({ m }: { m: Message }) {
-  const mine = m.role === 'you';
-  return (
-    <View style={[wobble, s.bubble, mine ? s.mine : s.baxi]} accessible accessibilityLabel={`${mine ? 'You' : 'Baxi'} said: ${m.body}`}>
-      <Text selectable style={s.words}>{m.body}</Text>
-      <Text style={s.time}>{clock(m.said_at)}</Text>
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
-  list: { padding: 14, gap: 12 },
+  list: { padding: 14, paddingLeft: 24, gap: 12 },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  bubble: { maxWidth: '86%', paddingHorizontal: 14, paddingTop: 9, paddingBottom: 7 },
-  mine: { alignSelf: 'flex-end', backgroundColor: C.mine, borderBottomRightRadius: 3 },
-  baxi: { alignSelf: 'flex-start', backgroundColor: C.yellow, borderBottomLeftRadius: 3 },
-  words: { color: C.ink, fontSize: 16, lineHeight: 24, fontFamily: F.body },
-  time: { color: '#5b4e42', fontSize: 12, alignSelf: 'flex-end', marginTop: 2, fontFamily: F.body },
   when: { color: C.muted, fontSize: 14, textAlign: 'center', paddingBottom: 6, fontFamily: F.body },
   problem: { color: C.red, fontSize: 15, padding: 12, textAlign: 'center', fontFamily: F.bold },
 });

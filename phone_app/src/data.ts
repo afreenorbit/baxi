@@ -43,11 +43,19 @@ export function plain(error: { message?: string; code?: string; status?: number 
   return 'Something went wrong. Try again in a moment.';
 }
 
-export async function chats(person: string): Promise<Chat[]> {
+export async function chats(person: string, most = PAGE): Promise<Chat[]> {
   const { data, error } = await supabase.from('sessions').select('id,title,started_at,last_at')
-    .eq('person', person).order('last_at', { ascending: false }).limit(PAGE);
+    .eq('person', person).order('last_at', { ascending: false }).limit(most);
   if (error) throw error;
   return data as Chat[];
+}
+
+/** The newest words of one chat, oldest first. */
+export async function lastWords(session: string, most: number): Promise<Message[]> {
+  const { data, error } = await supabase.from('messages').select('id,role,body,said_at')
+    .eq('session_id', session).order('said_at', { ascending: false }).order('id', { ascending: false }).limit(most);
+  if (error) throw error;
+  return (data as Message[]).reverse();
 }
 
 export async function messages(session: string): Promise<Message[]> {

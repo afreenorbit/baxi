@@ -6,7 +6,7 @@ import {
 
 export const C = {
   desk: '#ffa840', shade: '#d6872a', paper: '#fffdf7', ink: '#17120c', yellow: '#f6d776', mine: '#ffdcb0', coral: '#ff6256', green: '#23874a',
-  faint: '#d9cfc6', muted: '#6a5d52', red: '#a3211a',
+  faint: '#d9cfc6', muted: '#6a5d52', red: '#a3211a', eyes: '#ffe14d',
 };
 /** The lettering has a file for each weight, so use these instead of fontWeight. Hindi and Kannada fall back to the phone's own font. */
 export const F = { body: 'Baxi', bold: 'Baxi-Bold' };
@@ -31,8 +31,8 @@ export function Eyes({ size = 1, asleep = false }: { size?: number; asleep?: boo
     return () => blink.stop();
   }, [asleep, open]);
   const eye = {
-    width: 34 * size, height: 44 * size, borderRadius: 14 * size, backgroundColor: C.desk,
-    boxShadow: `0px 0px ${16 * size}px rgba(255, 168, 64, 0.6)`, transform: [{ scaleY: open }],
+    width: 34 * size, height: 44 * size, borderRadius: 14 * size, backgroundColor: C.eyes,
+    boxShadow: `0px 0px ${16 * size}px rgba(255, 225, 77, 0.6)`, transform: [{ scaleY: open }],
   };
   return (
     <View style={{ flexDirection: 'row', gap: 26 * size }} accessible accessibilityLabel="Baxi's eyes">
@@ -47,6 +47,17 @@ export function Robot({ width = 220, asleep = false }: { width?: number; asleep?
     <View style={{ width, height: width * (1188 / 972) }}>
       <Image source={require('../assets/robot.png')} style={{ width: '100%', height: '100%' }} accessible={false} />
       <View style={[s.face, { transform: [{ rotate: '-2deg' }] }]}><Eyes size={width / 285} asleep={asleep} /></View>
+    </View>
+  );
+}
+
+/** Something said, in the same bubbles as the laptop page: Baxi's have a tail, and its newest words are bigger. */
+export function Bubble({ mine, words, time, newest = false }: { mine: boolean; words: string; time?: string; newest?: boolean }) {
+  return (
+    <View style={[wobble, s.bubble, mine ? s.you : s.baxi, newest && s.newest]} accessible accessibilityLabel={`${mine ? 'You' : 'Baxi'} said: ${words}`}>
+      {!mine && <Image source={require('../assets/tail.png')} style={s.tail} accessible={false} />}
+      <Text selectable style={[s.words, newest && s.newestWords]}>{words}</Text>
+      {!!time && <Text style={s.time}>{time}</Text>}
     </View>
   );
 }
@@ -95,6 +106,14 @@ export function ask(title: string, words: string, yes: string, then: () => void)
 const s = StyleSheet.create({
   face: { position: 'absolute', left: '23.7%', top: '16.2%', width: '59.6%', height: '36.6%', alignItems: 'center', justifyContent: 'center' },
   chip: { backgroundColor: '#000', borderColor: C.ink, borderWidth: 3, borderRadius: 9, paddingHorizontal: 13, paddingVertical: 9, transform: [{ rotate: '-2deg' }] },
+  bubble: { maxWidth: '86%', paddingHorizontal: 14, paddingVertical: 8 },
+  you: { alignSelf: 'flex-end', backgroundColor: C.mine, borderTopLeftRadius: 24, borderTopRightRadius: 15, borderBottomRightRadius: 22, borderBottomLeftRadius: 16 },
+  baxi: { alignSelf: 'flex-start', backgroundColor: C.yellow },
+  newest: { paddingHorizontal: 17, paddingVertical: 12 },
+  tail: { position: 'absolute', left: -18, bottom: 10, width: 19, height: 20 },
+  words: { color: C.ink, fontSize: 16, lineHeight: 24, fontFamily: F.body },
+  newestWords: { fontSize: 19, lineHeight: 27, fontFamily: F.bold },
+  time: { color: '#5b4e42', fontSize: 12, alignSelf: 'flex-end', marginTop: 2, fontFamily: F.body },
   button: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   main: { backgroundColor: C.desk },
   plain: { backgroundColor: C.paper },

@@ -1,16 +1,20 @@
-// Baxi's phone app: sign in, then your chats and your profile. One small file decides which screen is showing.
+// Baxi's phone app: sign in, then Baxi's page, your chats and your profile. One small file decides which screen is showing.
 import type { Session } from '@supabase/supabase-js';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { BaxiPage } from './src/BaxiPage';
 import { Chats } from './src/Chats';
 import { supabase, type Chat } from './src/data';
 import { OneChat } from './src/OneChat';
 import { ProfileScreen } from './src/ProfileScreen';
 import { SignIn } from './src/SignIn';
 import { C, F, Face, FONTS, Robot } from './src/ui';
+
+const TABS = { baxi: 'Baxi', chats: 'Chats', profile: 'Profile' };
+type Tab = keyof typeof TABS;
 
 export default function App() {
   return (
@@ -34,13 +38,13 @@ function Screens() {
 }
 
 function Home({ me, email }: { me: string; email: string }) {
-  const [tab, setTab] = useState<'chats' | 'profile'>('chats');
+  const [tab, setTab] = useState<Tab>('baxi');
   const [chat, setChat] = useState<Chat | null>(null);
 
   useEffect(() => {                                        // Android's back button
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (chat) { setChat(null); return true; }
-      if (tab === 'profile') { setTab('chats'); return true; }
+      if (tab !== 'baxi') { setTab('baxi'); return true; }
       return false;
     });
     return () => back.remove();
@@ -50,7 +54,7 @@ function Home({ me, email }: { me: string; email: string }) {
     return (
       <>
         <View style={s.top}>
-          <Pressable onPress={() => setChat(null)} accessibilityRole="button" accessibilityLabel="Back to chats" style={s.back}>
+          <Pressable onPress={() => setChat(null)} accessibilityRole="button" accessibilityLabel="Back" style={s.back}>
             <Text style={s.arrow}>‹</Text>
           </Pressable>
           <Text style={s.chatTitle} numberOfLines={1} accessibilityRole="header">{chat.title}</Text>
@@ -61,15 +65,19 @@ function Home({ me, email }: { me: string; email: string }) {
   }
   return (
     <>
-      <View style={[s.top, { paddingHorizontal: 20 }]}>
-        <Text style={s.title} accessibilityRole="header">{tab === 'chats' ? 'Chats' : 'Profile'}</Text>
-        <Face />
-      </View>
-      <View style={s.sheet}>{tab === 'chats' ? <Chats me={me} open={setChat} /> : <ProfileScreen me={me} email={email} />}</View>
+      {tab === 'baxi' ? <BaxiPage me={me} open={setChat} all={() => setTab('chats')} /> : (
+        <>
+          <View style={[s.top, { paddingHorizontal: 20 }]}>
+            <Text style={s.title} accessibilityRole="header">{TABS[tab]}</Text>
+            <Face />
+          </View>
+          <View style={s.sheet}>{tab === 'chats' ? <Chats me={me} open={setChat} /> : <ProfileScreen me={me} email={email} />}</View>
+        </>
+      )}
       <View style={s.tabs} accessibilityRole="tablist">
-        {(['chats', 'profile'] as const).map((t) => (
+        {(Object.keys(TABS) as Tab[]).map((t) => (
           <Pressable key={t} onPress={() => setTab(t)} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[s.tab, tab === t && s.here]}>
-            <Text style={s.tabText}>{t === 'chats' ? 'Chats' : 'Profile'}</Text>
+            <Text style={s.tabText}>{TABS[t]}</Text>
           </Pressable>
         ))}
       </View>

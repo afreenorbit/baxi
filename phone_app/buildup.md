@@ -14,7 +14,11 @@ You keep talking to Baxi at the desk as you do now. The app is where those talks
 ### 1. Sign in
 Baxi itself (it closes its eyes while you type your password), an email box, a password box and one button. There is no "create account", because only the three of you get in.
 
-### 2. Chats (the first screen after signing in)
+### 2. Baxi (the first screen after signing in)
+Baxi's laptop page on a phone: the robot with its blinking eyes, "Hi Akshay", and the newest words of the talk you are having. New words appear within
+about 15 seconds. Below it are the last few chats. There is no Talk button, because you talk to Baxi at the desk.
+
+### 3. Chats
 Like the ChatGPT sidebar, newest first:
 
 ```
@@ -28,16 +32,16 @@ Like the ChatGPT sidebar, newest first:
   EARLIER
    Physics notes, 21 Dec
 
-   Chats            Profile
+   Baxi       Chats       Profile
 ```
 
 Pull down to refresh. Hold a chat to delete it.
 
-### 3. One chat
+### 4. One chat
 The same bubbles as Baxi's laptop page: yours on the right, Baxi's on the left, with the time.
 English, Hindi and Kannada all show properly.
 
-### 4. Profile
+### 5. Profile
 - Name
 - Age
 - What I do (student, branch, year)
