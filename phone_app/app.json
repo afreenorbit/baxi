@@ -5,12 +5,12 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#100f0d",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#ffa840",
     "android": {
       "package": "in.baxi.companion",
       "adaptiveIcon": {
-        "backgroundColor": "#100f0d",
+        "backgroundColor": "#ffa840",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -24,6 +24,9 @@
       "eas": {
         "projectId": "de976a19-6275-4c2d-8cb2-2068e34c6664"
       }
-    }
+    },
+    "plugins": [
+      "expo-font"
+    ]
   }
 }

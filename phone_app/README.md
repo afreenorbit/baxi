@@ -125,4 +125,5 @@ npm run check
 
 - `npm test` runs the real `setup.sql` in a small PostgreSQL on this computer and checks that nobody can reach anyone else's rows. No account is needed.
 - `node tests/fake_supabase.mjs` starts a stand-in for Supabase with made-up chats.
+- The look is in `src/ui.tsx`. The lettering is Shantell Sans; its open licence is in `assets/fonts`.
 - Baxi's side is [pi/baxi/phone_app.py](../pi/baxi/phone_app.py). The two meet in `baxi_save` and `baxi_profiles` in `setup.sql`.

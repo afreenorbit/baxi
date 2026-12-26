@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { plain, ready, supabase } from './data';
-import { Button, C, Eyes, Field } from './ui';
+import { Button, C, F, Field, Logo, Robot, wobble } from './ui';
 
 export function SignIn() {
   const [email, setEmail] = useState('');
@@ -26,12 +26,12 @@ export function SignIn() {
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-        <Eyes size={1.5} asleep={!!password} />
-        <View style={{ alignItems: 'center', gap: 6 }}>
-          <Text style={s.title}>Baxi</Text>
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <Logo />
           <Text style={s.sub}>Your talks with Baxi, kept for you</Text>
         </View>
-        <View style={s.form}>
+        <Robot width={190} asleep={!!password} />
+        <View style={[wobble, s.form]}>
           <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} autoComplete="email"
             keyboardType="email-address" returnKeyType="next" />
           <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password"
@@ -46,9 +46,8 @@ export function SignIn() {
 }
 
 const s = StyleSheet.create({
-  page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 30, padding: 24 },
-  title: { color: C.text, fontSize: 34, fontWeight: '800' },
-  sub: { color: C.muted, fontSize: 16, textAlign: 'center' },
-  form: { width: '100%', maxWidth: 420, gap: 16 },
-  problem: { color: C.red, fontSize: 15, lineHeight: 21 },
+  page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 18, padding: 20 },
+  sub: { color: C.ink, fontSize: 17, textAlign: 'center', fontFamily: F.bold },
+  form: { width: '100%', maxWidth: 420, gap: 16, padding: 18, borderWidth: 4, backgroundColor: C.paper, boxShadow: `6px 8px 0px ${C.shade}` },
+  problem: { color: C.red, fontSize: 15, lineHeight: 21, fontFamily: F.bold },
 });

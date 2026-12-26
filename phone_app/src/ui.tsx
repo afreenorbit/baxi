@@ -1,10 +1,19 @@
-// Baxi's look: its colours, its eyes and the few pieces every screen shares.
+// Baxi's look, drawn like its poster and laptop page: orange desk, ink outlines, cream paper. Its colours, its eyes and the few pieces every screen shares.
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import {
+  Alert, Animated, Image, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle,
+} from 'react-native';
 
 export const C = {
-  bg: '#100f0d', card: '#1d1b18', raise: '#2b2723', line: '#3a3530', text: '#f4f0ea', muted: '#a89f94', yellow: '#ffe646', ink: '#1c1800', red: '#ff7a70',
+  desk: '#ffa840', shade: '#d6872a', paper: '#fffdf7', ink: '#17120c', yellow: '#f6d776', mine: '#ffdcb0', coral: '#ff6256', green: '#23874a',
+  faint: '#d9cfc6', muted: '#6a5d52', red: '#a3211a',
 };
+/** The lettering has a file for each weight, so use these instead of fontWeight. Hindi and Kannada fall back to the phone's own font. */
+export const F = { body: 'Baxi', bold: 'Baxi-Bold' };
+export const FONTS = { [F.body]: require('../assets/fonts/Baxi.ttf'), [F.bold]: require('../assets/fonts/Baxi-Bold.ttf') };
+
+/** Uneven corners, as if drawn by hand. */
+export const wobble: ViewStyle = { borderColor: C.ink, borderWidth: 3, borderTopLeftRadius: 16, borderTopRightRadius: 24, borderBottomRightRadius: 15, borderBottomLeftRadius: 22 };
 
 /** Baxi's two glowing eyes. They blink now and then, like on the robot. */
 export function Eyes({ size = 1, asleep = false }: { size?: number; asleep?: boolean }) {
@@ -22,8 +31,8 @@ export function Eyes({ size = 1, asleep = false }: { size?: number; asleep?: boo
     return () => blink.stop();
   }, [asleep, open]);
   const eye = {
-    width: 34 * size, height: 44 * size, borderRadius: 14 * size, backgroundColor: C.yellow,
-    boxShadow: `0px 0px ${22 * size}px rgba(255, 230, 70, 0.5)`, transform: [{ scaleY: open }],
+    width: 34 * size, height: 44 * size, borderRadius: 14 * size, backgroundColor: C.desk,
+    boxShadow: `0px 0px ${16 * size}px rgba(255, 168, 64, 0.6)`, transform: [{ scaleY: open }],
   };
   return (
     <View style={{ flexDirection: 'row', gap: 26 * size }} accessible accessibilityLabel="Baxi's eyes">
@@ -32,13 +41,32 @@ export function Eyes({ size = 1, asleep = false }: { size?: number; asleep?: boo
   );
 }
 
+/** The whole robot, with its eyes alive on its screen. The places are measured on robot.png. */
+export function Robot({ width = 220, asleep = false }: { width?: number; asleep?: boolean }) {
+  return (
+    <View style={{ width, height: width * (1188 / 972) }}>
+      <Image source={require('../assets/robot.png')} style={{ width: '100%', height: '100%' }} accessible={false} />
+      <View style={[s.face, { transform: [{ rotate: '-2deg' }] }]}><Eyes size={width / 285} asleep={asleep} /></View>
+    </View>
+  );
+}
+
+/** Just its screen, for the corner of a page. */
+export function Face() {
+  return <View style={s.chip}><Eyes size={0.34} /></View>;
+}
+
+export function Logo({ width = 200 }: { width?: number }) {
+  return <Image source={require('../assets/logo.png')} style={{ width, height: width * (285 / 762) }} accessible accessibilityRole="header" accessibilityLabel="Baxi" />;
+}
+
 export function Button({ label, onPress, kind = 'main', disabled = false }: {
   label: string; onPress: () => void; kind?: 'main' | 'plain' | 'danger'; disabled?: boolean;
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [s.button, kind === 'main' ? s.main : s.plain, (pressed || disabled) && { opacity: 0.6 }]}>
-      <Text style={[s.buttonText, { color: kind === 'main' ? C.ink : kind === 'danger' ? C.red : C.text }]}>{label}</Text>
+      style={({ pressed }) => [wobble, s.button, kind === 'main' ? s.main : s.plain, pressed && s.pressed, disabled && { opacity: 0.55 }]}>
+      <Text style={[s.buttonText, kind === 'danger' && { color: C.red }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -48,9 +76,9 @@ export function Field({ label, hint, style, ...input }: TextInputProps & { label
   return (
     <View style={{ gap: 6 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholder={hint} placeholderTextColor="#7d756c" selectionColor={C.yellow} {...input}
+      <TextInput accessibilityLabel={label} placeholder={hint} placeholderTextColor={C.muted} selectionColor={C.desk} {...input}
         onFocus={() => setOn(true)} onBlur={() => setOn(false)}
-        style={[s.input, input.multiline && { minHeight: 92, textAlignVertical: 'top' }, on && { borderColor: C.yellow }, style]} />
+        style={[wobble, s.input, input.multiline && { minHeight: 92, textAlignVertical: 'top' }, on && { backgroundColor: '#fff3cf' }, style]} />
     </View>
   );
 }
@@ -65,12 +93,13 @@ export function ask(title: string, words: string, yes: string, then: () => void)
 }
 
 const s = StyleSheet.create({
-  button: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
-  main: { backgroundColor: C.yellow },
-  plain: { backgroundColor: C.raise },
-  buttonText: { fontSize: 16, fontWeight: '700' },
-  label: { color: C.muted, fontSize: 14, fontWeight: '600' },
-  input: {
-    color: C.text, backgroundColor: C.card, borderColor: C.line, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16,
-  },
+  face: { position: 'absolute', left: '23.7%', top: '16.2%', width: '59.6%', height: '36.6%', alignItems: 'center', justifyContent: 'center' },
+  chip: { backgroundColor: '#000', borderColor: C.ink, borderWidth: 3, borderRadius: 9, paddingHorizontal: 13, paddingVertical: 9, transform: [{ rotate: '-2deg' }] },
+  button: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  main: { backgroundColor: C.desk },
+  plain: { backgroundColor: C.paper },
+  pressed: { backgroundColor: C.yellow, transform: [{ translateY: 2 }] },
+  buttonText: { color: C.ink, fontSize: 17, fontFamily: F.bold },
+  label: { color: C.ink, fontSize: 15, fontFamily: F.bold },
+  input: { color: C.ink, backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, fontFamily: F.body },
 });

@@ -12,7 +12,7 @@ You keep talking to Baxi at the desk as you do now. The app is where those talks
 ## The screens
 
 ### 1. Sign in
-Baxi's eyes, an email box, a password box and one button. There is no "create account", because only the three of you get in.
+Baxi itself (it closes its eyes while you type your password), an email box, a password box and one button. There is no "create account", because only the three of you get in.
 
 ### 2. Chats (the first screen after signing in)
 Like the ChatGPT sidebar, newest first:
@@ -46,7 +46,7 @@ English, Hindi and Kannada all show properly.
 - **Save my chats**: on or off
 - Change password, Delete all my chats, Sign out
 
-**Look:** dark, with Baxi's yellow and the same eyes, so it clearly belongs to the robot.
+**Look:** Baxi's orange, ink outlines and hand lettering, like its poster and laptop page, with the robot itself and its blinking eyes.
 
 ## What counts as one chat
 

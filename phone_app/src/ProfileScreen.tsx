@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { deleteAllChats, plain, profile, saveProfile, supabase, type Profile } from './data';
-import { ask, Button, C, Field } from './ui';
+import { ask, Button, C, F, Field } from './ui';
 
 type Note = { text: string; bad?: boolean } | null;
 
@@ -46,7 +46,7 @@ export function ProfileScreen({ me, email }: { me: string; email: string }) {
 
   const signOut = <Button kind="plain" label="Sign out" onPress={() => { supabase.auth.signOut({ scope: 'local' }); }} />;
 
-  if (state === 'loading') return <View style={s.middle}><ActivityIndicator color={C.yellow} size="large" /></View>;
+  if (state === 'loading') return <View style={s.middle}><ActivityIndicator color={C.ink} size="large" /></View>;
   if (!p) {
     return (
       <View style={s.middle}>
@@ -102,7 +102,7 @@ export function ProfileScreen({ me, email }: { me: string; email: string }) {
             <Text style={s.small}>Whoever owns the Supabase account can open saved chats there.</Text>
           </View>
           <Switch accessibilityLabel="Save my chats" value={p.save_chats} disabled={busy} onValueChange={saveChats}
-            trackColor={{ true: '#8a7d2a', false: C.line }} thumbColor={p.save_chats ? C.yellow : C.muted} />
+            trackColor={{ true: C.green, false: C.muted }} thumbColor={C.paper} />
         </View>
 
         {changing && (
@@ -118,12 +118,12 @@ export function ProfileScreen({ me, email }: { me: string; email: string }) {
 }
 
 const s = StyleSheet.create({
-  page: { padding: 20, gap: 16, paddingBottom: 40, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  page: { padding: 18, gap: 16, paddingBottom: 32, width: '100%', maxWidth: 560, alignSelf: 'center' },
   middle: { flex: 1, justifyContent: 'center', padding: 24, gap: 16 },
-  email: { color: C.muted, fontSize: 15 },
-  words: { color: C.text, fontSize: 17, lineHeight: 24 },
-  small: { color: C.muted, fontSize: 14, lineHeight: 20 },
-  note: { color: C.yellow, fontSize: 15, lineHeight: 21 },
-  line: { height: 1, backgroundColor: C.line, marginVertical: 6 },
+  email: { color: C.muted, fontSize: 15, fontFamily: F.body },
+  words: { color: C.ink, fontSize: 17, lineHeight: 24, fontFamily: F.bold },
+  small: { color: C.muted, fontSize: 14, lineHeight: 20, fontFamily: F.body },
+  note: { color: C.green, fontSize: 16, lineHeight: 22, fontFamily: F.bold },
+  line: { height: 3, borderRadius: 2, backgroundColor: C.faint, marginVertical: 4 },
   switch: { flexDirection: 'row', alignItems: 'center', gap: 16 },
 });
