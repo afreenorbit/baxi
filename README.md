@@ -51,6 +51,12 @@ The page shows each of them working, live. More in [docs/SARVAM.md](docs/SARVAM.
 
 The laptop sends the Pi names, not pictures. The only files sent are pages you choose to show Baxi.
 
+## The phone app
+
+Sign in and see every talk you've had with Baxi, and tell it about yourself. Each person sees only their own.
+
+![Sign in, chats, one chat and the profile, with made-up chats](phone_app/screens.png)
+
 ## Try it now, without the robot
 
 In PowerShell, inside this folder:
@@ -91,6 +97,7 @@ To check every Sarvam product (about ₹1.50): `.\.venv\Scripts\python check_sar
 | --- | --- |
 | `pi/` | Everything that runs on the robot. Copy this folder to the Pi |
 | `laptop/` | Face recognition, and the page with the microphone and speaker |
+| `phone_app/` | The Android app: your own chats with Baxi and your profile, behind your own login. [How to set it up](phone_app/README.md) |
 | `face_training/` | Photos, the training notebook and a program to test recognition |
 | `body/` | The robot's 3D-printed shell |
 | `docs/`, `tests/` | Guides and automatic tests |

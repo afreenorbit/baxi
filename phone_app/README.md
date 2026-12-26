@@ -1,0 +1,128 @@
+# Baxi app
+
+Your talks with Baxi, on your phone. Sign in and see your own chats and profile, nobody else's.
+The idea and the choices behind it are in [buildup.md](buildup.md).
+
+# Setting it up
+
+Do these once, in order. Supabase and Expo sometimes move their buttons, so a name may look a little different.
+**Type passwords only into Supabase, Expo, the app and the Pi. Never into a chat, a call or GitHub.**
+
+## 1. Make the Supabase project
+
+1. Go to https://supabase.com and make a free account.
+2. Press **New project**. Name: `baxi`. Region: Mumbai, if it is offered. Let it make a database password and keep it safe.
+3. Wait until the project is ready.
+
+## 2. Make the tables
+
+1. Open **SQL Editor** on the left.
+2. Open `supabase\setup.sql` from this folder in Notepad, copy all of it, paste it there and press **Run**.
+3. If it warns that the query is destructive, that is expected: it replaces its own rules. Continue.
+
+You should see: **Baxi's tables are ready.**
+
+## 3. Close public sign-up
+
+**Authentication > Sign In / Providers**: switch off **Allow new users to sign up**, and save.
+
+## 4. Make four logins
+
+**Authentication > Users > Add user > Create new user**, with **Auto Confirm User** ticked:
+
+- one each for Akshay, Afreen and Abhishek, with their own emails
+- one for the robot. It needs its own email that no person uses, such as `robot@example.com`, and a long password. No mail is ever sent to it.
+
+Tell Afreen and Abhishek their first password in person. They can change it in the app under Profile.
+
+## 5. Say who is who
+
+In **SQL Editor**, paste `supabase\people.sql`, change the four emails there, and press **Run**.
+
+You should see four lines: Akshay, Afreen, Abhishek and the robot are ready.
+
+## 6. Connect the app
+
+Press **Connect** at the top of the project. Copy the **Project URL** and the **Publishable key** into `src\settings.ts`:
+
+```powershell
+notepad phone_app\src\settings.ts
+```
+
+These two are safe to be public. A key that starts with `sb_secret_` is not: never put it here.
+
+## 7. Make the app for Android
+
+Make a free account at https://expo.dev, then run these on the laptop, one at a time. `app.json` holds the id of our own Expo project: with another account,
+take out its `extra` part first, and Expo makes a new one.
+
+```powershell
+cd phone_app
+```
+```powershell
+$env:EAS_NO_VCS = "1"
+```
+```powershell
+npx eas-cli@latest login
+```
+```powershell
+npx eas-cli@latest build -p android --profile phone
+```
+
+Say **yes** when it asks to create the project and to make a new Android keystore. It then waits in a queue and builds online.
+At the end it shows a link and a QR code. Open it on the phone, download the app and install it. Android asks you to allow installing from the browser.
+
+Send the same link to Afreen and Abhishek.
+
+## 8. Connect Baxi
+
+Copy the new `pi` folder to the Pi, as in [SETUP_PI.md](../docs/SETUP_PI.md).
+
+On the Pi, open its settings:
+
+```bash
+nano ~/.config/baxi/baxi2.env
+```
+
+Add these four lines at the bottom and fill them in. Keep the quotes around the password, and don't use a `'` inside it.
+
+```
+BAXI_APP_URL=https://YOUR-PROJECT.supabase.co
+BAXI_APP_KEY=sb_publishable_YOUR-KEY
+BAXI_APP_EMAIL=robot@example.com
+BAXI_APP_PASSWORD='the robot password'
+```
+
+Save with Ctrl+O, Enter, then Ctrl+X. Start Baxi:
+
+```bash
+bash ~/baxi2/start_pi.sh
+```
+
+You should see: **Phone app: on.** Talk to Baxi, then open the app. The chat appears within about 15 seconds.
+
+# If something is wrong
+
+| You see | Do this |
+|---|---|
+| "This app isn't connected yet" in the app | Step 6, then build again (step 7) |
+| "Baxi doesn't know this login yet" in the app | Step 5 for that email |
+| "Supabase refused the robot's email, password or key" on the Pi | Check the four lines from step 8 |
+| "this login isn't the robot" on the Pi | Step 5 for the robot's email |
+| "the tables aren't there yet" on the Pi | Step 2 |
+| "can't reach Supabase" on the Pi | Check the internet. If the project is paused, open it on supabase.com and restore it. The chats wait on the Pi |
+| No chats, and no message | Is **Save my chats** on? Baxi also saves nothing while it sees a second person |
+
+# For whoever changes the code
+
+Run these from `phone_app`:
+
+```powershell
+npm install
+npm test
+npm run check
+```
+
+- `npm test` runs the real `setup.sql` in a small PostgreSQL on this computer and checks that nobody can reach anyone else's rows. No account is needed.
+- `node tests/fake_supabase.mjs` starts a stand-in for Supabase with made-up chats.
+- Baxi's side is [pi/baxi/phone_app.py](../pi/baxi/phone_app.py). The two meet in `baxi_save` and `baxi_profiles` in `setup.sql`.

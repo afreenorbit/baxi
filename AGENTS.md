@@ -53,6 +53,8 @@ once. After changing `INSTRUCTIONS` or `FUNCTIONS`, run a few real tasks in all 
 | `pi/baxi/words.py` | Everything Baxi says in three languages; understands yes, no, reasons, water and mood |
 | `pi/baxi/dates.py` | Days and times in three languages, by fixed rules. They win over the AI |
 | `pi/baxi/brain.py` | AI prompts, and checks on what comes back |
+| `pi/baxi/phone_app.py` | Sends each person's chats to their phone app through Supabase, and reads their profile. Off until its settings are filled in |
+| `pi/baxi/timer.py` | "Start a timer for 2 minutes", by fixed rules in three languages. Never the AI, which took "start" to mean work |
 | `pi/baxi/voice_agent.py` | Baxi's calls, with a Sarvam Voice Agent. See docs/VOICE_AGENT.md |
 | `pi/baxi/sarvam_ai.py` | Sarvam calls, cost records, daily limit |
 | `pi/baxi/agent.py` | The Sarvam Managed Agent: its instructions, its five functions, and the checks on every answer |
@@ -70,6 +72,7 @@ once. After changing `INSTRUCTIONS` or `FUNCTIONS`, run a few real tasks in all 
 | `laptop/face_to_pi.py`, `face_id.py`, `face_models/` | Webcam to names; `n` photographs a notice |
 | `laptop/activity.py` | Optional: turns the window in front into one word, such as `code` or `fun` |
 | `laptop/talk_app.py`, `ui/index.html` | Microphone, speaker, documents and live screen in the browser |
+| `phone_app/` | The Android app (Expo and Supabase). `supabase/setup.sql` holds the privacy rules; `npm test` there checks them |
 | `run_on_laptop.py` | The whole thing on one computer: practice, or `--real` |
 | `check_sarvam.py` | One small real request to every Sarvam product |
 
