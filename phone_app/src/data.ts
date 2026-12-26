@@ -1,0 +1,84 @@
+// Everything the app reads and changes online. Supabase only ever hands over the rows of whoever is signed in.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from '@supabase/supabase-js';
+import { AppState, Platform } from 'react-native';
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './settings';
+
+const url = process.env.EXPO_PUBLIC_TEST_URL || SUPABASE_URL; // the test address is only for tests/fake_supabase.mjs
+export const ready = !url.includes('YOUR-PROJECT') && (!SUPABASE_PUBLISHABLE_KEY.includes('YOUR-KEY') || url !== SUPABASE_URL);
+
+export const supabase = createClient(ready ? url : 'https://not-set-up.invalid', SUPABASE_PUBLISHABLE_KEY, {
+  auth: {
+    ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false,
+  },
+});
+
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
+}
+
+export type Chat = { id: string; title: string; started_at: string; last_at: string };
+export type Message = { id: string; role: 'you' | 'baxi'; body: string; said_at: string };
+export type Profile = {
+  baxi_name: string; name: string; age: number | null; what_i_do: string; working_on: string; about: string; save_chats: boolean;
+};
+
+const PAGE = 1000; // Supabase hands over at most this many rows at a time
+
+/** What went wrong, in plain words. */
+export function plain(error: { message?: string; code?: string; status?: number } | null | undefined): string {
+  const text = `${error?.code ?? ''} ${error?.message ?? ''}`.toLowerCase();
+  if (text.includes('invalid_credentials') || text.includes('invalid login')) return "That email and password don't match.";
+  if (text.includes('network') || text.includes('fetch')) return "I can't reach the internet. Check your connection.";
+  if (text.includes('rate')) return 'Too many tries. Wait a minute and try again.';
+  if (text.includes('same_password')) return 'That is already your password.';
+  if (text.includes('weak_password')) return 'Choose a longer, harder password.';
+  if (text.includes('reauthentication')) return 'Sign out, sign in again, then change it.';
+  return 'Something went wrong. Try again in a moment.';
+}
+
+export async function chats(person: string): Promise<Chat[]> {
+  const { data, error } = await supabase.from('sessions').select('id,title,started_at,last_at')
+    .eq('person', person).order('last_at', { ascending: false }).limit(PAGE);
+  if (error) throw error;
+  return data as Chat[];
+}
+
+export async function messages(session: string): Promise<Message[]> {
+  const all: Message[] = [];
+  for (;;) {
+    const { data, error } = await supabase.from('messages').select('id,role,body,said_at')
+      .eq('session_id', session).order('said_at').order('id').range(all.length, all.length + PAGE - 1);
+    if (error) throw error;
+    all.push(...(data as Message[]));
+    if (data.length < PAGE) return all;
+  }
+}
+
+export async function deleteChat(id: string) {
+  const { error } = await supabase.from('sessions').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteAllChats(person: string) {
+  const { error } = await supabase.from('sessions').delete().eq('person', person);
+  if (error) throw error;
+}
+
+export async function profile(person: string): Promise<Profile | null> {
+  const { data, error } = await supabase.from('profiles')
+    .select('baxi_name,name,age,what_i_do,working_on,about,save_chats').eq('id', person).limit(1);
+  if (error) throw error;
+  return (data[0] as Profile) ?? null;
+}
+
+export async function saveProfile(person: string, p: Partial<Omit<Profile, 'baxi_name'>>) {
+  const { error } = await supabase.from('profiles').update(p).eq('id', person);
+  if (error) throw error;
+}
