@@ -101,6 +101,9 @@ class Job:
         self.refused = {}                                  # function -> how often it was told to try again
         self.found = {}                                    # web address -> title, only from real search results
 
+    def saw(self, output):
+        """What a search returned. Only the email writer needs it (mail_agent.py)."""
+
     def message(self):
         t = self.task
         due = f"{t['deadline']} {t['due_time'] or ''}".strip() if t["deadline"] else "not given"
@@ -189,7 +192,8 @@ class Job:
 class SarvamAgent:
     """Talks to Sarvam Managed Agents. The agent is created on Sarvam the first time, and updated when its setup above changes."""
 
-    def __init__(self, key, client=None):
+    def __init__(self, key, client=None, name=NAME, about="Starts the tasks people avoid", instructions=INSTRUCTIONS, settings=SETTINGS):
+        self.name, self.about, self.instructions, self.settings = name, about, instructions, settings
         import httpx                                       # comes with the sarvamai package
         self.http = client or httpx.Client(base_url=URL, timeout=httpx.Timeout(70, connect=10))
         self.headers = {"Authorization": f"Bearer {key}", "X-Panja-Origin": "managed_agents"}
@@ -211,17 +215,17 @@ class SarvamAgent:
     def agent_id(self):
         if self.id:
             return self.id
-        setup = hashlib.sha256((INSTRUCTIONS + json.dumps(SETTINGS, sort_keys=True)).encode()).hexdigest()[:12]
-        about = f"Starts the tasks people avoid. Setup {setup}"
-        mine = next((a for a in self._send("GET", "/v2/agents").get("data", []) if a.get("name") == NAME), None)
+        setup = hashlib.sha256((self.instructions + json.dumps(self.settings, sort_keys=True)).encode()).hexdigest()[:12]
+        about = f"{self.about}. Setup {setup}"
+        mine = next((a for a in self._send("GET", "/v2/agents").get("data", []) if a.get("name") == self.name), None)
         if mine and mine.get("description") == about and mine.get("deployState") != "draft":
             self.id = mine["id"]
             return self.id
         if mine:
-            self._send("PUT", f"/v1/agents/{mine['id']}/instructions", {"data": INSTRUCTIONS})
-            self._send("PATCH", f"/v1/agents/{mine['id']}/settings", SETTINGS)
+            self._send("PUT", f"/v1/agents/{mine['id']}/instructions", {"data": self.instructions})
+            self._send("PATCH", f"/v1/agents/{mine['id']}/settings", self.settings)
         else:
-            mine = self._send("POST", "/v2/agents", {"name": NAME, "instructions": INSTRUCTIONS, "settings": SETTINGS})
+            mine = self._send("POST", "/v2/agents", {"name": self.name, "instructions": self.instructions, "settings": self.settings})
         self._send("POST", f"/v2/agents/{mine['id']}/versions", {"note": f"Setup {setup}"})
         self._send("POST", f"/v2/agents/{mine['id']}/deploy", {})
         self._send("PATCH", f"/v2/agents/{mine['id']}", {"description": about})      # last, so a half-finished update is done again
@@ -231,7 +235,9 @@ class SarvamAgent:
     def run(self, job, on_step=lambda name, detail: None, seconds=120):
         """Lets the agent work until it's done. What it made is in `job`. Returns the token counts."""
         end, agent = time.monotonic() + seconds, self.agent_id()
-        session = self._send("POST", "/v1/conversations", {"agentId": agent})["id"]
+        # Without an endUserId, Sarvam tells the agent the name and email of whoever owns the API key, and a visitor could ask for them.
+        # It is new each time, so it says nothing about the person either. https://docs.sarvam.ai/managed-agents/features/end-users.md
+        session = self._send("POST", "/v1/conversations", {"agentId": agent, "endUserId": f"baxi-{uuid.uuid4()}"})["id"]
         seen, usage = set(), {}
         try:
             path, body, headers = "/v1/responses", {"id": session, "agentId": agent, "message": {
@@ -244,6 +250,7 @@ class SarvamAgent:
                         seen.add(event["toolCallId"])
                         on_step("web_search", clip((event.get("input") or {}).get("query"), 80))
                     elif kind == "tool-output-available" and isinstance(event.get("output"), dict):
+                        job.saw(event["output"])
                         for x in event["output"].get("results") or []:
                             if isinstance(x, dict) and re.match(r"https?://", str(x.get("url"))):
                                 job.found[x["url"]] = clip(x.get("title"), 90) or x["url"]
