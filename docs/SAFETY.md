@@ -5,6 +5,7 @@
 | Danger | Protection |
 | --- | --- |
 | A misheard yes | Fixed word lists. "Okay", "yes?" and "yes, but..." don't send. Unclear means no |
+| A translation turns something into "yes" | A yes counts only if the words really spoken are on that language's fixed list. A yes that appears only in the translation is treated as unclear |
 | Someone else says yes | Their face must match the task's owner, seen in the last minute, with nobody else there |
 | The draft changes after you agreed | The exact text and address are frozen when the question is asked |
 | Wrong address | Only typed addresses are used, and the LCD shows the address |

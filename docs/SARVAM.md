@@ -11,7 +11,7 @@
 | Friendly talk | Chat | `sarvam-105b-conversations` | The same |
 | Speaks | Text to speech | `bulbul:v4-flash` | ₹2 per 1,000 characters |
 | Reads photos, PDFs and Word files | Document AI Parse | default | ₹0.50 a page |
-| Says Google Calendar's messages in Hindi or Kannada | Translate | default | ₹2 per 1,000 characters |
+| Google Calendar's messages, and everything said in the eight extra languages, both ways (`pi/baxi/interpreter.py`) | Translate | `mayura:v1`; `sarvam-translate:v1` for Bengali and Odia | ₹2 per 1,000 characters |
 | Writes down a note after "take a note" | Dictate, clip | default | ₹0.50 a minute |
 | Checks an email draft for things you never said | Decisions API | `sarvam-prism` | ₹4 per million tokens in |
 | Finds the part of a long document you asked about | Token Factory, embeddings | `embeddinggemma-2` | ₹2 per million tokens in |
@@ -47,7 +47,7 @@ The laptop page shows each step as it happens, under "Sarvam at work". If the ag
 ## Turn it on (spends credits)
 
 **On the laptop:** copy `.env.example` to `.env` in the main folder and put your key after `SARVAM_API_KEY=`. Run `python check_sarvam.py` to test every
-product (about ₹1.50), or `python run_on_laptop.py --real` to use Baxi. Don't copy that `.env` anywhere public.
+product and language (about ₹5), or `python run_on_laptop.py --real` to use Baxi. Don't copy that `.env` anywhere public.
 
 **On the Pi:** put `SARVAM_API_KEY` and `BAXI_AI=sarvam` in `baxi2.env`, and restart. The laptop page then shows
 "Sarvam on" with the estimated spending so far that day.

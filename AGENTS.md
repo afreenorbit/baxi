@@ -51,6 +51,8 @@ once. After changing `INSTRUCTIONS` or `FUNCTIONS`, run a few real tasks in all 
 | `pi/baxi_server.py` | Starts everything on the Pi; web routes; calendar reminders |
 | `pi/baxi/assistant.py` | **The behaviour**: who's here, offers, approvals, timers. Start here |
 | `pi/baxi/words.py` | Everything Baxi says in three languages; understands yes, no, reasons, water and mood |
+| `pi/baxi/interpreter.py` | Eight more languages through Sarvam Translate, and their fixed words for yes and no |
+| `public_demo.py` | The web page anyone can open: one Baxi for each visitor, with limits. See docs/PUBLIC_DEMO.md |
 | `pi/baxi/dates.py` | Days and times in three languages, by fixed rules. They win over the AI |
 | `pi/baxi/brain.py` | AI prompts, and checks on what comes back |
 | `pi/baxi/phone_app.py` | Sends each person's chats to their phone app through Supabase, and reads their profile. Off until its settings are filled in |
@@ -91,6 +93,8 @@ Tests need no key, robot or internet. To redraw the preview pictures, run this f
 ## Common changes
 
 - **New sentence:** add all three languages to `PHRASES` in `words.py`. A test checks that none is missing.
+- **New translated language:** add it to `EXTRA` in `interpreter.py`, `TRANSLATED` in `config.py`, `VOICES` and `NAME_ALOUD` in `sarvam_ai.py`, `LANGUAGES` in
+  `laptop/ui/index.html` and the words in `tests/test_languages.py`. A translated yes must never count (`Assistant._checked`).
 - **New screen:** add a `kind` to `render()`, using `mine` for the person's colour, and to `samples()` in `screens.py`, then to `docs/SCREENS.md`.
 - **New Sarvam call:** add it to `sarvam_ai.py` with its price, to `practice_ai.py`, and to `check_sarvam.py`.
 - **New thing Baxi can do from one sentence:** add it to `TOOLS` in `brain.py` and handle it in `Assistant._several`. Anything that sends, books or

@@ -42,6 +42,8 @@
  #mic.on~.talking #wave{stroke:var(--coral);transform:scaleY(var(--loud,.6));transition:transform .08s}
  input[type=text],input[type=email]{font:inherit;width:100%;min-width:0;padding:9px 14px;border-radius:var(--wobble2);border:3px solid var(--ink);background:#fff;color:inherit} ::placeholder{color:var(--muted);opacity:1}
  #answers{margin-top:16px} #answers button{flex:1;padding:12px;font-size:22px;font-weight:800;text-transform:uppercase} #yes,#answer{background:var(--green);color:#fff} #no,#hangup{background:var(--red);color:#fff}
+ #language{font:inherit;font-weight:700;margin-left:auto;max-width:46%;padding:7px 10px;border:3px solid var(--ink);border-radius:var(--wobble2);background:#fff;color:inherit;cursor:pointer}
+ #note{margin:0 0 16px;padding:9px 16px;background:var(--yellow);border:3px solid var(--ink);border-radius:var(--wobble);font-size:14px;line-height:1.4}
  #error{color:#a3211a;font-weight:700;margin:10px 0 0} #error:empty{display:none}
  .side{margin-top:22px} .side,.cards>div{display:flex;flex-direction:column;gap:18px} .cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
  .card{background:var(--paper);border:3.5px solid var(--ink);border-radius:var(--wobble);padding:14px 18px 16px} .card:nth-child(even){border-radius:var(--wobble2)} .card p{margin:0 0 10px;white-space:pre-line;overflow-wrap:anywhere}
@@ -67,6 +69,7 @@
 </style>
 </head>
 <body>
+<!--note-->
 <div class="app">
   <div class="desk">
     <h1><svg viewBox="0 0 508 190" role="img" aria-label="Baxi" fill="#17120c" fill-rule="evenodd"><path d="M8 9 100 5q37 5 35 40-1 27-19 40 27 13 25 48-3 45-43 48L5 185zM53 48l1 27 27-3q10-13 1-26zM54 108l1 39 29-4q11-19 0-36z"/><path d="M144 183 192 6l54-3 46 175-49 5-9-33-38 3-6 32zM204 115l25-3-12-57z"/><path d="M287 11l53-6 24 49 20-47 46-4-38 90 46 85-54 5-24-51-25 49-50 4 45-91z"/><path d="M448 5l52-4 4 177-52 5z"/></svg></h1>
@@ -96,7 +99,7 @@
   </div>
   <div class="sheet">
     <main>
-      <header><h2 id="hi">Hello</h2><button id="fresh">New chat</button></header>
+      <header><h2 id="hi">Hello</h2><select id="language" aria-label="Language you speak with Baxi" hidden></select><button id="fresh">New chat</button></header>
       <div id="chat" aria-live="polite"></div>
       <div class="row" id="answers" hidden><button id="yes">Yes</button><button id="no">No</button></div>
       <p id="error" role="alert"></p>
@@ -136,7 +139,8 @@
   <div class="row"><button id="answer">Answer</button><button id="hangup">Not now</button></div></dialog>
 <dialog id="cam"><video id="video" autoplay playsinline muted></video><div class="row"><button class="main" id="snap">Take photo</button><button id="camClose">Cancel</button></div></dialog>
 <script>
-const $=id=>document.getElementById(id), H={'X-Baxi-Page':'1'}, IDLE='Press Talk or Space, in English, Hindi or Kannada';
+const $=id=>document.getElementById(id), H={'X-Baxi-Page':'1'}, IDLE='Press Talk or Space, then speak';
+const LANGUAGES={'en-IN':'English','hi-IN':'हिंदी','kn-IN':'ಕನ್ನಡ','bn-IN':'বাংলা','gu-IN':'ગુજરાતી','ml-IN':'മലയാളം','mr-IN':'मराठी','od-IN':'ଓଡ଼ିଆ','pa-IN':'ਪੰਜਾਬੀ','ta-IN':'தமிழ்','te-IN':'తెలుగు'};
 let calls=false, playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false;
 const fail=m=>{$('error').textContent=m||''};
 const status=(t=IDLE,on=false)=>{$('status').textContent=t;$('status').classList.toggle('on',on)};
@@ -166,6 +170,8 @@ const say=t=>post('text',t,'text/plain',t);
 $('yes').onclick=()=>say('yes');$('no').onclick=()=>say('no');
 document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>say(b.dataset.say));
 $('typed').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t){$('text').value='';if(playing)playing.pause();say(t)}};
+for(const [code,name] of Object.entries(LANGUAGES)){const o=add($('language'),'option',name);o.value=code;o.lang=code}
+$('language').onchange=async()=>{const r=await fetch('/api/language',{method:'POST',body:$('language').value,headers:H}).catch(()=>null);fail(r?.ok?'':r?(await r.text()).replace(/<title[^]*?<\/title>|<[^>]*>/g,' ').replace(/\s+/g,' ').replace(/^ ?Bad Request /,'').trim():"Can't reach Baxi");$('language').blur();refresh()};
 $('fresh').onclick=()=>{$('chat').replaceChildren();post('new_chat','')};
 
 /* ---------- noticing that you stopped talking ---------- */
@@ -337,7 +343,8 @@ async function refresh(){try{const r=await fetch('/api/status');if(!r.ok)throw 0
       if(playing)playing.pause();$('chat').replaceChildren();for(const id of ['text','cname','cmail'])$(id).value='';$('contact').hidden=true}
     if(now!==owner)lastTasks='';owner=now;
     if(calls!==!!s.calls){calls=!!s.calls;lastTasks=''} $('cell').hidden=!s.phone;$('cell').disabled=!!s.on_phone;$('cell').textContent=s.on_phone?'Calling your phone… If it’s over, press Talk':'Call my cell phone'; callBox(other&&!call?null:s.call);      // only the page that speaks rings
-    $('answers').hidden=!s.yes_no;drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
+    $('language').hidden=!s.language;if(s.language&&document.activeElement!==$('language'))$('language').value=s.language;
+    $('yes').textContent=s.yes_no_words?.[0]||'Yes';$('no').textContent=s.yes_no_words?.[1]||'No';$('answers').hidden=!s.yes_no;drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
     $('session').hidden=!s.session;if(s.session){$('left').textContent=Math.floor(s.session.left/60)+':'+String(s.session.left%60).padStart(2,'0');$('step').textContent=(s.session.paused?'Paused while you are away. ':'')+s.session.step}
     drawMic(s.mic||null);
     const v=s.viva;$('viva').hidden=!v;$('docButtons').hidden=!!v;       // other buttons would be taken as an answer

@@ -1,7 +1,7 @@
 # Baxi: every app reminds you, Baxi has already started
 
 Baxi is a small desk robot for people who keep putting things off. You tell it a task once, in
-Hindi, Kannada or English. It does the first bit by itself, waits until you sit down, and finishes
+English or any of 10 Indian languages. It does the first bit by itself, waits until you sit down, and finishes
 it with you.
 
 Every screen changes to match the person it recognises: their name, tasks, language and colour.
@@ -40,9 +40,22 @@ them, adds and deletes calendar events by voice, keeps your list for the day, st
 | **Dictate** | "Take a note": talk freely, and it keeps the tidy version, without the "um"s |
 | **Sarvam Prism** | Checks each sentence of an email against what you really said, before you hear it |
 | **Token Factory** (EmbeddingGemma 2) | Finds the right part of a long PDF when you ask about it |
-| **105B Conversations, Translate** | Friendly talk, and calendar messages in your language |
+| **105B Conversations** | Friendly talk |
+| **Translate** | Carries eight more languages both ways between you and Baxi |
 
 The page shows each of them working, live. More in [docs/SARVAM.md](docs/SARVAM.md).
+
+## Languages
+
+Choose one at the top of the page, then talk or type.
+
+| How | Languages |
+| --- | --- |
+| Baxi's own sentences and rules | English, हिंदी, ಕನ್ನಡ |
+| Through Sarvam Translate, with a Bulbul voice for each | বাংলা, ગુજરાતી, മലയാളം, मराठी, ଓଡ଼ିଆ, ਪੰਜਾਬੀ, தமிழ், తెలుగు |
+
+A yes is matched with fixed words in the language you really spoke. A translation never counts as a yes. In the eight translated
+languages, the robot's small screen, task names and first pages stay in English.
 
 ## What runs where
 
@@ -87,7 +100,12 @@ It spends Sarvam credits, up to about ₹5 (`--rupees` changes that). Emails are
 To see the screens change, type one of these in the same window and press Enter: a name such as `Akshay`, `nobody`, `doing fun 60`,
 or `day 2030-01-07 09:00` to jump ahead.
 
-To check every Sarvam product (about ₹1.50): `.\.venv\Scripts\python check_sarvam.py`
+To check every Sarvam product and language (about ₹5): `.\.venv\Scripts\python check_sarvam.py`
+
+## Put it online for anyone to try
+
+`public_demo.py` gives every visitor a Baxi of their own, with a pretend calendar, no real emails, no calls and a spending limit:
+[docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md)
 
 ## Set up the real thing
 
@@ -118,5 +136,6 @@ To check every Sarvam product (about ₹1.50): `.\.venv\Scripts\python check_sar
 | [docs/SARVAM.md](docs/SARVAM.md) | Sarvam models, prices and the spending limit |
 | [docs/VOICE_AGENT.md](docs/VOICE_AGENT.md) | Baxi's calls, and how to turn them on |
 | [docs/HARDWARE.md](docs/HARDWARE.md), [WIRING_LCD.md](docs/WIRING_LCD.md), [PI_MICROPHONE.md](docs/PI_MICROPHONE.md) | The robot's parts |
+| [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md) | The web page anyone can open |
 | [docs/GOOGLE_CALENDAR.md](docs/GOOGLE_CALENDAR.md) | Connecting a calendar |
 | [docs/SAFETY.md](docs/SAFETY.md) | Rules about sending, privacy and secrets |

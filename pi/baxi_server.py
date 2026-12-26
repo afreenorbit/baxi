@@ -27,6 +27,7 @@ from baxi.brain import Brain
 from baxi.config import load, load_people
 from baxi.day import KINDS
 from baxi.display import Display
+from baxi.interpreter import EXTRA, NAMES, Interpreter
 from baxi.mailer import Mailer
 from baxi.mic import KEEP, Mic
 from baxi.phone_app import PhoneApp
@@ -79,6 +80,7 @@ def create_app(settings, assistant, ai, display, robot=None):
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_FILE
     voice_lock = threading.Lock()
+    interpreter = Interpreter(ai, assistant.people)
     mic = app.mic = Mic()                      # the microphone on the Pi, if pi_audio.py --laptop is running
     mic.wake, mic.anyone = settings.wake, assistant.alone
     mic.on_call = lambda: assistant.mode in ("ringing", "calling") or assistant.on_phone()
@@ -106,6 +108,8 @@ def create_app(settings, assistant, ai, display, robot=None):
 
     def spoken(line, heard="", made=None):
         """Turns a Line into sound, with the words in headers for captions."""
+        if not made:
+            line = interpreter.says(line, assistant.person)
         wav, seconds = made or voice(line)
         mic.spoke(seconds if wav else 0, assistant.alone())
         display.feel(line.emotion, seconds + 3)
@@ -142,7 +146,14 @@ def create_app(settings, assistant, ai, display, robot=None):
         if not wake and assistant.taking_note():
             text, lang = ai.dictate(wav, [*assistant.people, *mine, *OFTEN_SAID])
             return text, lang or assistant.ctx.get("lang")
-        return ai.transcribe(wav, ["Baxi", *assistant.people, *mine, *OFTEN_SAID], assistant.lang())
+        usual = assistant.lang() if wake else interpreter.of(me) or assistant.lang()
+        return ai.transcribe(wav, ["Baxi", *assistant.people, *mine, *OFTEN_SAID], usual)
+
+    def answer(text, lang=None):
+        """What Baxi says to this. A note keeps their own words; anything else in one of the eight extra languages is translated first."""
+        if assistant.taking_note():
+            return assistant.heard(text, lang)
+        return assistant.heard(*interpreter.hears(assistant.person, text, lang))
 
     @app.post("/talk")
     def talk():
@@ -153,12 +164,13 @@ def create_app(settings, assistant, ai, display, robot=None):
                 raise ValueError
         except Exception:
             abort(400, "Send a WAV of 0.3 to 120 seconds")
+        text = ""
         try:
             text, lang = hear(wav)
+            return spoken(answer(text, lang), text)
         except AIError as e:
             print("AI problem:", e)
-            return spoken(assistant._trouble(e, assistant.lang()))
-        return spoken(assistant.heard(text, lang), text)
+            return spoken(assistant._trouble(e, assistant.lang()), text)
 
     @app.post("/pi_talk")
     def pi_talk():
@@ -189,7 +201,7 @@ def create_app(settings, assistant, ai, display, robot=None):
                     show("idle", 0)
                     mic.missed()
                     return "", 204
-                line = assistant.called(lang) if wake and not text else assistant.heard(text, lang)
+                line = assistant.called(lang) if wake and not text else answer(text, lang)
                 text = text or ("Hello Baxi" if wake else "")
                 lap()
             except AIError as e:
@@ -198,6 +210,7 @@ def create_app(settings, assistant, ai, display, robot=None):
                     mic.not_for_me(trouble=True)
                     return "", 204
                 text, line = "", assistant._trouble(e, assistant.lang())
+            line = interpreter.says(line, me)
             made = voice(line)
             lap()
             mic.waiting.append((mic.clock(), me, line, text, made))
@@ -213,7 +226,7 @@ def create_app(settings, assistant, ai, display, robot=None):
             if said and assistant.clock() - assistant.shown_at >= 0.7 and not mic.thinking:
                 me, mic.thinking = assistant.person, True
                 try:
-                    line = assistant.heard(said)
+                    line = interpreter.says(assistant.heard(said), me)
                     mic.waiting.append((mic.clock(), me, line, said, voice(line)))
                 finally:
                     mic.thinking = False
@@ -242,7 +255,22 @@ def create_app(settings, assistant, ai, display, robot=None):
         show("thinking", 30)
         said = request.get_data(as_text=True).strip()[:2000]
         assistant.at_the_desk()
-        return spoken(assistant.heard(said), said)
+        try:
+            return spoken(answer(said), said)
+        except AIError as e:
+            print("AI problem:", e)
+            return spoken(assistant._trouble(e, assistant.lang()), said)
+
+    @app.post("/language")
+    def language():
+        """Chosen on the page, for the person sitting there alone."""
+        lang = request.get_data(as_text=True).strip()
+        if lang not in NAMES or not assistant.alone():
+            abort(400, "Baxi must see you, alone")
+        if lang in EXTRA and not ai.spends_money:
+            abort(400, "Practice mode can't translate. This language needs real Sarvam.")
+        interpreter.choose(assistant.person, lang)
+        return "", 204
 
     @app.post("/notice")
     def notice():
@@ -333,7 +361,10 @@ def create_app(settings, assistant, ai, display, robot=None):
 
     @app.get("/status")
     def status():
-        return jsonify({**assistant.status(), "mic": mic.state() if mic.here() else None, "ai": settings.ai, "sends_email": settings.send_email,
+        me = assistant.person if assistant.alone() else None
+        lang = me and (interpreter.of(me) or assistant.lang())
+        own = [EXTRA[lang][k].split()[0] for k in ("yes", "no")] if lang in EXTRA else None
+        return jsonify({**assistant.status(), "language": lang, "yes_no_words": own, "mic": mic.state() if mic.here() else None, "ai": settings.ai, "sends_email": settings.send_email,
                         "spent_chat": round(assistant.store.chat_spent, 2), "spent_today": round(assistant.store.spent(assistant.today().isoformat()), 2)})
 
     @app.get("/screen.png")

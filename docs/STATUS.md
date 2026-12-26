@@ -4,7 +4,7 @@
 
 ## Tested with real Sarvam
 
-`check_sarvam.py` passed for every product, in English, Hindi and Kannada where it matters:
+`check_sarvam.py` passed for every product, in English, Hindi and Kannada where it matters, and for the eight translated languages:
 
 | Product | What was checked |
 | --- | --- |
@@ -13,6 +13,7 @@
 | Sarvam 105B Conversations | Friendly replies |
 | Document AI | Read a made-up notice from a picture, about 3 seconds. The date and time were right |
 | Translate | A calendar message into Hindi |
+| Eight more languages (Bengali, Gujarati, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu) | One calendar question each, translated, spoken by Bulbul, heard by Saaras and translated back: the event, day and time survived in all eight. Their words for yes and no were heard as yes and no. Bengali first lost the event's name and Odia gained a stray word, so those two use `sarvam-translate:v1` |
 | Dictate | "Tuesday, no, Wednesday" became Wednesday in English, Hindi and Kannada, spoken by Bulbul |
 | Sarvam Prism | Four made-up email drafts, from requests in all three languages: it was at least 95% sure about each of the 3 sentences nobody said in the last three, and at most 48% about the 8 honest ones. It found the one in the first too |
 | Token Factory | Found one fact near the end of a made-up document of about 90,000 letters |
@@ -64,6 +65,7 @@ Not a measure of accuracy: one person, one quiet session.
 - **The poster look:** the laptop page in practice mode, and its timer, viva, call, email and webcam views with made-up data. The phone app's four screens in a
   browser, with a stand-in for Supabase and made-up chats. The app's Android code also bundles without errors.
 
+- **The public demo page:** in practice mode, in a browser: opening it, adding an event and the YES button. Automatic tests check that visitors can't see each other.
 - **Calls:** ringing, answering, talking, hanging up and booking after a yes, in the browser, with a stand-in for Sarvam's Voice Agents service.
   Sarvam 105B, the real one, read 34 typed calls (16 English, 9 Hindi, 9 Kannada) and 32 ended as they should. The rules were adjusted on 24 of
   them. Of the 10 fresh ones, 9 were right, and the other was only put off.
@@ -72,6 +74,8 @@ Not a measure of accuracy: one person, one quiet session.
 
 | What | Why it matters |
 | --- | --- |
+| The public page with real Sarvam and many visitors | Only tried in practice mode. 40 pretend visitors needed under 100 MB |
+| The eight translated languages in a whole conversation, with a person's own voice, and their words for yes and no checked by a fluent speaker | A missing word only makes Baxi ask again. Waking up on "Baxi" isn't set up for them |
 | "Take a note" with a person's own voice | Dictate only heard Bulbul's voice |
 | A whole call with a real Sarvam Voice Agent | Sarvam accepts the key and gives a call address. Nobody has talked through it yet ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
@@ -120,6 +124,5 @@ In `test_3.jpeg` no face is found at all, because it fills the whole picture: si
 
 Nothing here is started or promised.
 
-- **Language buttons on the laptop page** (English, हिंदी, ಕನ್ನಡ), as on the poster. The page has no way to change language yet, so they were left out.
 - **Hand lettering for Hindi and Kannada.** Shantell Sans has neither script, so they use the computer's or phone's own font.
 - **More in the phone app:** see "Not in version 1" in [its plan](../phone_app/buildup.md).

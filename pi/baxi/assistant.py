@@ -67,6 +67,7 @@ class Line:
     private: bool = True          # private lines are dropped if someone else walks up
     person: str = ""
     expires: float = 0.0
+    exact: str = ""               # the part that must stay word for word, such as an email draft
 
 
 class Assistant:
@@ -1168,7 +1169,7 @@ class Assistant:
         self._show({"kind": "greeting", "name": self.person, "title": task["title"], "due": ""})
         text = f"{d['subject']}.\n{d['body']}\n" if read else ""
         line = self._line("review", lang, "neutral")
-        line.text = text + line.text
+        line.text, line.exact = text + line.text, text
         return line
 
     def _ask_send(self, task, lang):
@@ -1647,9 +1648,20 @@ class Assistant:
         return line
 
     # ------------------------------------------------------------- listening ---
-    def heard(self, text, lang=None):
-        """Something was said or typed. Always returns a Line to say back."""
+    def _checked(self, text, own):
+        """`text` is a translation, and `own` is what the fixed words of their own language made of what they really said.
+        A yes in the translation alone is unclear, and a no it lost is still a no."""
+        if self.mode not in CONFIRMS:
+            return text
+        if own != "yes" and any(words.answer(text, strict=True, doing=d) == "yes" for d in ("", *words.DOING)):
+            text = "unclear"
+        return f"no, {text}" if own == "no" and words.answer(text) != "no" else text
+
+    def heard(self, text, lang=None, own=None):
+        """Something was said or typed. Always returns a Line to say back. own: see _checked; None if nothing was translated."""
         with self.lock:
+            if own is not None:
+                text = self._checked(text, own)
             lang = lang if lang in words.LANGUAGES else words.typed_language(text) or self.ctx.get("lang") or self.lang()
             if not words.tokens(text):
                 return self._line("not_heard", lang)

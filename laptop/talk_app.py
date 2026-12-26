@@ -24,16 +24,16 @@ import link
 PORT = 8765
 PASS = ("X-Transcript", "X-Reply", "X-Emotion", "X-Language", "Content-Type")
 GET = {"events", "status", "screen.png", "report", "voice"}
-POST = {"call", "phone", "talk", "text", "notice", "contact", "state", "close", "new_chat", "mic"}
+POST = {"call", "phone", "talk", "text", "notice", "contact", "state", "close", "new_chat", "mic", "language"}
 URL = f"http://localhost:{PORT}"
 BROWSERS = [os.path.expandvars(p) for p in (
     r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe", r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
     r"%ProgramFiles%\Google\Chrome\Application\chrome.exe", r"%LocalAppData%\Google\Chrome\Application\chrome.exe")]
 
 
-def create_app(pi, key, send=link.send, camera=None, look_again=None):
+def create_app(pi, key, send=link.send, camera=None, look_again=None, hosts=(f"localhost:{PORT}", f"127.0.0.1:{PORT}")):
     """camera() gives the newest webcam picture, or None. It is shown on this laptop only: never passed on, never saved.
-    look_again() makes the webcam recognise who is there afresh."""
+    look_again() makes the webcam recognise who is there afresh. hosts: addresses the page may be opened at; None for public_demo.py."""
     app = Flask(__name__, static_folder=None)
     app.page, app.kept = None, None            # the page that may speak, and an answer another page was about to take
     app.last_used = 0.0                        # when the page last asked for something
@@ -42,7 +42,7 @@ def create_app(pi, key, send=link.send, camera=None, look_again=None):
     @app.before_request
     def only_this_page():
         """Other websites open in your browser must not be able to press Baxi's YES button."""
-        if request.host not in (f"localhost:{PORT}", f"127.0.0.1:{PORT}"):
+        if hosts is not None and request.host not in hosts:
             abort(403)
         if request.method == "POST" and request.headers.get("X-Baxi-Page") != "1":
             abort(403)

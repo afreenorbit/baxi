@@ -1,0 +1,16 @@
+# Only what the Dockerfile copies, and never a secret
+*
+!pi
+!laptop/talk_app.py
+!laptop/link.py
+!laptop/ui
+!public_demo.py
+!requirements-demo.txt
+**/.env
+**/*.env
+**/key.txt
+**/*token*.json
+**/*client*.json
+**/people.json
+**/*.db
+**/__pycache__

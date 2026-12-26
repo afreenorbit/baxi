@@ -7,6 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 LANGUAGES = ("en-IN", "hi-IN", "kn-IN")
+TRANSLATED = ("bn-IN", "gu-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN")      # through Sarvam Translate: interpreter.py
 # One per person, in people.json order. Orange is Baxi's own colour, for when it isn't talking to anyone.
 # No red or green, because those mean no and yes.
 COLOURS = ("#50b4ff", "#ff78be", "#ffe646", "#b996ff", "#46e1d7")
@@ -71,7 +72,8 @@ def load(env=None) -> Settings:
 @dataclass
 class Person:
     name: str                      # must match the name in the face model
-    language: str = "en-IN"
+    language: str = "en-IN"        # what Baxi's own rules and sentences use
+    speaks: str = ""               # one of TRANSLATED, if they speak that instead
     email: str = ""                # the address their emails are sent from
     password_env: str = ""         # NAME of the variable holding their email app password
     calendar_token: str = ""       # path to their own google_token.json
@@ -100,7 +102,9 @@ def load_people(path) -> dict:
     people = {}
     for name, d in json.loads(Path(path).read_text("utf-8")).items():
         p = Person(name=name, **d)
+        if p.language in TRANSLATED:
+            p.language, p.speaks = "en-IN", p.language
         if p.language not in LANGUAGES:
-            raise SystemExit(f"{name}: language must be one of {', '.join(LANGUAGES)}")
+            raise SystemExit(f"{name}: language must be one of {', '.join(LANGUAGES + TRANSLATED)}")
         people[name] = p
     return people

@@ -1,10 +1,10 @@
-"""Tests every Sarvam product Baxi uses, for real, with the key in .env. Costs about two rupees.
+"""Tests every Sarvam product Baxi uses, for real, with the key in .env. Costs about five rupees.
 
     python check_sarvam.py              all of them
     python check_sarvam.py translate    only one: voice, understand, notice, chat, document, viva, translate, agent,
-                                        dictate, prism, search
+                                        dictate, prism, search, languages (the eight that go through Translate), or one such as ta-IN
 
-It uses the same code as Baxi, stops at 5 rupees, and never prints the key.
+It uses the same code as Baxi, stops at 8 rupees, and never prints the key.
 """
 import datetime as dt
 import io
@@ -20,6 +20,7 @@ from baxi.agent import Job  # noqa: E402
 from baxi.brain import Brain  # noqa: E402
 from baxi.config import Settings, read_env_file  # noqa: E402
 from baxi.gcal import TZ  # noqa: E402
+from baxi.interpreter import EXTRA, _figures, own_answer  # noqa: E402
 from baxi.sarvam_ai import SarvamAI  # noqa: E402
 from baxi.store import Store  # noqa: E402
 from baxi.words import EN, HI, KN  # noqa: E402
@@ -51,7 +52,7 @@ def main(only=()):
     due = today + dt.timedelta(days=12)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         store = Store(Path(folder) / "check.db")
-        ai = SarvamAI(store, Settings(data_dir=Path(folder), daily_rupees=5), lambda: today)
+        ai = SarvamAI(store, Settings(data_dir=Path(folder), daily_rupees=8), lambda: today)
         brain = Brain(ai, lambda: today)
 
         def voice(lang):
@@ -113,13 +114,24 @@ def main(only=()):
             answer = brain.about_document({"name": "manual.pdf", "text": "\n".join(pages)}, "Who has the keys when the laboratory is shut?", EN)
             return "Fernandes" in answer, answer
 
+        def language(lang):
+            """Out and back: Baxi's question in their language, spoken, heard and turned into English again. Then their word for yes, and for no."""
+            asked = "Shall I add the project review to your calendar tomorrow at 5:30 PM?"
+            theirs = ai.translate(asked, lang)
+            heard, _ = ai.transcribe(ai.speak(theirs, lang), ["project review"], lang)
+            back = ai.to_english(heard, lang)
+            said = [ai.transcribe(ai.speak(EXTRA[lang][k].split()[0] + ".", lang), [], lang)[0] for k in ("yes", "no")]
+            ok = _figures(theirs) == _figures(asked) and "review" in back.lower() and [own_answer(x, lang) for x in said] == ["yes", "no"]
+            return ok, f"{theirs}\n      back: {back}\n      yes and no were heard as: {' / '.join(said)}"
+
         jobs = {"Bulbul + Saaras, English": ("voice", lambda: voice(EN)), "Bulbul + Saaras, Hindi": ("voice", lambda: voice(HI)),
                 "Bulbul + Saaras, Kannada": ("voice", lambda: voice(KN)), "Sarvam 105B, task and plan": ("understand", understand),
                 "Sarvam 105B, notice": ("notice", notice), "Sarvam 105B Conversations": ("chat", chat),
                 "Document AI": ("document", document), "Sarvam 105B, viva": ("viva", viva), "Translate": ("translate", translate),
                 "Sarvam agent": ("agent", agent), "Dictate": ("dictate", dictate), "Sarvam Prism": ("prism", prism),
                 "Token Factory, a long document": ("search", search)}
-        jobs = {name: job for name, (key, job) in jobs.items() if not only or key in only}
+        jobs |= {f"Translate + Bulbul + Saaras, {lang}": (lang, lambda lang=lang: language(lang)) for lang in EXTRA}
+        jobs = {name: job for name, (key, job) in jobs.items() if not only or key in only or ("languages" in only and key in EXTRA)}
 
         def run(job):
             start = time.perf_counter()

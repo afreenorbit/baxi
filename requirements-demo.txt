@@ -1,0 +1,10 @@
+# For public_demo.py only
+flask
+requests
+numpy
+Pillow
+sarvamai>=0.1.52
+httpx
+pypdf
+tzdata
+waitress

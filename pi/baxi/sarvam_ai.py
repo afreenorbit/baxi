@@ -7,7 +7,7 @@
   chat         Sarvam 105B Conversations quick, friendly replies
   speak        Bulbul v4 Flash           text -> voice
   read_document  Document AI (Parse)     photo, PDF or Word file -> text
-  translate    Translate                 the few fixed English sentences from Google Calendar
+  translate    Translate                 Baxi's answers into eight more languages, and to_english back again (interpreter.py)
   dictate      Dictate                   a spoken note -> tidy text, without the "um"s
   decide       Sarvam Prism              yes-or-no questions, answered with how likely yes is
   vectors      Token Factory, EmbeddingGemma 2   finds the parts of a long document that a question is about
@@ -30,10 +30,17 @@ from . import sound
 
 STT_MODEL, THINK_MODEL, CHAT_MODEL, TTS_MODEL = "saaras:v4", "sarvam-105b", "sarvam-105b-conversations", "bulbul:v4-flash"
 # Its name has the "a" of "cat". Written as "Baxi", the voices say "Boxy", so only the voice gets these spellings.
-NAME_ALOUD = {"en-IN": "Backsy", "hi-IN": "बैक्सी", "kn-IN": "ಬ್ಯಾಕ್ಸಿ"}
-VOICES = {"en-IN": "aparna_en_companion", "hi-IN": "suman_hi_companion", "kn-IN": "chaitra_kn_conversation"}
+NAME_ALOUD = {"en-IN": "Backsy", "hi-IN": "बैक्सी", "kn-IN": "ಬ್ಯಾಕ್ಸಿ", "bn-IN": "ব্যাক্সি", "gu-IN": "બૅક્સી", "ml-IN": "ബാക്സി", "mr-IN": "बॅक्सी",
+              "od-IN": "ବ୍ୟାକ୍ସି", "pa-IN": "ਬੈਕਸੀ", "ta-IN": "பேக்ஸி", "te-IN": "బ్యాక్సీ"}
+VOICES = {"en-IN": "aparna_en_companion", "hi-IN": "suman_hi_companion", "kn-IN": "chaitra_kn_conversation",
+          "bn-IN": "roopa_bn_conversational", "gu-IN": "pooja_gu_conversational", "ml-IN": "anagha_ml_companion", "mr-IN": "ishita_mr_conversational",
+          "od-IN": "rashmita_or_companion", "pa-IN": "anand_pa_conversation", "ta-IN": "nila_ta_customer", "te-IN": "sravani_te_companion"}
+OWN = {"en-IN", "hi-IN", "kn-IN"}                               # heard without choosing them first. The rest: interpreter.py
 STT_PER_MINUTE, TTS_PER_1000, PAGE = 0.49, 2.00, 0.50          # rupees
 CHAT_IN_PER_MILLION, CHAT_CACHED_PER_MILLION, CHAT_OUT_PER_MILLION, TRANSLATE_PER_1000 = 10, 0.25, 25, 2.00
+TRANSLATE_MODEL = "mayura:v1"
+# In real calls Mayura put stray words into Odia and lost words from Bengali. This one kept them.
+TRANSLATE_BETTER = {"bn-IN": "sarvam-translate:v1", "od-IN": "sarvam-translate:v1"}
 DECIDE_MODEL, SEARCH_MODEL, SEARCH_URL = "sarvam-prism", "embeddinggemma-2", "https://api.sarvam.ai/v2/embeddings"
 DICTATE_PER_MINUTE, DECIDE_PER_MILLION, SEARCH_PER_MILLION = 0.50, 4, 2
 FINISHED = {"completed", "partially_completed", "failed", "rejected"}
@@ -189,8 +196,10 @@ class SarvamAI:
         wav = sound.louder(wav)
         if wav is None:
             return "", None
+        if usual in VOICES and usual not in OWN:               # they chose Tamil: don't guess between neighbours
+            return self._hear(wav, keyterms, usual)[0], usual
         text, langs = self._hear(wav, keyterms, "unknown")
-        if langs and not langs & set(VOICES):
+        if langs and not langs & OWN:
             text, langs = self._hear(wav, keyterms, usual)
         known = [x for x in ("kn-IN", "hi-IN", "en-IN") if x in langs]
         return text, known[0] if known else usual
@@ -226,7 +235,7 @@ class SarvamAI:
             r = self._call("dictate", sound.seconds(clip) / 60 * DICTATE_PER_MINUTE, lambda: self.client.dictate.transcribe(
                 file=("note.wav", clip, "audio/wav"), language_code="auto", mode="codemix", **({"vocabulary": [{"word": w} for w in names]} if names else {})))
             parts.append((r.text or "").strip())
-            lang = lang or (r.language_code if r.language_code in VOICES else None)
+            lang = lang or (r.language_code if r.language_code in OWN else None)
         return " ".join(p for p in parts if p), lang
 
     def speak(self, text, lang):
@@ -348,16 +357,23 @@ class SarvamAI:
         return text
 
     def translate(self, text, lang):
-        """For fixed English sentences. Falls back to the English."""
+        """What Baxi says, from English. Falls back to the English."""
         if lang == "en-IN" or not text:
             return text
         try:
-            r = self._call("translate", len(text) / 1000 * TRANSLATE_PER_1000, lambda: self.client.text.translate(
-                input=text[:900], source_language_code="en-IN", target_language_code=lang))
-            return (r.translated_text or "").strip() or text
+            pieces = list(sentences(text, 900))
+            done = [self._call("translate", len(text) / 1000 * TRANSLATE_PER_1000, lambda text=text: self.client.text.translate(
+                input=text[:900], source_language_code="en-IN", target_language_code=lang, model=TRANSLATE_BETTER.get(lang, TRANSLATE_MODEL))) for text in pieces]
+            return " ".join((r.translated_text or "").strip() for r in done).strip() or text
         except AIError as e:
             print("AI problem:", e)
             return text
+
+    def to_english(self, text, lang):
+        """What someone said, for Baxi's English rules. Never used to decide a yes (interpreter.py)."""
+        done = [self._call("translate", len(piece) / 1000 * TRANSLATE_PER_1000, lambda piece=piece: self.client.text.translate(
+            input=piece, source_language_code=lang, target_language_code="en-IN", model=TRANSLATE_BETTER.get(lang, TRANSLATE_MODEL))) for piece in sentences(text, 900)]
+        return " ".join((r.translated_text or "").strip() for r in done).strip()
 
     # ------------------------------------------------------------- reading ---
     def read_document(self, data, mime, lang="en-IN", wait=150, pause=2):
