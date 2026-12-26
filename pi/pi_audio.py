@@ -124,6 +124,7 @@ def deliver(headers, audio, output):
 
 # ---------------------------------------------------------- the Pi listens, the laptop talks ---
 SLICE_MS = 60
+USUAL = 60.0                               # seconds at most in one go, but a note may be longer: then the server says so
 SLICE_BYTES = RATE * SLICE_MS // 1000 * 2
 
 
@@ -172,7 +173,7 @@ def find_microphone():
 class Turns:
     """Cuts one turn of speech out of the sound, but only while the server says the mic is open."""
 
-    def __init__(self, silence=5.0, longest=60.0):
+    def __init__(self, silence=5.0, longest=USUAL):
         self.silence, self.longest, self.woke, self.levels = silence, longest, False, ""
         self.reset()
 
@@ -215,13 +216,14 @@ class Turns:
 
 def listen_for_laptop(server, device, silence):
     """Runs until stopped. Sound leaves this program only while the mic is open, and only for one turn at a time."""
-    turns, shared = Turns(silence), {"state": "off", "hearing": False, "told": None}
+    turns, shared = Turns(silence), {"state": "off", "hearing": False, "told": None, "longest": USUAL}
 
     def ask():
         while True:
             try:
                 _, _, body = call(server, f"/mic?hearing={int(shared['hearing'])}", timeout=4)
-                shared["state"] = json.loads(body)["state"]
+                answer = json.loads(body)
+                shared["state"], shared["longest"] = answer["state"], answer.get("longest") or USUAL
                 shared["told"] = None
             except (OSError, ValueError) as error:         # the server is starting, or has stopped
                 shared["state"] = "off"
@@ -238,6 +240,8 @@ def listen_for_laptop(server, device, silence):
             got = json.loads(body)
             print(f"({(len(wav) - 44) / 2 / RATE:.1f}s of sound, {turns.levels})", flush=True)
             print("You:", got["heard"] or "(no words) Baxi said: " + got["reply"], flush=True)
+            if got.get("english"):
+                print("     in English:", got["english"], flush=True)
             if got["heard"]:
                 print("BAXI:", got["reply"], flush=True)
             if len(got["seconds"]) == 3:
@@ -251,6 +255,7 @@ def listen_for_laptop(server, device, silence):
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             while len(piece := recorder.stdout.read(SLICE_BYTES)) == SLICE_BYTES:
+                turns.longest = shared["longest"]
                 wav = turns.add(piece, shared["state"])
                 shared["hearing"] = turns.hearing
                 if wav:

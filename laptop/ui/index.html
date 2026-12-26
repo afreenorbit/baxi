@@ -141,7 +141,7 @@
 <script>
 const $=id=>document.getElementById(id), H={'X-Baxi-Page':'1'}, IDLE='Press Talk or Space, then speak';
 const LANGUAGES={'en-IN':'English','hi-IN':'हिंदी','kn-IN':'ಕನ್ನಡ','bn-IN':'বাংলা','gu-IN':'ગુજરાતી','ml-IN':'മലയാളം','mr-IN':'मराठी','od-IN':'ଓଡ଼ିଆ','pa-IN':'ਪੰਜਾਬੀ','ta-IN':'தமிழ்','te-IN':'తెలుగు'};
-let calls=false, playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false;
+let calls=false, playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false, noting=false;
 const fail=m=>{$('error').textContent=m||''};
 const status=(t=IDLE,on=false)=>{$('status').textContent=t;$('status').classList.toggle('on',on)};
 function add(parent,tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
@@ -228,7 +228,7 @@ async function micOn(){
     src.connect(node);node.connect(r.ctx.destination);
     $('mic').classList.add('on');$('mic').textContent='Send';status('Listening…',true);
     fetch('/api/state',{method:'POST',body:'listening',headers:H}).catch(()=>{});
-    r.timer=setTimeout(micOff,60000);
+    r.timer=setTimeout(micOff,noting?118000:60000);      // a note may be two minutes long
   }catch{r.stream?.getTracks().forEach(t=>t.stop());rec=null;fail('Please allow the microphone, or type instead.')}
 }
 function micOff(send=true){
@@ -338,7 +338,7 @@ function drawWork(list){list=(list||[]).slice(-7);$('sarvam').hidden=!list.lengt
   $('work').replaceChildren();for(const x of list){const li=add($('work'),'li','',x.ago>60?'old':'');add(li,'b',x.product);li.append(' '+x.did)}}
 async function refresh(){try{const r=await fetch('/api/status');if(!r.ok)throw 0;const s=await r.json(),now=s.mode==='private'?'':s.person||'';
     $('mode').textContent=[!s.person?'Baxi sees nobody it knows':s.company?'Someone else is here too':s.mode==='private'?'Baxi is checking who is here':'Baxi sees '+s.person,s.ai==='practice'?'practice mode':'Sarvam on, about ₹'+(s.spent_chat??0)+' this chat, ₹'+s.spent_today+' today',s.sends_email?'emails are REAL':'emails are not really sent'].join(' · ');
-    $('hi').textContent=now?'Hi '+now:'Hello';practice=s.ai==='practice';document.documentElement.style.setProperty('--mine',s.colour||'#ffa840');
+    $('hi').textContent=now?'Hi '+now:'Hello';practice=s.ai==='practice';noting=s.mode==='noting';document.documentElement.style.setProperty('--mine',s.colour||'#ffa840');
     if(owner&&now!==owner){                       // someone else is here: remove the last person's words and stop reading them aloud
       if(playing)playing.pause();$('chat').replaceChildren();for(const id of ['text','cname','cmail'])$(id).value='';$('contact').hidden=true}
     if(now!==owner)lastTasks='';owner=now;

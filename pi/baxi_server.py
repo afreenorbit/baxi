@@ -36,10 +36,11 @@ from baxi.screens import touched
 from baxi.sound import seconds as wav_seconds
 from baxi.store import Store
 from baxi.voice_agent import Phone, VoiceAgent
-from baxi.words import OFTEN_SAID, calls_baxi, tokens
+from baxi.words import OFTEN_SAID, calls_baxi, is_title, note_inside, tokens
 
 HERE = Path(__file__).resolve().parent
 MAX_FILE = 40 * 1024 * 1024
+NOTE_SECONDS = 118                         # just under the two minutes that /talk and /pi_talk take
 
 
 def file_type(data):
@@ -81,6 +82,7 @@ def create_app(settings, assistant, ai, display, robot=None):
     app.config["MAX_CONTENT_LENGTH"] = MAX_FILE
     voice_lock = threading.Lock()
     interpreter = Interpreter(ai, assistant.people)
+    app.understood = ""
     mic = app.mic = Mic()                      # the microphone on the Pi, if pi_audio.py --laptop is running
     mic.wake, mic.anyone = settings.wake, assistant.alone
     mic.on_call = lambda: assistant.mode in ("ringing", "calling") or assistant.on_phone()
@@ -142,18 +144,24 @@ def create_app(settings, assistant, ai, display, robot=None):
 
     def hear(wav, wake=False):
         me = assistant.person                  # their own names and task titles help Saaras hear them right
-        mine = [*assistant.store.contact_names(me), *(t["title"] for t in assistant.store.open_tasks(me)[:20])] if me else []
+        mine = [*assistant.store.contact_names(me), *(t["title"] for t in assistant.store.open_tasks(me)[:20] if is_title(t["title"]) and len(t["title"].split()) <= 5)] if me else []
         if not wake and assistant.taking_note():
             text, lang = ai.dictate(wav, [*assistant.people, *mine, *OFTEN_SAID])
             return text, lang or assistant.ctx.get("lang")
         usual = assistant.lang() if wake else interpreter.of(me) or assistant.lang()
-        return ai.transcribe(wav, ["Baxi", *assistant.people, *mine, *OFTEN_SAID], usual)
+        text, lang = ai.transcribe(wav, ["Baxi", *assistant.people, *mine, *OFTEN_SAID], usual)
+        if not wake and note_inside(text) and assistant.alone() and assistant.mode != "viva":
+            tidy, _ = ai.dictate(wav, [*assistant.people, *mine, *OFTEN_SAID])      # the note came in the same breath, so Dictate hears it too
+            text = tidy if note_inside(tidy) else text
+        return text, lang
 
     def answer(text, lang=None):
         """What Baxi says to this. A note keeps their own words; anything else in one of the eight extra languages is translated first."""
         if assistant.taking_note():
             return assistant.heard(text, lang)
-        return assistant.heard(*interpreter.hears(assistant.person, text, lang))
+        said, lang, own = interpreter.hears(assistant.person, text, lang)
+        app.understood = "" if said == text else said      # shown on the Pi, so a wrong translation can be seen
+        return assistant.heard(said, lang, own)
 
     @app.post("/talk")
     def talk():
@@ -181,7 +189,7 @@ def create_app(settings, assistant, ai, display, robot=None):
                 raise ValueError
         except Exception:
             abort(400, "Send a WAV of 0.3 to 120 seconds")
-        mic.thinking = True
+        mic.thinking, app.understood = True, ""
         if not wake:
             show("thinking", 30)
         took, at = [], time.monotonic()
@@ -216,7 +224,7 @@ def create_app(settings, assistant, ai, display, robot=None):
             mic.waiting.append((mic.clock(), me, line, text, made))
         finally:
             mic.thinking = False
-        return jsonify(heard=text, reply=line.text, seconds=took)
+        return jsonify(heard=text, reply=line.text, seconds=took, english=app.understood)
 
     def tap(x, y):
         """A touch on the LCD: a button says its word, exactly like the buttons on the laptop page. Anywhere else is Talk."""
@@ -239,7 +247,8 @@ def create_app(settings, assistant, ai, display, robot=None):
     def microphone():
         """GET: the microphone program asks if it may listen. POST on, off or send: the Talk button."""
         if request.method == "GET":
-            return jsonify(state=mic.poll(request.args.get("hearing") == "1"))
+            # A note may be two minutes long. Without the lock, because the microphone asks several times a second.
+            return jsonify(state=mic.poll(request.args.get("hearing") == "1"), longest=NOTE_SECONDS if assistant.mode == "noting" else None)
         what = request.get_data(as_text=True).strip()
         if what not in ("on", "off", "send"):
             abort(400)

@@ -248,6 +248,9 @@ def calls_baxi(text):
 _MAYBE_VIVA = re.compile(r" (?:vivas?|vaiva|quiz\w*|questions?|sawal\w*|prashn\w*|(?:ask|asking|test|testing|examine) (?:me|my)|वाइवा|वायवा|सवाल\S*|प्रश्न\S*|ವೈವಾ|ಪ್ರಶ್ನೆ\S*) ")
 STOP = _words("stop cancel quit exit end enough over bas band ruko later saaku nillisu nillisi बस बंद रुको रुकिए ಸಾಕು ನಿಲ್ಲಿಸು ನಿಲ್ಲಿಸಿ")
 _AROUND_STOP = _words("the this my viva quiz test questions more no lets i want to वाइवा ವೈವಾ")
+_NO_MORE = re.compile(r"\b(?:i )?(?:really |just )*(?:dont|do not|didnt) (?:really |just )*(?:want|wanna|feel like)(?: to)? (?:\w+ ){0,3}(?:viva|quiz|test|questions?|answer(?:ing)?|continue|any ?more|now)\b"
+                      r"|^(?:no )?(?:please )?not (?:right )?now(?: please)?$|\b(?:please )?not now$|\bno more (?:viva|quiz|questions)\b|\b(?:end|stop|quit|leave) (?:the |this |my )?(?:viva|quiz)\b"
+                      r"|(?:viva|वाइवा|सवाल|अब|अभी)(?: \S+){0,3} नहीं (?:करना|देना|चाहिए)|(?:ವೈವಾ|viva|ಪ್ರಶ್ನೆ\S*|ಈಗ)(?: \S+){0,2} ಬೇಡ")
 
 
 def wants_viva(text):
@@ -289,8 +292,11 @@ def how_many(text, usual=3, most=5):
 
 def stops_viva(text):
     """"Stop the viva", but not the answer "stop and wait protocol"."""
-    t = tokens(text)
-    return any(w in STOP for w in t) and all(w in STOP | FILLER | _AROUND_STOP for w in t)
+    for part in [text, *re.split(r"[.!?;\n।]", text or "")]:           # one clear sentence is enough: "No, stop. I don't want to answer anymore."
+        t = tokens(part)
+        if any(w in STOP for w in t) and all(w in STOP | FILLER | _AROUND_STOP for w in t):
+            return True
+    return bool(_NO_MORE.search(" ".join(tokens(text))))
 
 
 def dont_know(text):
@@ -462,7 +468,7 @@ def already_done(text):
 
 def wants_call(text):
     """"Call me about this", but not "remind me to call me back" or a longer request."""
-    return bool(_CALL_ME.search(text)) and not no_calls(text) and len(tokens(text)) <= 8 and not has_to(text)
+    return not asks_if_it_will_call(text) and bool(_CALL_ME.search(text)) and not no_calls(text) and len(tokens(text)) <= 8 and not has_to(text)
 
 
 def wants_phone(text):
@@ -470,8 +476,8 @@ def wants_phone(text):
     return bool(_MY_PHONE.search(text)) and not no_calls(text) and len(tokens(text)) <= 12
 
 
-_PHONE = r"(?:(?:cell|mobile|real|own|actual) )*(?:phone|mobile|cell|number)\b"
-_ON_PHONE = re.compile(r"\b(?:call|ring|phone|dial)(?: me)?(?: back)?(?: on| to| at)? (?:my|the) " + _PHONE + r"|\bgive (?:me )?(?:a|my) (?:\w+ )?(?:call|ring)\b|\breminder call\b|"
+_PHONE = r"(?:(?:cell|mobile|real|own|actual) )*(?:cell-?phone|phone|mobile|cell|number)\b"
+_ON_PHONE = re.compile(r"\b(?:call|ring|phone|dial)(?: me)?(?: back)?(?: on| to| at)? (?:my|the) " + _PHONE + r"|\bgive (?:me )?(?:a|my) (?:\w+ )?(?:call|ring)\b|\breminder call\b|\b(?:call|ring)(?: me)?(?: back)? (?:on|to|at) (?:cell |mobile )?(?:phone|mobile)\b|"
                        r"\b(?:mere|mera) (?:phone|mobile) (?:par|pe) call|मेरे (?:फ़ोन|फोन|मोबाइल) (?:पर|पे)|ನನ್ನ (?:ಫೋನ್|ಮೊಬೈಲ್)", re.I)
 _CALL_THEN_PHONE = re.compile(r"\b(?:call|ring) me\b.{1,60}\b(?:on|to|at) (?:my|the) " + _PHONE, re.I)      # "call me in a minute on my cell phone"
 _DID_CALL = re.compile(r"^\W*(?:did|have|had) you (?:just |really |already |ever )?(?:call|ring|rung|phone|dial)", re.I)
@@ -487,6 +493,57 @@ def by_phone(text):
 _CALLS_ME = re.compile(r"\b(?:call|ring|phone) me\b|\bgive me (?:a|my) (?:\w+ )?(?:call|ring)\b|\b(?:mujhe|muje) (?:call|phone)\b|मुझे (?:कॉल|फ़ोन|फोन|call)|(?:ನನಗೆ|ನಂಗೆ) (?:ಕಾಲ್|ಕರೆ|ಫೋನ್|call)", re.I)
 _JUST_HERE = re.compile(r"\b(?:not|dont|no need to)\b.{0,20}\b(?:phone|cell|mobile)\b|\b(?:just|only) (?:tell me |call me )?here\b|\bon the (?:laptop|screen|desk)\b", re.I)
 _WHEN_OVER = re.compile(r"\b(?:when|once|after|as soon as)\b.*\b(?:over|up|done|finish\w*|ends?|zero|0+|complete\w*)\b", re.I)
+
+
+_WHY_NO_CALL = re.compile(r"\bwhy (?:cant|cannot|can not|couldnt|didnt|did not|dont|wont|are|arent)\b.{0,30}\b(?:call|ring|phon)", re.I)
+_NOW = re.compile(r"\b(?:right now|now|immediately|at once|abhi)\b|अभी|ಈಗ", re.I)
+_NOT_NOW = re.compile(r"\bnot (?:right )?now\b", re.I)
+_CALL_WORDS = _words("call calling back me my cell cellphone phone mobile number ring give a again to on at the reminder return make")
+
+
+def asks_why_no_call(text):
+    """"Why can't you call me?": Baxi knows the reason, so it must not guess."""
+    return bool(_WHY_NO_CALL.search(_plain_letters(text)))
+
+
+def right_now(text):
+    return bool(_NOW.search(_NOT_NOW.sub(" ", text or "")))
+
+
+def only_a_call(title):
+    """"Call back" or "call my cell phone" is a request to Baxi, never a task."""
+    t = tokens(title)
+    return bool(t) and any(w in ("call", "calling", "ring") for w in t) and all(w in _CALL_WORDS for w in t)
+
+
+_PLANS_CALL = re.compile(r"\b(?:schedule|set|arrange|plan|book|make)(?: up)? (?:me )?a (?:\w+ )?call\b(?! with)", re.I)
+_WILL_CALL = re.compile(r"\b(?:are you|were you)\b.{0,12}\b(?:going to |gonna )?call(?:ing)? me\b|\bwhen (?:are|will) you\b.{0,20}\bcall", re.I)
+_PROMISES = re.compile(r"\bi(?: wi|\W?)ll (?:now |also |definitely )?(?:call|ring|phone) (?:you|your)\b|\bi(?: wi|\W?)ll (?:set|start) (?:a|the|your) timer\b", re.I)
+_ABOUT_WHAT = re.compile(r"\b(?:(?:to )?remind(?:ing)? me (?:about |of |that |to )|reminding (?:me )?(?:about |of )?|regarding |about (?!a |an |one |two |\d))(.{3,90}?)(?:[.!?]|$)", re.I)
+_YOURS = {"my": "your", "i": "you", "me": "you", "mine": "yours", "am": "are", "im": "you're", "our": "your", "myself": "yourself"}
+
+
+def plans_call(text):
+    """"Schedule a call for me in 20 seconds": their phone, if a length of time is in it. "Schedule a call with Rao" is an event."""
+    return bool(_PLANS_CALL.search(_plain_letters(text)))
+
+
+def asks_if_it_will_call(text):
+    """"Are you going to call me now or not?" asks about the plan. It isn't a wish for a call."""
+    return bool(_WILL_CALL.search(_plain_letters(text)))
+
+
+def promises(reply):
+    """A friendly reply that promises a call or a timer, though ordinary talk can't start either."""
+    return any(_PROMISES.search(s) and not _CANNOT.search(s) for s in re.split(r"[.!?।]", reply or ""))
+
+
+def reminder_about(text):
+    """What a call should remind them of: "about my meetup with Afreen" gives "your meetup with Afreen". Or ""."""
+    m = _ABOUT_WHAT.search(text or "")
+    if not m or has(m[1], "come back", "time", "it", "that"):
+        return ""
+    return " ".join(_YOURS.get(w.casefold().replace("'", ""), w) for w in m[1].strip(" ,").split())
 
 
 def calls_me(text):
@@ -597,17 +654,37 @@ def _number(token):
 
 
 _TAKE_NOTE = re.compile(
-    r"(?:(?:hey|hi|ok|okay|baxi|please|can you|could you|i want to|i want you to|i need to|let me|lets) )*"
+    r"(?:(?:hey|hi|ok|okay|so|yeah|yes|and|now|then|just|um|uh|actually|wait|baxi|please|can you|could you|i want to|i want you to|i need to|let me|lets) )*"
     r"(?:(?:take|make|write|start|record) (?:down )?(?:a |another |my )?(?:quick |voice )?notes?|dictate(?: a note| something)?|"
-    r"(?:note|write|take) (?:this|it|something) down|start dictation|"
+    r"(?:note|write|take) (?:this|it|something) down|(?:note|write|take) down (?:this|it|something)|start dictation|"
     r"(?:(?:ek|mera) )?note (?:likho|lo|likh lo|kar lo|likhiye)|(?:(?:एक|मेरा) )?(?:नोट|note) (?:लिखो|लो|लिख लो|कर लो|लिखिए|लीजिए)|"
     r"(?:(?:ಒಂದು|ನನ್ನ) )?(?:ನೋಟ್|note) (?:ಬರೆ|ಬರೆದುಕೋ|ಬರೆದುಕೊ|ಬರೆದುಕೊಳ್ಳಿ|ಬರೆಯಿರಿ|ಮಾಡು|ಮಾಡಿ|ಮಾಡಿಕೋ|ಮಾಡಿಕೊಳ್ಳಿ))"
-    r"(?: (?:please|for me|now|baxi))*")
+    r"(?: (?:please|for me|now|baxi|ok|okay|alright|thanks|na|right))*")
 
 
 def wants_note(text):
     """"Take a note" and nothing else: what they say next is the note. "Take a note that I slept badly" already has it, so that isn't this."""
     return bool(_TAKE_NOTE.fullmatch(" ".join(tokens(text))))
+
+
+_DROP_NOTE = re.compile(r"^\W*(?:(?:oh|no|actually|sorry|wait)\W+)*(?:never ?mind|forget (?:it|that|the note)|leave it|drop it|cancel (?:it|that|the note)|rehne do|रहने दो|जाने दो|छोड़ो|ಬಿಡು|ಬೇಡ)"
+                        r"\s*[,.!;।-]+\s*(.*)$", re.I | re.S)
+
+
+def drops_note(text):
+    """What follows "Never mind, ..." when they no longer want the note, which may be nothing. None if this is the note itself, like "never mind the rain"."""
+    m = _DROP_NOTE.match(unicodedata.normalize("NFC", text or ""))
+    return m[1].strip() if m else None
+
+
+_NOTE_INSIDE = re.compile(r"^\W*(?:(?:hey|hi|ok|okay|so|yeah|yes|and|now|baxi|please|can you|could you|i want you to|um|uh)\W+)*(?:take|make|write) (?:down )?a (?:quick |voice )?note"
+                          r"(?:\W+(?:please|okay|ok|that|saying|for me|down))*\s*[.,:;!\u2014-]*\s+(.{6,})$", re.I | re.S)
+
+
+def note_inside(text):
+    """"Take a note. I met Abhishek on Friday." in one breath: the note itself, or ""."""
+    m = _NOTE_INSIDE.match(text or "")
+    return m[1].strip() if m and len(tokens(m[1])) >= 3 and not wants_note(text) else ""
 
 
 def diary(text):
@@ -713,6 +790,8 @@ PHRASES = {
                   "समझ गई: {title}, {due} तक। मैं अभी शुरुआत कर रही हूँ।",
                   "ಸರಿ: {title}, {due} ಒಳಗೆ. ನಾನು ಈಗಲೇ ಶುರು ಮಾಡುತ್ತಿದ್ದೇನೆ."),
     "date_changed": ("Okay, {title} is now due {due}.", "ठीक है, {title} अब {due} तक है।", "ಸರಿ, {title} ಈಗ {due} ಒಳಗೆ."),
+    "review_unsure": ("Please check this one well. Some of it may be something you never told me.", "इसे ध्यान से देखिए। इसमें शायद कुछ ऐसा है जो आपने मुझे नहीं बताया।",
+                      "ಇದನ್ನು ಸರಿಯಾಗಿ ನೋಡಿ. ನೀವು ಹೇಳದ ವಿಷಯ ಇದರಲ್ಲಿ ಇರಬಹುದು."),
     "review": ("Do you want to change anything, or shall I send it?",
                "कुछ बदलना है, या भेज दूँ?", "ಏನಾದರೂ ಬದಲಿಸಬೇಕೇ, ಅಥವಾ ಕಳುಹಿಸಲೇ?"),
     "ask_send": ("Send this email to {to}?", "यह ईमेल {to} को भेजूँ?", "ಈ ಇಮೇಲ್ {to} ಅವರಿಗೆ ಕಳುಹಿಸಲೇ?"),
@@ -758,14 +837,14 @@ PHRASES = {
     "phone_missed": ("You didn't pick up, {name}. I'm here when you're ready.", "आपने phone नहीं उठाया, {name}। जब मन हो, मैं यहीं हूँ।",
                      "ನೀವು ಫೋನ್ ತೆಗೆಯಲಿಲ್ಲ, {name}. ನೀವು ಸಿದ್ಧವಾದಾಗ ನಾನು ಇಲ್ಲೇ ಇರುತ್ತೇನೆ."),
     "no_phone": ("I can't call your phone right now.", "अभी आपके phone पर call नहीं कर सकती।", "ಈಗ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ."),
-    "phone_busy": ("Baxi can't call your phone right now.", "अभी आपके phone पर call नहीं कर सकती।", "ಈಗ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ."),
+    "phone_busy": ("I can't call your phone right now.", "अभी आपके phone पर call नहीं कर सकती।", "ಈಗ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ."),
     "phone_no_number": ("I can't call, because I don't have your phone number. Please add it to my settings on the Pi, starting with plus 91.",
                         "call नहीं कर सकती, मेरे पास आपका phone number नहीं है। Pi की settings में +91 के साथ जोड़ दीजिए।",
                         "ಕರೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ, ನಿಮ್ಮ ಫೋನ್ ನಂಬರ್ ನನ್ನ ಬಳಿ ಇಲ್ಲ. Pi settings ನಲ್ಲಿ +91 ಜೊತೆ ಸೇರಿಸಿ."),
     "phone_stopped": ("You asked Baxi to stop calling today.", "आपने आज call न करने को कहा था।", "ಇವತ್ತು ಕರೆ ಮಾಡಬೇಡ ಎಂದು ನೀವು ಹೇಳಿದ್ದಿರಿ."),
     "phone_max": ("Baxi has called your phone {n} times today. That's the most it will.", "आज {n} बार call कर चुकी हूँ। इससे ज़्यादा नहीं करूँगी।",
                   "ಇವತ್ತು {n} ಬಾರಿ ಕರೆ ಮಾಡಿದ್ದೇನೆ. ಇದಕ್ಕಿಂತ ಹೆಚ್ಚು ಮಾಡಲ್ಲ."),
-    "phone_soon": ("Baxi called you a moment ago. Try again in two minutes.", "अभी-अभी call किया था। दो मिनट बाद फिर कहिए।", "ಈಗಷ್ಟೇ ಕರೆ ಮಾಡಿದ್ದೆ. ಎರಡು ನಿಮಿಷ ಬಿಟ್ಟು ಹೇಳಿ."),
+    "phone_soon": ("I called you a moment ago. Try again in two minutes.", "अभी-अभी call किया था। दो मिनट बाद फिर कहिए।", "ಈಗಷ್ಟೇ ಕರೆ ಮಾಡಿದ್ದೆ. ಎರಡು ನಿಮಿಷ ಬಿಟ್ಟು ಹೇಳಿ."),
     "phone_chat_limit": ("A call could cost ₹{cost}, which is more than what's left of this chat's ₹{limit} limit. Press New chat and ask again.",
                          "एक call में ₹{cost} तक लग सकते हैं, जो इस बातचीत की ₹{limit} की सीमा से ज़्यादा है। New chat दबाकर फिर कहिए।",
                          "ಒಂದು ಕರೆಗೆ ₹{cost} ವರೆಗೆ ಆಗಬಹುದು, ಅದು ಈ ಮಾತುಕತೆಯ ₹{limit} ಮಿತಿಗಿಂತ ಹೆಚ್ಚು. New chat ಒತ್ತಿ ಮತ್ತೆ ಹೇಳಿ."),
@@ -775,6 +854,14 @@ PHRASES = {
                     "{length}, ಈಗಿನಿಂದ. ಸಮಯ ಮುಗಿದಾಗ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ."),
     "phone_timer_hi": ("Hi {name}, it's Baxi. Time's up! That was {length}, as you asked. Let's head back to the screen!", "नमस्ते {name}, मैं बैक्सी। आपके {length} पूरे हो गए। चलिए, screen पर वापस चलते हैं!",
                        "ಹಾಯ್ {name}, ನಾನು ಬ್ಯಾಕ್ಸಿ. ನೀವು ಹೇಳಿದ {length} ಮುಗಿಯಿತು. ಸ್ಕ್ರೀನ್‌ಗೆ ಹಿಂತಿರುಗೋಣ!"),
+    "phone_about_hi": ("Hi {name}, it's Baxi. You asked me to remind you about {about}. Let's head back to the screen when you're ready!",
+                       "नमस्ते {name}, मैं बैक्सी। आपने याद दिलाने को कहा था: {about}। जब तैयार हों, screen पर वापस चलते हैं!",
+                       "ಹಾಯ್ {name}, ನಾನು ಬ್ಯಾಕ್ಸಿ. ನೆನಪಿಸಲು ಹೇಳಿದ್ದಿರಿ: {about}. ಸಿದ್ಧವಾದಾಗ ಸ್ಕ್ರೀನ್‌ಗೆ ಹಿಂತಿರುಗೋಣ!"),
+    "call_off": ("Okay, I won't call you.", "ठीक है, call नहीं करूँगी।", "ಸರಿ, ಕರೆ ಮಾಡಲ್ಲ."),
+    "call_planned": ("Yes, I'll ring your phone in {length}.", "हाँ, {length} में आपके phone पर call करूँगी।", "ಹೌದು, {length} ನಲ್ಲಿ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ."),
+    "call_not_planned": ("No, there's no call planned.", "नहीं, अभी कोई call तय नहीं है।", "ಇಲ್ಲ, ಯಾವ ಕರೆಯೂ ನಿಗದಿಯಾಗಿಲ್ಲ."),
+    "phone_can": ("I can call you. Just say: call my cell phone in one minute.", "मैं call कर सकती हूँ। बस कहिए: एक मिनट में मेरे phone पर call करो।",
+                  "ನಾನು ಕರೆ ಮಾಡಬಲ್ಲೆ. ಒಂದು ನಿಮಿಷದಲ್ಲಿ ನನ್ನ ಫೋನ್‌ಗೆ call ಮಾಡು ಎಂದು ಹೇಳಿ."),
     "phone_did": ("Yes, I rang your phone a little while ago.", "हाँ, थोड़ी देर पहले आपके phone पर call किया था।", "ಹೌದು, ಸ್ವಲ್ಪ ಹೊತ್ತಿನ ಹಿಂದೆ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಿದ್ದೆ."),
     "phone_didnt": ("No, I haven't rung your phone.", "नहीं, मैंने आपके phone पर call नहीं किया।", "ಇಲ್ಲ, ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಿಲ್ಲ."),
     "ringing": ("I'm calling you about {title}.", "{title} के लिए आपको call कर रही हूँ।", "{title} ಬಗ್ಗೆ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಿದ್ದೇನೆ."),
@@ -807,9 +894,9 @@ PHRASES = {
              "कोई बात नहीं, शुरुआत हो गई। {minutes} मिनट और?",
              "ಪರವಾಗಿಲ್ಲ, ಶುರು ಮಾಡಿದಿರಿ. ಇನ್ನೂ {minutes} ನಿಮಿಷ?"),
     "timer_on": ("{length}, starting now. I'll tell you here when it's over.", "{length}, अभी से। समय पूरा होते ही मैं यहीं से बुलाऊँगी।",
-                 "{length}, ಈಗಿನಿಂದ. ಸಮಯ ಮುಗಿದಾಗ ನಾನು ಕರೆಯುತ್ತೇನೆ."),
+                 "{length}, ಈಗಿನಿಂದ. ಸಮಯ ಮುಗಿದಾಗ ಇಲ್ಲಿಂದಲೇ ಹೇಳುತ್ತೇನೆ."),
     "timer_rest": ("Yes, go! You've earned it. {length}, starting now. I'll call out from here when it's over.", "हाँ, ज़रूर जाइए! {length}, अभी से। समय पूरा होते ही मैं यहीं से बुलाऊँगी।",
-                   "ಖಂಡಿತ, ಹೋಗಿ ಬನ್ನಿ! {length}, ಈಗಿನಿಂದ. ಸಮಯ ಮುಗಿದಾಗ ನಾನು ಕರೆಯುತ್ತೇನೆ."),
+                   "ಖಂಡಿತ, ಹೋಗಿ ಬನ್ನಿ! {length}, ಈಗಿನಿಂದ. ಸಮಯ ಮುಗಿದಾಗ ಇಲ್ಲಿಂದಲೇ ಕರೆಯುತ್ತೇನೆ."),
     "timer_more": ("Okay, {length} left now.", "ठीक है, अब {length} बाकी हैं।", "ಸರಿ, ಈಗ {length} ಬಾಕಿ."),
     "timer_left": ("{length} left.", "{length} बाकी हैं।", "{length} ಬಾಕಿ."),
     "timer_none": ("No timer is running right now.", "अभी कोई टाइमर नहीं चल रहा।", "ಈಗ ಯಾವ ಟೈಮರ್ ಕೂಡ ಓಡುತ್ತಿಲ್ಲ."),

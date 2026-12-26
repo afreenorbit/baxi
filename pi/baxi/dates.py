@@ -24,12 +24,23 @@ _SPOKEN_DAY = re.compile(r"\b(?:(twenty[ -](?:%s)|thirty[ -]first)|(?<=the )(%s)
     "|".join(_ORDINALS[:9]), "|".join(_ORDINALS[3:] + ["twentieth", "thirtieth"])))
 
 
+_HOURS = {w: i for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+_MINUTES = {"fifteen": 15, "thirty": 30, "forty five": 45, "forty-five": 45}
+_SPOKEN_HOUR = re.compile(r"\b(?:(half|quarter) past )?(%s)(?: (%s))?(?=\s*(?:a\.?\s?m\b|p\.?\s?m\b|o'?\s?clock))" % ("|".join(_HOURS), "|".join(_MINUTES)))
+
+
+def _hour(m):
+    """Speech to text also writes "five p.m." and "half past six pm"."""
+    minute = {"half": 30, "quarter": 15}.get(m[1]) or _MINUTES.get(m[3], 0)
+    return f"{_HOURS[m[2]]}:{minute:02d}" if minute else str(_HOURS[m[2]])
+
+
 def _figures(text):
     """Speech to text sometimes writes "the twenty-ninth"."""
     def number(m):
         n = _SPOKEN[(m[1] or m[2]).replace("-", " ")]
         return f"{n}{'th' if 10 < n < 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
-    return _SPOKEN_DAY.sub(number, text)
+    return _SPOKEN_HOUR.sub(_hour, _SPOKEN_DAY.sub(number, text))
 
 
 def _clean(text):

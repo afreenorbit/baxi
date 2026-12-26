@@ -45,6 +45,7 @@ _LONGEST = 12 * 3600
 
 
 def _words(text):
+    text = re.sub(r"(?<!\d)(\d) (\d)(?= *(?:sec|min|hr|hour|सेक|मिन|ನಿಮಿ|ಸೆಕೆ))", r"\1\2", text or "", flags=re.I)      # "1 5 minutes"
     text = re.sub(r"(\d)(?=(?:sec|min|hr|hour)[a-z]*\b)", r"\1 ", text or "", flags=re.I)      # "1min"
     return re.sub(r"[^\w\u0900-\u097f\u0c80-\u0cff.]+", " ", re.sub("['\u2019\u200c\u200d]", "", dates._clean(text)).replace("-", " ")).replace(". ", " ").strip(" .").split()
 
@@ -146,7 +147,7 @@ def read(text, running=False, asked=False, working=False, phone=False):
         for t in parts:                                    # "call my phone in the next thirty seconds"
             for a, b, seconds in lengths(t):
                 if any(w in ("in", "after", "within", "next") for w in t[max(0, a - 3):a]) or t[b:b + 1] in (["later"], ["baad"], ["बाद"], ["ನಂತರ"]):
-                    return {"do": "start", "seconds": seconds, "rest": False, "sure": True}
+                    return {"do": "start", "seconds": _changed([], parts) or seconds, "rest": False, "sure": True}
     if not every or dates.names_a_day(text) or dates.find_times(text):
         return None                                        # "a walk tomorrow at 5 for 30 minutes" belongs on the calendar
     for t in parts:

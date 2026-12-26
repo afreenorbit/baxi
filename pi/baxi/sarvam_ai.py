@@ -98,6 +98,14 @@ def hint_words(terms):
     return list(out.values())[:50]
 
 
+def echoes(text, hints):
+    """True if Saaras seems to have written down the hints instead of the speech: "Project, DBMS, SQL, OS, viva" from someone who said none of them."""
+    plain = lambda t: "".join(c for c in str(t or "").casefold() if c.isalnum())
+    known = {plain(h) for h in hints} - {""}
+    pieces = [plain(p) for p in re.split(r"[,.;\n]", text or "")]
+    return sum(p in known or any(len(h) > 3 and p.startswith(h) and len(p) < len(h) * 4 for h in known) for p in pieces if p) >= 3
+
+
 def split_pdf(data):
     """(pieces Document AI accepts, pages in the file or None if unknown)."""
     try:
@@ -220,6 +228,8 @@ class SarvamAI:
                 print("Sarvam refused", e, "- trying without the hint words")
                 r = ask()                                  # the hints only help; hearing them matters more
                 self.bad_hints = hints                     # that was the reason, so don't send these again
+            if hints != self.bad_hints and echoes(r.transcript, hints):
+                r = ask()                                  # unclear speech came back as Baxi's own list of hint words: listen again without them
             words.append((r.transcript or "").strip())
             if getattr(r, "language_code", None):
                 langs.add(r.language_code)

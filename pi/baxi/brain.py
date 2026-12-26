@@ -37,6 +37,7 @@ DIARY = re.compile(r"\{\s*(water|mood|journal)\s*(?::\s*([^}]*))?\}", re.I)
 DOCUMENT_CHARS = 60_000            # how much of a document the AI reads at once
 PASSAGE, PASSAGES = 1500, 24       # a longer one is cut into passages of this many letters, and the AI reads the best few
 WHOLE = re.compile(r"\b(summar\w*|saransh|overview|sum it up)\b|सारांश|ಸಾರಾಂಶ", re.I)       # about all of it, so there is no best part
+POLITE = re.compile(r"\W*(dear|hello|hi|respected|thank|thanks|regards|yours|sincerely|warm|best|kind|i hope|hope|नमस्ते|आदरणीय|प्रिय|धन्यवाद|ನಮಸ್ಕಾರ|ಧನ್ಯವಾದ|ಆತ್ಮೀಯ)", re.I)      # says nothing by itself
 NOT_SAID = 0.85                    # how sure Prism must be that a sentence was never said
 
 
@@ -554,8 +555,10 @@ class Brain:
         kept = [x for x in sentences(mail["body"]) if x not in unsaid and not invented(x, source)]
         body = re.sub(r"[ \t]*(\n+)[ \t]*", r"\1", " ".join(kept)).strip()
         if len(body.split()) < 12:
-            if honest:                                     # only Prism doubted it, and the person still hears it all before a yes
-                return mail
+            if honest and any(len(x.split()) >= 4 and not POLITE.match(x) for x in kept):
+                return {**mail, "body": body}              # short, but what they asked for is still there, without the made-up part
+            if honest:                                     # Prism doubted all of it: read it out with a warning, never silently
+                return {**mail, "unsure": True}
             raise AIError("email: made-up details")
         return {**mail, "body": body}
 

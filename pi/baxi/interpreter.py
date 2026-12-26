@@ -68,9 +68,20 @@ def _figures(text):
     return sorted(str(int(n)) for n in _FIGURES.findall("".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)))
 
 
+_ENGLISH = frozenset("the a an my me you your i im to is it in after for not dont what can and of on that this want need have with from at please will was are we do did "
+                     "right now just give".split())
+
+
+def is_english(text):
+    """A whole English sentence, not a language that borrows some English words."""
+    t = tokens(text)
+    return len(t) >= 3 and all(w.isascii() for w in t) and sum(w in _ENGLISH for w in t) >= max(2, len(t) * .25)
+
+
 class Interpreter:
     def __init__(self, ai, people):
         self.ai, self.people = ai, people
+        self.english = set()                               # people whose last words were plain English, though they chose another language
 
     def of(self, person):
         """The extra language this person speaks, or ""."""
@@ -95,6 +106,10 @@ class Interpreter:
 
     def hears(self, person, text, lang):
         """(words for Baxi's rules, language, their own fixed answer). The last is None when nothing was translated."""
+        self.english.discard(person)
+        if self.of(person) and is_english(text):           # translating English "from Telugu" only spoils it. Answer in English, this once
+            self.english.add(person)
+            return text, EN if lang in EXTRA else lang, None
         mine = self._spoken(person, text, lang)
         if not mine or not self.ai.spends_money:
             return text, lang, None
@@ -106,7 +121,7 @@ class Interpreter:
     def says(self, line, person):
         """The same line in their language. An email draft stays exactly as it will be sent, and a figure must never change."""
         lang = self.of(person)
-        if not lang or line.lang != EN or not tokens(line.text):
+        if not lang or person in self.english or line.lang != EN or not tokens(line.text):
             return line
         before, exact, after = line.text.partition(line.exact) if line.exact else ("", "", line.text)
         parts = [self.ai.translate(p.strip(), lang) if tokens(p) else p for p in (before, after)]

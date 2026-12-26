@@ -211,3 +211,116 @@ def test_vectors_request(tmp_path, monkeypatch):
 def test_practice_mode_works_without_them(robot):
     ai = PracticeAI(lambda: DAY)
     assert ai.dictate(tone()) == ("", None) and not hasattr(ai, "decide") and not hasattr(ai, "vectors")
+
+
+# ---- notes in the middle of a real conversation ----
+@pytest.mark.parametrize("text", ["Take a note, okay?", "So take a note", "Yeah, take a note", "Can you write down something for me?", "Baxi, take a note na"])
+def test_asking_for_a_note_the_way_people_talk(text):
+    assert words.wants_note(text)
+
+
+@pytest.fixture
+def busy(robot):
+    robot.sit("Afreen")
+    robot.say("I have to finish the DBMS assignment by Friday")
+    robot.work()
+    robot.a._idle()
+    robot.said()
+    return robot
+
+
+def test_a_note_comes_before_an_offered_task(busy):
+    assert "Shall we" in busy.say("let's start")
+    assert "Go ahead" in busy.say("Take a note") and busy.a.taking_note()
+    assert "It's in your notes" in busy.say("Ask Rao about the lab.") and notes(busy) == ["Ask Rao about the lab."]
+    assert busy.a.mode == "idle"
+
+
+def test_a_session_goes_on_after_a_note(busy):
+    busy.say("let's start")
+    busy.say("yes")
+    ends = busy.a.ctx["ends"]
+    busy.say("take a note")
+    busy.say("Look up B-trees later.")
+    assert busy.a.mode == "working" and busy.a.ctx["ends"] == ends and busy.screen()["kind"] == "countdown" and notes(busy) == ["Look up B-trees later."]
+
+
+@pytest.mark.parametrize("ending", ["someone comes", "nothing is said"])
+def test_a_session_survives_a_note_that_never_came(busy, ending):
+    busy.say("let's start")
+    busy.say("yes")
+    busy.a.ctx["ends"] += 900
+    busy.say("take a note")
+    if ending == "someone comes":
+        busy.sit("Afreen", "Akshay")
+    else:
+        busy.sit("Afreen", seconds=250)
+    assert busy.a.mode == "working" and not busy.a.taking_note() and notes(busy) == []
+
+
+def test_a_viva_goes_on_after_a_note(robot):
+    robot.sit("Afreen")
+    questions = [{"q": f"Question about {x}?", "a": x, "topic": x} for x in ("soil", "rain", "sun")]
+    robot.a._set("viva", 240, lang="en-IN", questions=questions, marks=[])
+    robot.a._viva_ask()
+    robot.say("take a note")
+    reply = robot.say("Read about soil again.")
+    assert "It's in your notes" in reply and "Question about soil?" in reply and robot.a.mode == "viva" and robot.a.ctx["marks"] == []
+
+
+def test_a_note_never_answers_a_question_about_sending_or_booking(robot):
+    robot.sit("Afreen")
+    robot.a._set("confirm_add", 60, lang="en-IN", title="x", start=robot.a.now(), minutes=30)
+    assert "haven't changed your calendar" in robot.say("Yes, take a note") and robot.a.taking_note() and robot.calendar.added == []
+
+
+@pytest.mark.parametrize("said, does", [("Never mind, start a timer for 2 minutes", "2 minutes, starting now"), ("Forget it. Never mind.", "haven't kept"), ("रहने दो, कुछ नहीं", "")])
+def test_never_mind_is_not_a_note_and_the_rest_is_done(robot, said, does):
+    robot.sit("Afreen")
+    robot.say("take a note")
+    assert does in robot.say(said) and notes(robot) == []
+
+
+@pytest.mark.parametrize("said", ["Never mind the rain, we play on Sunday.", "Leave it to Asha, she has the keys.", "Cancel the gym on Friday."])
+def test_a_note_that_only_sounds_like_never_mind(robot, said):
+    robot.sit("Afreen")
+    robot.say("take a note")
+    robot.say(said)
+    assert notes(robot) == [said]
+
+
+def test_the_microphone_waits_two_minutes_for_a_note_and_one_for_talk(robot):
+    import pi_audio
+    robot.sit("Afreen")
+    web = robot.app.test_client()
+    assert web.get("/mic").json["longest"] is None
+    robot.say("take a note")
+    longest = web.get("/mic").json["longest"]
+    assert 110 < longest < 120                             # /pi_talk takes 120 seconds at most
+
+    def heard(limit, seconds):
+        n = int(16000 * .06)
+        loud, quiet = (np.sin(np.arange(n) * .08) * 3000).astype(np.int16).tobytes(), b"\1\0" * n
+        turns = pi_audio.Turns(5, limit)
+        for piece in [quiet] * 16 + [loud] * int(seconds / .06) + [quiet] * 150:
+            if wav := turns.add(piece, "hearing" if turns.hearing else "open"):
+                return (len(wav) - 44) / 32000
+    assert 90 <= heard(longest, 90) < 93 and heard(longest, 200) < 120 and heard(pi_audio.USUAL, 90) < 61
+
+
+# ---- a short email ----
+def test_a_made_up_excuse_never_stays_in_a_short_email():
+    short = f"Dear Prof. Rao,\nCould you share the internship details? {LIE}\nThank you,\nAfreen"
+    assert LIE not in write(Checked(LIE, short, short)) and "Could you share the internship details?" in write(Checked(LIE, short, short))
+
+
+def test_if_prism_doubts_all_of_it_the_person_is_warned(robot):
+    mail = Brain(Checked("", GOOD, GOOD), lambda: DAY).email(TASK, "Afreen", "en-IN")
+    assert mail["unsure"] and mail["body"] == GOOD
+    assert "unsure" not in Brain(Checked("nothing at all", GOOD), lambda: DAY).email(TASK, "Afreen", "en-IN")
+    robot.sit("Afreen")
+    task = robot.store.add_task("Afreen", "email to Rao", "email", recipient="Rao")
+    robot.store.update(task, prep="ready", draft=mail)
+    assert "check this one well" in robot.a._review(robot.store.task(task), "en-IN").text
+    robot.store.update(task, draft={k: v for k, v in mail.items() if k != "unsure"})
+    assert "check this one well" not in robot.a._review(robot.store.task(task), "en-IN").text
