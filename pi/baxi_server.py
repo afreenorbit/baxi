@@ -2,7 +2,7 @@
 """Baxi's main program. Runs on the Raspberry Pi and does all the work except recognising faces.
 
     python baxi_server.py                 free practice mode (no key, no credits, sends nothing)
-    BAXI_AI=sarvam python baxi_server.py  real Sarvam AI (spends credits, up to BAXI_DAILY_RUPEES)
+    BAXI_AI=sarvam python baxi_server.py  real Sarvam AI (spends credits, up to BAXI_CHAT_RUPEES in one conversation)
 
 The Sarvam key is read from ../.env. Settings: baxi.env.example. Web routes: ../docs/API.md.
 """
@@ -29,6 +29,7 @@ from baxi.day import KINDS
 from baxi.display import Display
 from baxi.mailer import Mailer
 from baxi.mic import KEEP, Mic
+from baxi.phone_app import PhoneApp
 from baxi.sarvam_ai import WORD, AIError, SarvamAI
 from baxi.screens import touched
 from baxi.sound import seconds as wav_seconds
@@ -226,6 +227,8 @@ def create_app(settings, assistant, ai, display, robot=None):
         what = request.get_data(as_text=True).strip()
         if what not in ("on", "off", "send"):
             abort(400)
+        if what == "on":
+            assistant.at_the_desk()
         mic.press(what)
         if what == "on":
             show("listening", 10)
@@ -235,6 +238,7 @@ def create_app(settings, assistant, ai, display, robot=None):
     def text():
         show("thinking", 30)
         said = request.get_data(as_text=True).strip()[:2000]
+        assistant.at_the_desk()
         return spoken(assistant.heard(said), said)
 
     @app.post("/notice")
@@ -327,7 +331,7 @@ def create_app(settings, assistant, ai, display, robot=None):
     @app.get("/status")
     def status():
         return jsonify({**assistant.status(), "mic": mic.state() if mic.here() else None, "ai": settings.ai, "sends_email": settings.send_email,
-                        "spent_today": round(assistant.store.spent(assistant.today().isoformat()), 2)})
+                        "spent_chat": round(assistant.store.chat_spent, 2), "spent_today": round(assistant.store.spent(assistant.today().isoformat()), 2)})
 
     @app.get("/screen.png")
     def screen():
@@ -439,6 +443,18 @@ def main():
     logging.getLogger("werkzeug").setLevel(logging.WARNING)      # not a line for every picture and question
     connected = [name for name in assistant.people if getattr(assistant.calendars, "token", lambda _: "")(name)]
     print("Google Calendar:", ", ".join(connected) or "nobody has signed in yet (docs/GOOGLE_CALENDAR.md)")
+    assistant.chat_app = PhoneApp.from_env(assistant.store)
+    if assistant.chat_app:
+        assistant.chat_app.start()
+        print("Phone app: on. Chats are saved for each person's own login.")
+    if assistant.caller:
+        print("Calls on the laptop page: on")
+    if assistant.phone:
+        numbers = [name for name in assistant.people if assistant.phone.of(name)]
+        print("Calls to a cell phone:", ", ".join(numbers) or "no usable number yet. Add yours after your name, like BAXI_PHONE_AKSHAY=+919876543210")
+    if settings.ai == "sarvam":
+        print("Spending limit:", f"₹{settings.chat_rupees:g} a conversation" if settings.chat_rupees else "none for a conversation", "|",
+              f"₹{settings.daily_rupees:g} a day" if settings.daily_rupees else "no daily limit")
     print(f"Baxi is ready | AI: {settings.ai} | email: {'REAL' if settings.send_email else 'practice'}")
     host = "0.0.0.0"
     if not settings.key:

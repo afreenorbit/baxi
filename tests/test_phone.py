@@ -29,7 +29,7 @@ class FakePhone:
 @pytest.fixture
 def robot(tmp_path):
     r = Robot(tmp_path)
-    r.settings.daily_rupees = 100
+    r.settings.daily_rupees, r.settings.chat_rupees = 100, 0
     r.phone = r.a.phone = FakePhone()
     r.sit("Afreen")
     r.say("I have to finish the DBMS assignment by Friday")
@@ -253,3 +253,153 @@ def test_every_button_on_the_page_gets_through():
     page = (Path(__file__).resolve().parents[1] / "laptop" / "ui" / "index.html").read_text("utf-8")
     used = set(re.findall(r"/api/([a-z_.]+)", page)) | set(re.findall(r"\bpost\('([a-z_]+)", page))
     assert "phone" in used and used <= GET | POST | {"camera.jpg", "look", "open", "quit"}, used - GET - POST
+
+
+# ---- said at the desk, word for word, and none of it worked then ----
+def lines(robot):
+    out = []
+    while line := robot.a.next_line():
+        out.append(line.text)
+    return " ".join(out)
+
+
+def wait(robot, seconds, here=True):
+    for _ in range(seconds):
+        robot.t += 1
+        robot.a.seen(["Afreen"] if here else [], 0)
+        robot.a.tick()
+        while not robot.a.jobs.empty():
+            robot.a.run_job(robot.a.jobs.get())
+
+
+@pytest.mark.parametrize("said, seconds", [
+    ("Call my cell phone in next thirty seconds.", 30),
+    ("I usually forget things. So, I want you to call my cell phone right now because I'm going right now. Call me back in a minute because I have forget things soon, very easily. "
+     "Give me a call to my cell phone number. Bye.", 60),
+    ("Okay, do one thing. I am going out for about 2 minutes. Start a timer of 2 minutes. Actually, do it for 1 minute. After 1 minute, give me a call, okay? For telling me that you need "
+     "to come back, you have work pending. I am going, I'll be back in 1 minute. Give me a reminder of, reminder call.", 60),
+    ("I am doing great. I want one help from you. I'm going out for 30 seconds, 30 seconds. Give me a call back to my real number, 'cause I'm gonna forget things. "
+     "Start the timer and give me a. call back as soon as the clock hits 000 seconds.", 30),
+    ("Call me in one minute. I'm going out.", 60),
+    ("Start a timer of 2 minutes. Just call me when your time is up.", 120),
+    ("give me a call after 45 seconds", 45),
+])
+@pytest.mark.parametrize("here", [True, False])
+def test_the_phone_rings_when_the_time_is_up(robot, said, seconds, here):
+    assert "ring your cell phone" in robot.say(said) and robot.phone.rang == []
+    wait(robot, seconds - 2, here)
+    assert robot.phone.rang == []
+    wait(robot, 4, here)
+    (person, told), = robot.phone.rang
+    assert person == "Afreen" and "as you asked" in told["hello"] and told["variables"]["place"] == "phone"
+    assert "time's up" not in lines(robot)
+
+
+def test_if_the_phone_cannot_ring_it_says_so_and_calls_out_here(robot):
+    robot.phone.works = False
+    before = robot.store.spent(robot.day)
+    robot.say("call my cell phone in 30 seconds")
+    wait(robot, 33)
+    assert "time's up" in lines(robot) and robot.a.phoned == [] and robot.store.spent(robot.day) == pytest.approx(before)
+
+
+def test_it_says_what_is_in_the_way(robot, monkeypatch):
+    monkeypatch.setattr(robot.phone, "of", lambda person: None)
+    assert "don't have your phone number" in robot.say("Call my cell phone")
+    reply = robot.say("call my cell phone in 1 minute")
+    assert "don't have your phone number" in reply and "tell you here" in reply
+    assert "haven't rung" in robot.say("Did you call my real cell phone number?")
+
+
+def test_it_knows_whether_it_called(robot):
+    assert "haven't rung your phone" in robot.say("Did you call my real cell phone number?")
+    robot.say("call my cell phone")
+    robot.work()
+    robot.a.phoned.clear()
+    assert robot.say("Did you call me?").startswith("Yes, I rang")
+
+
+@pytest.mark.parametrize("said", ["I have to call my phone company", "did you call my phone?", "stop calling my phone", "my phone bill is due"])
+def test_not_a_wish_for_a_call(said):
+    from baxi import words
+    assert not words.by_phone(said)
+
+
+def test_the_question_is_asked_again_clearly_and_the_phone_is_not_forgotten(robot):
+    assert "how many minutes" in robot.say("Start a timer and give me a call on my real number")
+    assert "how long should I wait" in robot.say("What how many minutes? I did not understand.")
+    assert "1 minute, starting now. I'll ring your cell phone" in robot.say("One minute. I'm going out.")
+    wait(robot, 63, here=False)
+    assert len(robot.phone.rang) == 1
+
+
+def test_changing_where_it_calls_while_the_timer_runs(robot):
+    assert "tell you here" in robot.say("start a timer for 2 minutes")
+    assert "ring your cell phone when it's over" in robot.say("call my cell phone when the time is up")
+    assert "not on your phone" in robot.say("no, not on my phone, just here")
+    wait(robot, 123)
+    assert robot.phone.rang == [] and "time's up" in lines(robot)
+
+
+def test_call_me_without_a_known_number_is_said_here_without_fuss(robot, monkeypatch):
+    monkeypatch.setattr(robot.phone, "of", lambda person: None)
+    reply = robot.say("call me in one minute")
+    assert "tell you here" in reply and "phone number" not in reply
+
+
+@pytest.mark.parametrize("said", ["start a timer for 1 minute", "I want to stretch for 1 minute", "start a timer for 1 minute, just tell me here", "remind me in 1 minute"])
+def test_an_ordinary_timer_does_not_spend_money_on_a_call(robot, said):
+    robot.say(said)
+    wait(robot, 63)
+    assert robot.phone.rang == [] and "time's up" in lines(robot)
+
+
+# ---- "I told it to call me in a minute, but it called me in an instant" ----
+@pytest.mark.parametrize("said, seconds", [
+    ("Call me in about a minute on my cell phone.", 60), ("call my cell phone, about 1 minute", 60), ("can you call my cell phone one minute from now?", 60),
+    ("call my cell phone in 1min", 60), ("call my phone in 30sec", 30), ("Give me a call on my real number. In about a minute.", 60),
+    ("Call me in about a minute to my cell phone number.", 60), ("I want a call on my phone. Call my cell phone, 1 minute.", 60), ("call my phone at 10:30", None),
+])
+def test_a_call_with_any_time_in_it_never_rings_at_once(robot, said, seconds):
+    reply = robot.say(said)
+    robot.work()
+    assert robot.phone.rang == [] and "ring your cell phone" in reply, reply
+    if seconds:
+        wait(robot, seconds - 3)
+        assert robot.phone.rang == []
+        wait(robot, 5)
+    assert len(robot.phone.rang) == (1 if seconds else 0)
+
+
+@pytest.mark.parametrize("said", ["call my cell phone later", "call my phone after some time", "call my cell phone in a few hours or something like that", "call my phone tomorrow"])
+def test_an_unclear_time_is_asked_about(robot, said):
+    reply = robot.say(said)
+    robot.work()
+    assert robot.phone.rang == [] and ("how many minutes" in reply or "ring your cell phone" in reply)
+
+
+@pytest.mark.parametrize("said", ["Call my cell phone.", "Call my phone right now!", "I've been working for 2 hours, call my cell phone now"])
+def test_right_now_still_means_now(robot, said):
+    assert "calling your cell phone" in robot.say(said)
+    robot.work()
+    assert len(robot.phone.rang) == 1
+
+
+# ---- "I declined the call, and then it didn't take any voice input" ----
+@pytest.mark.parametrize("how", ["talk", "type"])
+def test_after_declining_the_microphone_opens_again_at_once(robot, how):
+    page, mic = robot.app.test_client(), robot.app.mic
+    robot.say("call my cell phone")
+    robot.work()                                           # ringing. Sarvam won't say for a while that it was declined
+    page.get("/mic")
+    assert robot.a.on_phone() and mic.state() == "off"
+    if how == "talk":
+        assert page.post("/mic", data="on").status_code == 204
+        assert mic.state() == "open"
+    else:
+        assert page.post("/text", data="hello, are you there?").status_code == 200
+    assert not robot.a.on_phone() and mic.on_call() is False
+    robot.phone.result = {"seconds": 0, "said": []}        # now Sarvam knows
+    spent = robot.store.spent(robot.day)
+    wait(robot, 20)
+    assert robot.a.phoned == [] and robot.store.spent(robot.day) < spent and "pick up" not in lines(robot)
