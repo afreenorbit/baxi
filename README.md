@@ -12,6 +12,7 @@ Tell Baxi what you keep putting off. It can draft the email, open a study sessio
 | --- | --- |
 | The project | [Problem and solution](#problem-and-solution) · [New Year resolution](#new-year-resolution) · [Impact](#impact) |
 | Try Baxi | [Website](#use-it-now-on-the-website) · [Android app](#the-phone-app) · [Desk robot](#tap-it-or-just-say-it) · [What to say](#what-to-say) |
+| Screen tours | [Website routes](docs/GALLERY.md#website-routes) · [Mobile website](docs/GALLERY.md#website-on-a-phone) · [Android screens](phone_app/README.md#screen-tour) |
 | Under the hood | [Sarvam AI and Cowork](#made-with-sarvam-ai) · [Supabase](#supabase) · [Architecture](#how-it-works) · [Privacy](#privacy-and-approvals) · [Languages](#languages) |
 | Setup | [Website and server](#website-and-server) · [Android preview and installation](#android-preview-and-installation) · [Laptop](#run-it-on-your-own-computer) · [Robot](#build-the-robot) · [Tests](#tests) |
 | Reference | [Features](#what-it-does) · [Screens](#the-screens) · [Settings](#all-the-settings) · [Folders](#folders) · [Guides](#read-more) |
@@ -75,6 +76,16 @@ These are individual runs. We have yet to measure how often people start or fini
 3. Press **Talk** or type. Try *Start a timer for two minutes*. Use **Show Baxi a page** for a PDF, Word file or photo up to 4 MB. Ask *Take my viva* for an oral quiz.
 4. Open **Chats** to revisit a conversation, **Profile** to change settings, or **Home** to return to the landing page. Keep the Baxi page open during timers and scheduled calls.
 
+Here's how a study session looks in local practice mode. Upload an assignment, answer a question about it, then start a timer. **This week** shows the water and mood entries you logged.
+
+| Choose a study tool | Get feedback on an answer |
+| --- | --- |
+| ![An uploaded assignment with Take my viva and Sum it up](docs/pictures/web/document.png) | ![Practice feedback and a follow-up question about the assignment](docs/pictures/web/feedback.png) |
+| **Start a timer** | **Review the week** |
+| ![Ten-minute timer on the robot face](docs/pictures/web/timer.png) | ![Weekly water, breaks, mood and notes](docs/pictures/web/week.png) |
+
+[Follow a list to completion](docs/GALLERY.md#finishing-the-list) · [Explore the website on a phone](docs/GALLERY.md#website-on-a-phone)
+
 **Calendar access.** New Google Calendar connections are paused pending Google verification. New users get a demo calendar. Existing connections can still be disconnected in Profile. Google sign-in is separate.
 
 **Email and calls.** The website prepares a draft. You choose **Copy** or **Open in my email app** and send it yourself. Phone calls require a signed-in account and a confirmed Indian mobile number. Guests cannot place calls. [Service limits](website/README.md#limits) · [Privacy](https://heybaxi.vercel.app/privacy)
@@ -83,7 +94,11 @@ These are individual runs. We have yet to measure how often people start or fini
 
 The Android companion brings conversations from the **desk robot** to your phone. Open **Baxi** for the latest exchange, **Chats** for earlier conversations and **Profile** to change language or chat saving.
 
-![Sign-in, latest conversation, Chats and Profile with sample data](phone_app/screens.png)
+| Baxi | Chats | Email draft | Profile |
+| --- | --- | --- | --- |
+| ![Latest robot conversation](docs/pictures/app/home.png) | ![Chats by day](docs/pictures/app/chats.png) | ![Review a draft before opening the email app](docs/pictures/app/draft.png) | ![Language and personal settings](docs/pictures/app/profile.png) |
+
+These screens use fictional conversations in the Expo web preview. [See all 12 screens](phone_app/README.md#screen-tour), including [Hindi and Kannada sign-in](phone_app/README.md#sign-in-and-language) and [chat privacy settings](phone_app/README.md#profile).
 
 The app is available to our testers. A public release is planned. Website accounts and Android logins are separate. [Try sample conversations locally](phone_app/README.md#local-preview) or [set up an installed build](phone_app/README.md#using-an-installed-build).
 
