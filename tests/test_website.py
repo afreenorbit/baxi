@@ -1,0 +1,371 @@
+"""The website: everyone gets a Baxi of their own that survives being put to sleep, and nobody can see, call or spend more than they should."""
+import base64
+import json
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import parse_qs, unquote, urlparse
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "website")]
+import one_baxi  # noqa: E402
+from cloud import Lock, PretendCloud  # noqa: E402
+from google_sign_in import EVENTS, LIST, Google  # noqa: E402
+from server import Site, create_site  # noqa: E402
+
+H = {"X-Baxi-Page": "1"}
+SECRET = "a secret only for these tests, long enough"
+VOICE = {n: "x" for n in ("SARVAM_VOICE_KEY", "SARVAM_VOICE_ORG", "SARVAM_VOICE_WORKSPACE", "SARVAM_VOICE_AGENT", "SARVAM_PHONE_CONNECTION", "SARVAM_PHONE_NUMBER")}
+
+
+class FakeGoogle:
+    """Google's own address, answering for whoever `who` is."""
+
+    def __init__(self):
+        self.who, self.scope, self.sent, self.aud = "ann", f"openid email profile {EVENTS} {LIST}", [], "client"
+
+    def post(self, url, data):
+        self.sent.append((url, data))
+        part = base64.urlsafe_b64encode(json.dumps({"aud": self.aud, "iss": "https://accounts.google.com", "sub": self.who, "email": f"{self.who}@example.com", "given_name": self.who.title()}).encode()).decode()
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"id_token": f"a.{part}.c", "refresh_token": "a calendar secret", "scope": self.scope})
+
+
+@pytest.fixture
+def web():
+    made = []
+
+    def start(cloud=None, env=None, calls=False, **more):
+        cloud, there = cloud or PretendCloud(), FakeGoogle()
+        site = Site(env or {}, cloud=cloud, secret=SECRET, google=Google("client", "secret", there), **more)
+        site.calls = calls
+        app = create_site(site, start=False)
+        app.google = there
+        made.append(site)
+        return app
+    yield start
+    for site in made:
+        for me in list(site.homes):
+            site._drop(me)
+        site.workers.shutdown(wait=True)
+
+
+def sign_in(app, who="ann", path="/sign-in", client=None):
+    app.google.who = who
+    c = client or app.test_client()
+    there = parse_qs(urlparse(c.get(path).location).query)
+    c.answer = c.get(f"/google/back?state={there['state'][0]}&code=x")
+    c.asked = there
+    return c
+
+
+def ready(app, who="ann", **more):
+    c = sign_in(app, who)
+    r = c.post("/me", json={"ready": True, **more}, headers=H)
+    assert r.status_code == 200, r.text
+    return c
+
+
+def say(c, text):
+    return unquote(c.post("/api/text", data=text.encode(), headers=H).headers.get("X-Reply", ""))
+
+
+def rest(app, seconds=3.0):
+    """Lets the waiting work finish."""
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        app.site.beat(1)
+        time.sleep(.05)
+        if all(not h.busy and h.assistant.jobs.empty() and not h.assistant.store.next_for_app() and not h.refreshed.get("telling") for h in app.site.homes.values()):
+            return
+
+
+# ---------- signing in ----------
+def test_signing_in_makes_an_account_once(web):
+    app = web()
+    c = sign_in(app)
+    assert c.answer.location == "/start" and c.get("/me").json["name"] == "Ann"
+    c.post("/me", json={"ready": True}, headers=H)
+    again = sign_in(app)
+    assert again.answer.location == "/baxi" and len(app.site.cloud.people) == 1
+
+
+def test_signing_in_asks_google_only_who_you_are(web):
+    c = sign_in(web())
+    assert c.asked["scope"] == ["openid email profile"] and "code_challenge" in c.asked
+
+
+@pytest.mark.parametrize("state", ["wrong", ""])
+def test_a_sign_in_someone_else_began_is_refused(web, state):
+    app = web()
+    c = app.test_client()
+    c.get("/sign-in")
+    assert "problem" in c.get(f"/google/back?state={state}&code=x").location and not app.site.cloud.people
+
+
+def test_a_sign_in_for_another_app_is_refused(web):
+    app = web()
+    app.google.aud = "someone else"
+    assert "problem" in sign_in(app).answer.location
+
+
+def test_a_made_up_cookie_opens_nothing(web):
+    app = web()
+    ready(app)
+    c = app.test_client()
+    for value in ("guess", Lock("another secret that is also quite long").shut({"what": "me", "me": next(iter(app.site.cloud.people))}),
+                  app.site.lock.shut({"what": "trip", "me": next(iter(app.site.cloud.people))})):
+        c.set_cookie("baxi_me", value)
+        assert c.get("/api/status").status_code == 401 and c.get("/baxi").status_code == 302 and c.get("/me").json["signed_in"] is False
+
+
+def test_other_websites_cannot_press_anything(web):
+    c = ready(web())
+    assert c.post("/api/text", data=b"yes").status_code == 403 and c.delete("/me").status_code == 403 and c.post("/me", json={"phone": "9876543210"}).status_code == 403
+
+
+# ---------- their own Baxi ----------
+def test_two_people_never_see_each_other(web):
+    app = web()
+    ann, bob = ready(app), ready(app, "bob")
+    say(ann, "I must finish my secret report by Friday")
+    rest(app)
+    assert "secret report" in str(ann.get("/api/status").json["tasks"])
+    assert bob.get("/api/status").json["tasks"] == [] and bob.get("/my/chats").json == []
+    chat = ann.get("/my/chats").json[0]["id"]
+    assert "secret report" in str(ann.get(f"/my/chats/{chat}").json)
+    assert bob.get(f"/my/chats/{chat}").json == []
+    bob.delete(f"/my/chats/{chat}", headers=H)
+    assert ann.get("/my/chats").json
+
+
+def test_nothing_personal_is_stored_in_the_open(web):
+    app = web()
+    c = ready(app, phone="98765 43210", phone_is_mine=True)
+    say(c, "I must finish my secret report by Friday")
+    rest(app)
+    app.site.everyone_to_sleep()
+    stored = str(vars(app.site.cloud))
+    assert not any(x in stored for x in ("secret report", "9876543210", "ann@example.com", "Ann"))
+
+
+def test_baxi_wakes_up_where_it_was_even_in_another_copy(web):
+    one = web()
+    c = ready(one)
+    say(c, "Add project review to my calendar tomorrow at 5 pm")
+    assert c.get("/api/status").json["yes_no"]
+    one.site.everyone_to_sleep()
+    assert not one.site.homes
+    two = web(one.site.cloud)
+    d = two.test_client()
+    d.set_cookie("baxi_me", c.get_cookie("baxi_me").value)
+    assert d.get("/api/status").json["yes_no"]                         # still the same question
+    assert "Booked" in say(d, "yes")
+    h = next(iter(two.site.homes.values()))
+    assert [e["summary"].lower() for e in h.pretend.saved.values()] == ["project review"]
+
+
+def test_only_one_copy_runs_a_baxi_and_nothing_is_lost(web):
+    one = web()
+    c = ready(one)
+    c.get("/api/status")
+    two = web(one.site.cloud)
+    d = two.test_client()
+    d.set_cookie("baxi_me", c.get_cookie("baxi_me").value)
+    me = next(iter(one.site.homes))
+    with pytest.raises(TimeoutError):
+        two.site.home(me, wait=0)
+    say(c, "I must finish my report by Friday")
+    rest(one)
+    one.site.save(one.site.homes[me])                                  # it notices that the other one asked, saves and lets go
+    assert me not in one.site.homes
+    assert "report" in str(d.get("/api/status").json["tasks"])
+
+
+def test_an_old_copy_never_overwrites_a_newer_one(web):
+    one = web()
+    c = ready(one)
+    c.get("/api/status")
+    me, old = next(iter(one.site.homes.items()))
+    one.site.save(old)
+    one.site.cloud.robots[me]["until"] = 0                             # it was frozen for a while
+    two = web(one.site.cloud)
+    d = two.test_client()
+    d.set_cookie("baxi_me", c.get_cookie("baxi_me").value)
+    say(d, "I must finish my report by Friday")
+    rest(two)
+    two.site.save(two.site.homes[me])
+    one.site.save(old)
+    assert me not in one.site.homes                                    # it found out, and saved nothing
+    two.site.everyone_to_sleep()
+    assert "report" in str(c.get("/api/status").json["tasks"])
+
+
+def test_a_new_name_and_language_keep_the_tasks(web):
+    app = web()
+    c = ready(app)
+    say(c, "I must finish my report by Friday")
+    rest(app)
+    c.post("/me", json={"name": "Meera", "language": "hi-IN"}, headers=H)
+    s = c.get("/api/status").json
+    assert s["person"] == "Meera" and s["language"] == "hi-IN" and "report" in str(s["tasks"])
+
+
+def test_a_language_chosen_on_baxis_page_is_remembered(web):
+    app = web()
+    c = ready(app)
+    assert c.post("/api/language", data="kn-IN", headers=H).status_code == 204
+    app.site.save(next(iter(app.site.homes.values())))
+    assert c.get("/me").json["language"] == "kn-IN"
+
+
+def test_the_live_screen_sends_whole_pictures(web):
+    c = ready(web())
+    first = next(iter(c.get("/live").response))
+    assert int.from_bytes(first[:4], "big") == len(first) - 4 and first[4:12] == b"\x89PNG\r\n\x1a\n"
+
+
+# ---------- settings ----------
+@pytest.mark.parametrize("typed, kept", [("98765 43210", "+919876543210"), ("+91 98765-43210", "+919876543210"), ("098765 43210", "+919876543210"), ("919876543210", "+919876543210"), ("", ""),
+                                         ("+1 202 555 0143", None), ("12345", None), ("+911123456789", None), ("1800 123 456", None)])
+def test_only_indian_mobile_numbers(typed, kept):
+    assert one_baxi.number(typed) == kept
+
+
+def test_a_number_needs_the_box_ticked(web):
+    app = web()
+    c = ready(app)
+    assert c.post("/me", json={"phone": "9876543210"}, headers=H).status_code == 400
+    assert c.post("/me", json={"phone": "9876543210", "phone_is_mine": True}, headers=H).json["phone"] == "+919876543210"
+
+
+@pytest.mark.parametrize("bad", [{"language": "xx"}, {"name": ""}, {"name": "<>"}, [1]])
+def test_strange_settings_are_refused(web, bad):
+    assert ready(web()).post("/me", json=bad, headers=H).status_code == 400
+
+
+def test_the_calendar_is_a_second_step_and_can_be_taken_back(web, monkeypatch):
+    app = web()
+    c = ready(app)
+    monkeypatch.setattr(app.site.google, "calendar", lambda refresh, allowed: one_baxi.PretendCalendar())
+    app.google.scope = "openid email profile"                          # they left the calendar boxes unticked
+    assert "problem=calendar" in sign_in(app, path="/connect-calendar", client=c).answer.location and not c.get("/me").json["calendar"]
+    app.google.scope = f"openid email profile {EVENTS}"
+    assert sign_in(app, path="/connect-calendar", client=c).answer.location == "/start?calendar=on"
+    assert c.asked["access_type"] == ["offline"] and EVENTS in c.asked["scope"][0]
+    assert c.get("/me").json["calendar"] == "ann@example.com" and "a calendar secret" not in c.get("/me").text
+    assert c.get("/api/status").json["web"]["calendar"] is True
+    c.post("/me", json={"calendar": False}, headers=H)
+    assert not c.get("/me").json["calendar"] and app.google.sent[-1][1] == {"token": "a calendar secret"}
+
+
+def test_deleting_the_account_leaves_nothing(web):
+    app = web()
+    c = ready(app)
+    say(c, "I must finish my report by Friday")
+    rest(app)
+    c.delete("/me", headers=H)
+    cloud = app.site.cloud
+    assert not cloud.people and not cloud.robots and not cloud.talks and not cloud.lines and not app.site.homes
+    assert c.get("/api/status").status_code == 401
+
+
+def test_chats_can_be_off(web):
+    app = web()
+    c = ready(app, save_chats=False)
+    say(c, "I must finish my report by Friday")
+    rest(app)
+    assert c.get("/my/chats").json == []
+
+
+# ---------- limits ----------
+class Rings:
+    """Sarvam's phone line, which never really rings here."""
+
+    def __init__(self, monkeypatch, said=()):
+        self.rung = []
+        monkeypatch.setattr(one_baxi.Phone, "ring", lambda me, person, told: self.rung.append(me.mine) or "call")
+        monkeypatch.setattr(one_baxi.Phone, "outcome", lambda me, attempt: {"seconds": 40.0, "said": list(said)})
+
+
+def phone(app, c):
+    r = c.post("/api/phone", headers=H)
+    rest(app)
+    h = next(h for h in app.site.homes.values() if h.assistant.phoned or True)
+    for call in h.assistant.phoned:
+        call["next"] = 0
+    rest(app)
+    return r
+
+
+def test_two_calls_a_day_for_a_person_and_for_a_number(web, monkeypatch):
+    line = Rings(monkeypatch)
+    monkeypatch.setattr("baxi.assistant.PHONE_GAP", 0)
+    app = web(env=VOICE, calls=True)
+    ann = ready(app, phone="9876543210", phone_is_mine=True)
+    assert ann.get("/api/status").json["phone"] is True
+    for _ in range(3):
+        phone(app, ann)
+    assert line.rung == ["+919876543210"] * 2
+    ann.delete("/me", headers=H)                                       # a new account doesn't bring new calls
+    ann = ready(app, phone="9876543210", phone_is_mine=True)
+    phone(app, ann)
+    bob = ready(app, "bob", phone="9876543210", phone_is_mine=True)    # nor does someone else with the same number
+    phone(app, bob)
+    assert len(line.rung) == 2
+
+
+def test_stop_calling_me_blocks_the_number_for_good(web, monkeypatch):
+    line = Rings(monkeypatch, said=["Stop calling me"])
+    monkeypatch.setattr("baxi.assistant.PHONE_GAP", 0)
+    app = web(env=VOICE, calls=True)
+    phone(app, ready(app, phone="9876543210", phone_is_mine=True))
+    phone(app, ready(app, "bob", phone="9876543210", phone_is_mine=True))
+    assert len(line.rung) == 1
+
+
+def test_guests_get_no_calls_no_calendar_and_a_daily_limit(web):
+    app = web(env={**VOICE, "BAXI_GUESTS_EACH": "2"}, calls=True)
+    c = app.test_client()
+    assert c.post("/guest", json={"language": "ta-IN"}, headers=H).json == {"go": "/baxi"}
+    me = c.get("/me").json
+    assert me["guest"] and me["language"] == "ta-IN" and not me["phone_calls"]
+    c.post("/me", json={"phone": "9876543210", "phone_is_mine": True}, headers=H)
+    s = c.get("/api/status").json
+    assert not s["phone"] and not s["calls"] and c.post("/api/phone", headers=H).status_code == 400 and c.get("/connect-calendar").location == "/"
+    assert app.test_client().post("/guest", headers=H).status_code == 200
+    assert app.test_client().post("/guest", headers=H).status_code == 429
+
+
+def test_everyones_spending_counts_together(web):
+    app = web(env={"BAXI_SITE_RUPEES": "10"})
+    other = web(app.site.cloud, env={"BAXI_SITE_RUPEES": "10"})
+    ready(app).get("/api/status")
+    h = next(iter(app.site.homes.values()))
+    day = app.site.today().isoformat()
+    h.assistant.store.add_spend(day, "chat", 6)
+    assert not h.assistant.store.over_limit(day, 3, h.assistant.s)
+    other.site.purse.add(day, 3)
+    other.site.purse.tell(day)
+    app.site.purse.tell(day)
+    assert h.assistant.store.over_limit(day, 3, h.assistant.s) == "limit"
+
+
+def test_the_real_settings_are_needed_online():
+    from server import from_env
+    with pytest.raises(SystemExit):
+        from_env({"VERCEL": "1"})
+    with pytest.raises(SystemExit):
+        Lock("short")
+
+
+def test_every_page_opens(web):
+    app = web()
+    c = ready(app)
+    for path in ("/", "/guide", "/privacy", "/start", "/chats", "/baxi", "/words.json", "/ui/site.css", "/baxi_font.woff2", "/voice_agents.js", "/preview.png?lang=ur-IN&name=Ann"):
+        assert c.get(path).status_code == 200, path
+    page = c.get("/baxi").get_data(as_text=True)
+    assert "window.BAXI_SITE={" in page and "/ui/menu.css" in page
+    assert c.get("/start").headers["X-Frame-Options"] == "DENY"
