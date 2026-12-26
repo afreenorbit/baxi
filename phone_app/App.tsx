@@ -1,0 +1,89 @@
+// Baxi's phone app: sign in, then your chats and your profile. One small file decides which screen is showing.
+import type { Session } from '@supabase/supabase-js';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Chats } from './src/Chats';
+import { supabase, type Chat } from './src/data';
+import { OneChat } from './src/OneChat';
+import { ProfileScreen } from './src/ProfileScreen';
+import { SignIn } from './src/SignIn';
+import { C, Eyes } from './src/ui';
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      <SafeAreaView style={s.app}><Screens /></SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+function Screens() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_, now) => setSession(now));      // also tells us at the start who is signed in
+    return () => data.subscription.unsubscribe();
+  }, []);
+  if (session === undefined) return <View style={s.middle}><Eyes size={1.5} /></View>;
+  // The key throws everything on screen away when someone else signs in.
+  return session ? <Home key={session.user.id} me={session.user.id} email={session.user.email ?? ''} /> : <SignIn />;
+}
+
+function Home({ me, email }: { me: string; email: string }) {
+  const [tab, setTab] = useState<'chats' | 'profile'>('chats');
+  const [chat, setChat] = useState<Chat | null>(null);
+
+  useEffect(() => {                                        // Android's back button
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (chat) { setChat(null); return true; }
+      if (tab === 'profile') { setTab('chats'); return true; }
+      return false;
+    });
+    return () => back.remove();
+  }, [chat, tab]);
+
+  if (chat) {
+    return (
+      <>
+        <View style={s.top}>
+          <Pressable onPress={() => setChat(null)} accessibilityRole="button" accessibilityLabel="Back to chats" style={s.back}>
+            <Text style={s.arrow}>‹</Text>
+          </Pressable>
+          <Text style={s.chatTitle} numberOfLines={1} accessibilityRole="header">{chat.title}</Text>
+        </View>
+        <View style={{ flex: 1 }}><OneChat chat={chat} /></View>
+      </>
+    );
+  }
+  return (
+    <>
+      <View style={[s.top, { paddingHorizontal: 24 }]}>
+        <Text style={s.title} accessibilityRole="header">{tab === 'chats' ? 'Chats' : 'Profile'}</Text>
+        <Eyes size={0.4} />
+      </View>
+      <View style={{ flex: 1 }}>{tab === 'chats' ? <Chats me={me} open={setChat} /> : <ProfileScreen me={me} email={email} />}</View>
+      <View style={s.tabs} accessibilityRole="tablist">
+        {(['chats', 'profile'] as const).map((t) => (
+          <Pressable key={t} onPress={() => setTab(t)} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={s.tab}>
+            <Text style={[s.tabText, tab === t && { color: C.yellow }]}>{t === 'chats' ? 'Chats' : 'Profile'}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
+}
+
+const s = StyleSheet.create({
+  app: { flex: 1, backgroundColor: C.bg },
+  middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', minHeight: 60 },
+  title: { flex: 1, color: C.text, fontSize: 28, fontWeight: '800' },
+  chatTitle: { flex: 1, color: C.text, fontSize: 18, fontWeight: '700', paddingRight: 20 },
+  back: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  arrow: { color: C.yellow, fontSize: 40, lineHeight: 44 },
+  tabs: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.line },
+  tab: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center' },
+  tabText: { color: C.muted, fontSize: 16, fontWeight: '700' },
+});
