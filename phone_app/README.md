@@ -101,6 +101,44 @@ bash ~/baxi2/start_pi.sh
 
 You should see: **Phone app: on.** Talk to Baxi, then open the app. The chat appears within about 15 seconds.
 
+# Making a new version
+
+A change in this folder reaches the phones only after a new build. Each one counts towards Expo's free Android builds, so collect a few changes first.
+
+Build with the **same Expo account** as before. The new app then installs over the old one; with another account, everyone has to remove the old one first.
+
+Run these one at a time, from the `baxi` folder:
+
+```powershell
+git pull
+```
+```powershell
+cd phone_app
+```
+```powershell
+npm install
+```
+```powershell
+notepad src\settings.ts
+```
+
+Check that your real address and key are there, not `YOUR-PROJECT`. The copy on GitHub has only placeholders, and an app built from it can't connect.
+
+```powershell
+npx eas-cli@latest whoami
+```
+
+If it says "Not logged in", run `npx eas-cli@latest login`. Then:
+
+```powershell
+$env:EAS_NO_VCS = "1"
+```
+```powershell
+npx eas-cli@latest build -p android --profile phone
+```
+
+Send the link it shows at the end to everyone. Try it on one phone first.
+
 # If something is wrong
 
 | You see | Do this |
@@ -125,5 +163,5 @@ npm run check
 
 - `npm test` runs the real `setup.sql` in a small PostgreSQL on this computer and checks that nobody can reach anyone else's rows. No account is needed.
 - `node tests/fake_supabase.mjs` starts a stand-in for Supabase with made-up chats.
-- The look is in `src/ui.tsx`. The lettering is Shantell Sans; its open licence is in `assets/fonts`.
+- The look is in `src/ui.tsx`. `robot.png`, `logo.png` and the icons in `assets` are pictures of the drawings in `laptop/ui/index.html`, so change them together. The lettering is Shantell Sans; its open licence is in `assets/fonts`.
 - Baxi's side is [pi/baxi/phone_app.py](../pi/baxi/phone_app.py). The two meet in `baxi_save` and `baxi_profiles` in `setup.sql`.

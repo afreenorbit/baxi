@@ -96,6 +96,10 @@ Tests need no key, robot or internet. To redraw the preview pictures, run this f
 - **New thing Baxi can do from one sentence:** add it to `TOOLS` in `brain.py` and handle it in `Assistant._several`. Anything that sends, books or
   deletes must still ask for a clear yes.
 - **New kind of task:** add it in `brain.understand`, `Assistant.prepare` and `Assistant._offer_line`.
+- **The look:** one style everywhere, from the poster: orange desk, ink outlines, cream paper, Shantell Sans. The laptop page's colours are at the top of
+  `laptop/ui/index.html`, the app's in `phone_app/src/ui.tsx`, and the weekly page's in `wellness.report`. Words on a person's colour are always ink.
+  Look at the page in practice mode afterwards, with Hindi and Kannada too.
+- **Phone app:** run `npm test` and `npm run check` in `phone_app`. Phones change only after a new build ("Making a new version" in its README). Ask the owner first.
 - **New person:** add a photo folder in `face_training/Dataset/`, run the notebook there (it saves the model
   into `laptop/face_models/`), and add the same name to `people.json` on the Pi.
 

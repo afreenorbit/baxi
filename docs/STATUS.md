@@ -61,6 +61,8 @@ Not a measure of accuracy: one person, one quiet session.
 - **The face chooses the calendar:** `run_on_laptop.py --face` with saved photos of two people and pretend calendars. Each event went only to the
   recognised person's calendar.
 - **The page, in a browser:** desktop and phone width.
+- **The poster look:** the laptop page in practice mode, and its timer, viva, call, email and webcam views with made-up data. The phone app's four screens in a
+  browser, with a stand-in for Supabase and made-up chats. The app's Android code also bundles without errors.
 
 - **Calls:** ringing, answering, talking, hanging up and booking after a yes, in the browser, with a stand-in for Sarvam's Voice Agents service.
   Sarvam 105B, the real one, read 34 typed calls (16 English, 9 Hindi, 9 Kannada) and 32 ended as they should. The rules were adjusted on 24 of
@@ -73,6 +75,8 @@ Not a measure of accuracy: one person, one quiet session.
 | "Take a note" with a person's own voice | Dictate only heard Bulbul's voice |
 | A whole call with a real Sarvam Voice Agent | Sarvam accepts the key and gives a call address. Nobody has talked through it yet ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
+| The phone app's poster look on a real phone | Only seen in a browser. The phones keep the old look until a new version is built and installed |
+| The laptop page's sound wave with a real microphone | Only seen with a made-up loudness |
 | The phone app for two people at once | The privacy rules are tested with a stand-in for Supabase. Nobody has yet signed in as a second person and looked |
 | Timers and phone calls in Hindi and Kannada | Automatic tests only |
 | Talking through the page with a real microphone | Sarvam heard recorded voices, and the silence detector passed its tests, but not together with a person |
@@ -102,8 +106,20 @@ In `test_3.jpeg` no face is found at all, because it fills the whole picture: si
 
 ## Next steps, in order
 
-1. Talk to `run_on_laptop.py --real` with a real microphone, in all three languages.
-2. Run practice mode on the Pi with the LCD and sensor, then the laptop programs with a live webcam.
-3. Have fluent speakers check the Hindi and Kannada.
-4. Test one real email, sent to yourself.
-5. Compare avoided tasks started with and without Baxi, with a few friends.
+1. **Build the phone app again and install it on everyone's phone.** This needs the Expo account that owns the project and the real Supabase address and key, so do it
+   on a laptop that has both. Steps: [Making a new version](../phone_app/README.md#making-a-new-version).
+2. On a real phone, check the lettering, the icon, Hindi and Kannada chats, and the back button. Then have a second person sign in and check they see only their own chats.
+3. Copy the new `pi` folder to the Pi ([SETUP_PI.md](SETUP_PI.md)), so the "This week" page gets the new look too.
+4. Talk to `run_on_laptop.py --real` with a real microphone, in all three languages. This spends Sarvam credits.
+5. Run practice mode on the Pi with the LCD and sensor, then the laptop programs with a live webcam.
+6. Have fluent speakers check the Hindi and Kannada.
+7. Test one real email, sent to yourself.
+8. Compare avoided tasks started with and without Baxi, with a few friends.
+
+## Ideas for later
+
+Nothing here is started or promised.
+
+- **Language buttons on the laptop page** (English, हिंदी, ಕನ್ನಡ), as on the poster. The page has no way to change language yet, so they were left out.
+- **Hand lettering for Hindi and Kannada.** Shantell Sans has neither script, so they use the computer's or phone's own font.
+- **More in the phone app:** see "Not in version 1" in [its plan](../phone_app/buildup.md).
