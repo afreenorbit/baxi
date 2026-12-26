@@ -147,6 +147,21 @@ MOVE = [tool("move_event", "Move one event from the list to another day, another
              time={"type": "string", "description": "HH:MM, 24-hour, the new time, or empty to keep its time"})]
 
 
+_ASKS_NUMBER = re.compile(r"\b(how (?:many|much|long|old|far)|when|year|date|margin|score|number|by what)\b", re.I)
+
+
+def same_names(question, said, note):
+    """The AI sometimes "corrects" someone with the very name they gave: "but the Player of the Match was Virat Kohli with 75 not out".
+    True if every name in the correction was in their answer, and it isn't about a number they were asked for."""
+    correct = re.split(r"\bbut\b", note, maxsplit=1, flags=re.I)
+    if len(correct) < 2:
+        return False
+    known, asked = set(words.tokens(said)), set(words.tokens(question))
+    names = {w for m in re.finditer(r"\b[A-Z][\w'-]+", correct[1]) for w in words.tokens(m[0])} - asked
+    numbers = set(re.findall(r"\d+", correct[1])) - asked - known
+    return bool(names) and names <= known and not (numbers and _ASKS_NUMBER.search(question))
+
+
 class Brain:
     def __init__(self, ai, today, session_minutes=10):
         self.ai, self.today, self.session_minutes = ai, today, session_minutes
@@ -202,6 +217,8 @@ class Brain:
         if r.get("intent") not in intents or r.get("kind") not in kinds:
             raise AIError("understand: unexpected answer")
         day, clock = self.when(said, r["deadline"], r.get("time"))
+        r["title"] = r["title"] if words.is_title(r["title"]) else words.title_from(said) if words.has_to(said) else ""
+        r["named"] = bool(clip(r["title"], 40))
         r.update(title=clip(r["title"], 40) or clip(said, 40), recipient=clip(r["recipient"], 60),
                  about=clip(r["about"], 600) or clip(said, 600), deadline=day, time=clock)
         if r["intent"] == "chat" and words.has_to(said) and (r["kind"] != "work" or day):
@@ -241,6 +258,8 @@ class Brain:
             title = short(clip(args.get("title"), 80), 8, 48)
             if not (plain(title) in whole or fits(title, said)):
                 title = short(part, 8, 48) if copied else ""
+            if title and not words.is_title(title):                  # "I was thinking I want to take" is no name for a task
+                title = short(words.title_from(part or said), 8, 48)
             if not title or any((name[4:], title.casefold()) == (x["do"], x["title"].casefold()) for x in out):
                 continue
             day, clock = self.when(part, args.get("date") if has_day else "", args.get("time") if has_time else "")
@@ -413,6 +432,8 @@ class Brain:
                 note = clip(re.sub(r"\s+", " ", text[m.end():]), 400)
                 if made_up_numbers(note, f"{question['q']} {question['a']} {said}"):
                     note = ""
+                if m[1].lower() == "partly" and same_names(question["q"], said, note):
+                    return "right", ""
                 return m[1].lower(), note
         raise AIError("viva: unclear marking")
 
