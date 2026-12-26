@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Baxi",
+    "slug": "baxi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#100f0d",
+    "android": {
+      "package": "in.baxi.companion",
+      "adaptiveIcon": {
+        "backgroundColor": "#100f0d",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "allowBackup": false,
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "de976a19-6275-4c2d-8cb2-2068e34c6664"
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "cli": { "appVersionSource": "remote" },
+  "build": {
+    "phone": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    }
+  }
+}
