@@ -37,4 +37,19 @@ for (const [voice, room, name] of [[0.025, 0.002, "a normal voice"], [0.012, 0.0
   }
   assert(result === "finished" && at > 17.5 && at < 20, `long sentence, ${name}: ${result} ${at}`); console.log("ok long sentence without a pause,", name, at.toFixed(1) + "s");
 }
+// A real fan is never steady, and people touch their keyboard. Before, this went on for a whole minute.
+let seed = 1; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647, bell = () => random() + random() + random() + random() - 2;
+for (const room of [0.002, 0.006]) {
+  const waits = [];
+  for (let n = 0; n < 40; n++) {
+    const w = new SilenceWatch(0); let done = 0;
+    for (let k = 0, now = 0; now < 60000 && !done; k++, now += 60) {
+      const v = now > 1500 && now < 9000 ? 0.08 * (0.35 + 0.65 * Math.abs(Math.sin(k / 3.1))) * (0.6 + 0.4 * Math.sin(k / 27)) : 0;
+      const tap = random() < 0.01 ? 0.03 : 0;
+      if (w.hear(Math.hypot(room * Math.exp(bell() * 0.25) + tap, v), now)) done = now / 1000;
+    }
+    waits.push(done - 9);
+  }
+  assert(Math.min(...waits) > 4 && Math.max(...waits) < 8, `fan ${room}: ${Math.min(...waits)} to ${Math.max(...waits)}`); console.log("ok an unsteady fan", room, Math.max(...waits).toFixed(1) + "s at worst");
+}
 console.log("ALL PASSED");

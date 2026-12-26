@@ -131,10 +131,13 @@ class SilenceWatch:
     """Notices when someone has stopped talking. The same rules as SilenceWatch in laptop/ui/index.html. Loudness is 0 to 1, times are seconds.
 
     The room is the quietest moment of the last 4 seconds until you start, and of the last 15 after that, so your own voice is never taken
-    for the room. Starting takes a clear voice; going on takes much less, because people get softer towards the end of a sentence."""
+    for the room. Starting takes a clear voice; going on takes much less, because people get softer towards the end of a sentence.
+    Going on looks at half a second at a time, without its two loudest moments: a fan is never quite steady, and a key press isn't a voice.
+    Judged moment by moment, a fan sounded like someone who never stops, and Baxi waited a whole minute."""
 
     def __init__(self, now, silence=5.0):
         self.voice_at, self.silence, self.spoke, self.run, self.recent, self.loudest = now, silence, False, 0, deque(), 0.0
+        self.last, self.steady, self.voice = deque(maxlen=8), deque(), 0.0
 
     def hear(self, loudness, now):
         self.recent.append((now, loudness))
@@ -142,10 +145,20 @@ class SilenceWatch:
             self.recent.popleft()
         self.room = min(0.02, max(0.001, min(x for _, x in self.recent)))
         self.loudest = max(self.loudest, loudness)
-        level = max(0.002, self.room * 1.7) if self.spoke else max(0.005, self.room * 2.5)
-        self.run = self.run + 1 if loudness > level else 0
-        if self.run >= (2 if self.spoke else 3):           # a single click or tap is not speech
-            self.spoke, self.voice_at = True, now
+        self.last.append(loudness)
+        smooth = sum(sorted(self.last)[:6]) / min(6, len(self.last))
+        self.steady.append((now, smooth))
+        while now - self.steady[0][0] > (15 if self.spoke else 4):
+            self.steady.popleft()
+        if not self.spoke:
+            self.run = self.run + 1 if loudness > max(0.005, self.room * 2.5) else 0
+            if self.run >= 3:                              # a single click or tap is not speech
+                self.spoke, self.voice_at = True, now
+        else:
+            self.voice = max(self.voice * 0.998, smooth)   # how loud they usually are
+            hum = min(0.02, max(0.001, min(x for _, x in self.steady)))
+            if smooth > max(0.002, hum * 1.7, self.voice * 0.1):
+                self.voice_at = now
         return self.spoke and now - self.voice_at >= self.silence
 
 
