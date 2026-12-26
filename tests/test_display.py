@@ -179,3 +179,17 @@ def test_sarvams_address_is_remembered_and_an_old_one_is_better_than_waiting(mon
     state["works"] = True
     net.getaddrinfo("www.googleapis.com", 443), net.getaddrinfo("www.googleapis.com", 443)
     assert asked.count("www.googleapis.com") == 2          # everything else is left alone
+
+
+def test_letters_run_the_right_way_with_a_font_that_has_them():
+    from baxi import screens
+    assert [s for s, _ in screens.runs("ہیلو Afreen")] == ["latin", "arab"]       # drawn from the left, read from the right
+    assert screens.runs("ᱪᱮᱫ?") == [["olck", "ᱪᱮᱫ"], ["latin", "?"]]
+    assert [s for s, _ in screens.runs("DBMS ಕೆಲಸ")] == ["latin", "knda"]
+
+
+def test_yes_and_no_stay_inside_their_buttons():
+    from baxi import screens
+    for word in ("வேண்டாம்", "வேண்டாம் வேண்டாம்", "No"):
+        text, size = screens.fit(word, 40, 124, 1)
+        assert screens.width(text[0], size) <= 124

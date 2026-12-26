@@ -17,12 +17,19 @@ from .face import EYE_COLOUR, H, W, draw_face
 from .words import EN, HI, KN, REASONS, label
 
 WHITE, GREY, GREEN, RED, DARK = (245, 245, 245), (165, 165, 165), (40, 170, 90), (200, 60, 55), (48, 48, 52)
-FONTS = {   # first file that exists wins; add your own with BAXI_FONT_LATIN / _DEVA / _KNDA
+NOTO, WINDOWS = "/usr/share/fonts/truetype/noto/", "C:/Windows/Fonts/"
+FONTS = {   # first file that exists wins; add your own with BAXI_FONT_LATIN / _DEVA / _KNDA ...
     "latin": ["/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
               "C:/Windows/Fonts/NIRMALAB.TTF", "C:/Windows/Fonts/arialbd.ttf"],
     "deva": ["/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf", "C:/Windows/Fonts/NIRMALAB.TTF"],
     "knda": ["/usr/share/fonts/truetype/noto/NotoSansKannada-Bold.ttf", "C:/Windows/Fonts/NIRMALAB.TTF"],
-}
+} | {name: [f"{NOTO}NotoSans{noto}-Bold.ttf", f"{NOTO}NotoSans{noto}-Regular.ttf", f"{WINDOWS}NIRMALAB.TTF"] for name, noto in (
+    ("beng", "Bengali"), ("guru", "Gurmukhi"), ("gujr", "Gujarati"), ("orya", "Oriya"), ("taml", "Tamil"), ("telu", "Telugu"), ("mlym", "Malayalam"),
+    ("olck", "OlChiki"), ("mtei", "MeeteiMayek"))} | {
+    "arab": [f"{NOTO}NotoNaskhArabic-Bold.ttf", f"{NOTO}NotoSansArabic-Bold.ttf", f"{WINDOWS}arialbd.ttf"]}
+SCRIPTS = (("deva", 0x0900, 0x097f), ("beng", 0x0980, 0x09ff), ("guru", 0x0a00, 0x0a7f), ("gujr", 0x0a80, 0x0aff), ("orya", 0x0b00, 0x0b7f),
+           ("taml", 0x0b80, 0x0bff), ("telu", 0x0c00, 0x0c7f), ("knda", 0x0c80, 0x0cff), ("mlym", 0x0d00, 0x0d7f), ("olck", 0x1c50, 0x1c7f),
+           ("mtei", 0xabc0, 0xabff), ("arab", 0x0600, 0x06ff))
 
 
 @lru_cache(maxsize=None)
@@ -38,11 +45,11 @@ def font(script, size):
 
 
 def script_of(ch):
-    return "deva" if "\u0900" <= ch <= "\u097f" else "knda" if "\u0c80" <= ch <= "\u0cff" else "latin"
+    return "latin" if ch < "\u0600" else next((name for name, a, b in SCRIPTS if a <= ord(ch) <= b), "latin")
 
 
 def can_draw(text):
-    """Hindi and Kannada letters join up. Without Raqm and a proper font they come out broken."""
+    """Indian letters join up. Without Raqm and a proper font they come out broken."""
     scripts = {script_of(c) for c in text} - {"latin"}
     return not scripts or (features.check("raqm") and all(font_path(s) for s in scripts))
 
@@ -55,11 +62,19 @@ def runs(text):
     """'DBMS ಕೆಲಸ' -> [('latin', 'DBMS '), ('knda', 'ಕೆಲಸ')], so each part gets a font that has it."""
     out = []
     for ch in text:
+        if ch in "?!" and out and out[-1][0] in ("olck", "mtei"):           # these two fonts have no question mark
+            out.append(["latin", ch])
+            continue
         s = out[-1][0] if out and (not ch.isalnum() and script_of(ch) == "latin" or ch in "\u200c\u200d") else script_of(ch)
         if out and out[-1][0] == s:
             out[-1][1] += ch
         else:
             out.append([s, ch])
+    if any(s == "arab" for s, _ in out):                   # Urdu and Kashmiri run from right to left, and any English words between them too
+        for i, (s, t) in enumerate(out[:-1]):              # the gap after a word belongs on its left now
+            if s != "arab" and t != t.rstrip():
+                out[i][1], out[i + 1][1] = t.rstrip(), " " + out[i + 1][1]
+        out.reverse()
     return out
 
 
@@ -112,7 +127,7 @@ def activity_icon(d, what, cx, cy, c):
         d.arc((cx + 4, cy - 6, cx + 26, cy + 12), -90, 90, fill=c, width=5)
 
 
-def fit(text, size, max_width, max_lines):
+def fit(text, size, max_width, max_lines, smallest=16):
     """Wraps text, shrinking it until it fits. Cuts with ... only at the smallest size."""
     while True:
         lines, line = [], ""
@@ -126,7 +141,7 @@ def fit(text, size, max_width, max_lines):
         lines.append(line)
         if len(lines) <= max_lines and all(width(x, size) <= max_width for x in lines):
             return lines, size
-        if size <= 16:
+        if size <= smallest:
             lines = lines[:max_lines]
             last = lines[-1]
             while last and width(last + "...", size) > max_width:
@@ -208,7 +223,7 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
             x, y = 6 + (i % 2) * 157, 42 + (i // 2) * 99
             d.rounded_rectangle((x, y, x + 151, y + 93), 14, fill=DARK)
             reason_icon(d, name, x + 75, y + 34, mine)
-            text, size = fit(label(name, lang), 20, 139, 1)
+            text, size = fit(label(name, lang), 20, 143, 1, 12)
             write(d, (x + 75, y + 82), text[0], size)
     elif kind == "call":                   # ringing, or talking with the Sarvam voice agent
         eyes(img, "surprised" if screen["ringing"] else "happy", "idle", openness, look, t, (W / 2, 58), 0.5, mine)
@@ -227,7 +242,8 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
             block(d, when, y + 8 + 34 * i, 26, 1)
         for x, key, colour in ((14, "yes", GREEN), (166, "no", RED)):
             d.rounded_rectangle((x, 156, x + 140, 226), 16, fill=colour)
-            write(d, (x + 70, 206), label(key, lang), 40)
+            word, size = fit(label(key, lang), 40, 124, 1)
+            write(d, (x + 70, 192 + round(size * .35)), word[0], size)
     elif kind == "done":
         eyes(img, "happy", "idle", 1, (0, 0), t, (112, 78), 0.6, mine)
         tick(d, 262, 78, 34)
@@ -296,7 +312,7 @@ def touched(screen, x, y):
 def samples(lang=EN):
     lang = screen_language(lang)
     task = {EN: ("DBMS assignment", "Friday", "Prof. Rao"), HI: ("DBMS असाइनमेंट", "शुक्रवार", "Prof. Rao"),
-            KN: ("DBMS ಅಸೈನ್‌ಮೆಂಟ್", "ಶುಕ್ರವಾರ", "Prof. Rao")}[lang]
+            KN: ("DBMS ಅಸೈನ್‌ಮೆಂಟ್", "ಶುಕ್ರವಾರ", "Prof. Rao")}.get(lang, ("DBMS", "5 PM", "Prof. Rao"))
     from .words import say, say_time
     return {
         "1_greeting": {"kind": "greeting", "name": "Afreen", "title": task[0], "due": task[1]},
@@ -304,7 +320,7 @@ def samples(lang=EN):
         "3_why": {"kind": "why"},
         "4_confirm": {"kind": "confirm", "question": say("ask_send", lang, to=task[2]), "detail": "rao@college.example"},
         "13_book": {"kind": "confirm", "question": label("add_events", lang, n=2),
-                    "times": [say_time(x, dt.date(2030, 1, 7), lang) for x in (dt.datetime(2030, 1, 7, 17), dt.datetime(2030, 1, 9, 9))]},
+                    "times": [say_time(x, dt.date(2030, 1, 7), lang if lang in (HI, KN) else EN) for x in (dt.datetime(2030, 1, 7, 17), dt.datetime(2030, 1, 9, 9))]},
         "5_done": {"kind": "done", "done": 2, "total": 4},
         "6_working": {"kind": "working", "what": "reading"},
         "7_clock": {"kind": "clock", "now": dt.datetime(2030, 1, 7, 16, 25), "title": task[0], "due": task[1]},
@@ -317,8 +333,21 @@ def samples(lang=EN):
         "14_call": {"kind": "call", "ringing": True, "title": task[0]},
         "15_viva": {"kind": "viva", "n": 1, "total": 3, "question": {
             EN: "Why does a B+ tree keep all its records in the leaves?", HI: "B+ tree में सारे records leaves में क्यों होते हैं?",
-            KN: "B+ tree ಯಲ್ಲಿ ಎಲ್ಲಾ records leaves ನಲ್ಲಿ ಏಕೆ ಇರುತ್ತವೆ?"}[lang]},
+            KN: "B+ tree ಯಲ್ಲಿ ಎಲ್ಲಾ records leaves ನಲ್ಲಿ ಏಕೆ ಇರುತ್ತವೆ?"}.get(lang, "B+ tree?")},
     }
+
+
+def every_language():
+    """The same seven screens in every language Baxi speaks, to check the letters."""
+    from .config import LANGUAGES, TRANSLATED
+    picked = ("1_greeting", "3_why", "4_confirm", "9_today", "10_doing", "11_paused", "14_call")
+    codes = [x for x in LANGUAGES + TRANSLATED if screen_language(x) == x]
+    sheet = Image.new("RGB", (len(picked) * 330 + 10, len(codes) * 250 + 10), (90, 90, 90))
+    for row, lang in enumerate(codes):
+        shown = samples(lang)
+        for col, name in enumerate(picked):
+            sheet.paste(render({**shown[name], "lang": lang}, t=1.0), (10 + col * 330, 10 + row * 250))
+    return sheet, codes
 
 
 if __name__ == "__main__":
@@ -341,4 +370,6 @@ if __name__ == "__main__":
             own = {"name": name, "title": title, "due": due} if s["kind"] == "greeting" else {}
             sheet.paste(render({**s, **own, "colour": COLOURS[row]}, t=1.0), (10 + col * 330, 10 + row * 250))
     sheet.save(out / "each_person.png")
-    print("Saved to", out, "| Hindi and Kannada drawing:", "ready" if len(languages) == 3 else "NOT ready, English will be used")
+    sheet, codes = every_language()
+    sheet.resize((sheet.width // 2, sheet.height // 2)).save(out / "every_language.png")
+    print("Saved to", out, f"| {len(codes)} of 23 languages can be drawn here" + ("" if len(codes) == 23 else ". The others will show in English"))

@@ -3,8 +3,10 @@
 Yes and no are matched with fixed word lists, never by the AI, because a wrong "yes"
 could send an email nobody agreed to. Anything unclear is NOT a yes.
 """
+import json
 import re
 import unicodedata
+from pathlib import Path
 
 LANGUAGES = EN, HI, KN = "en-IN", "hi-IN", "kn-IN"
 
@@ -750,6 +752,9 @@ def say_time(when, today, lang, full=False):
 # ----------------------------------------------------------------- phrases ---
 # Hindi and Kannada lines still need a check by a fluent speaker (see docs/STATUS.md).
 PHRASES = {
+    "new_language": ("Okay, let's talk in {language}.", "ठीक है, अब {language} में बात करते हैं।", "ಸರಿ, ಇನ್ನು {language} ಮಾತಾಡೋಣ."),
+    "cant_language": ("I can't speak {language} in practice mode. It needs real Sarvam.", "Practice mode में मैं {language} नहीं बोल सकती। उसके लिए असली Sarvam चाहिए।",
+                      "Practice mode ನಲ್ಲಿ ನಾನು {language} ಮಾತಾಡಲಾರೆ. ಅದಕ್ಕೆ ನಿಜವಾದ Sarvam ಬೇಕು."),
     "welcome_morning": ("Good morning, {name}! It's so good to see you. How are you feeling?", "सुप्रभात {name}! आपको देखकर अच्छा लगा। कैसा लग रहा है?", "ಶುಭೋದಯ {name}! ನಿಮ್ಮನ್ನು ನೋಡಿ ಖುಷಿಯಾಯಿತು. ಹೇಗಿದ್ದೀರಿ?"),
     "welcome_day": ("Hello, {name}! It's good to see you. How's your day going?", "नमस्ते {name}! आपको देखकर अच्छा लगा। दिन कैसा जा रहा है?", "ನಮಸ್ಕಾರ {name}! ನಿಮ್ಮನ್ನು ನೋಡಿ ಖುಷಿಯಾಯಿತು. ದಿನ ಹೇಗೆ ಹೋಗುತ್ತಿದೆ?"),
     "welcome_evening": ("Good evening, {name}! I'm glad you're here. How was your day?", "शुभ संध्या {name}! अच्छा लगा कि आप आए। दिन कैसा रहा?", "ಶುಭ ಸಂಜೆ {name}! ನೀವು ಬಂದಿದ್ದು ಖುಷಿ. ದಿನ ಹೇಗಿತ್ತು?"),
@@ -1070,6 +1075,8 @@ PHRASES = {
     "err_locked": ("That file has a password. Please send one without a password.", "इस फ़ाइल पर password है। बिना password वाली भेजिए।",
                    "ಆ ಫೈಲ್‌ಗೆ password ಇದೆ. password ಇಲ್ಲದ ಫೈಲ್ ಕಳುಹಿಸಿ."),
 }
+_MORE = Path(__file__).with_name("screen_words.json")
+MORE_SCREEN = json.loads(_MORE.read_text("utf-8")) if _MORE.exists() else {}
 SCREEN = {   # short words drawn on the LCD
     "hi": ("Hi {name}", "नमस्ते {name}", "ನಮಸ್ಕಾರ {name}"),
     "due": ("due {due}", "{due} तक", "{due} ಒಳಗೆ"),
@@ -1135,4 +1142,5 @@ def say(key, lang, **values):
 
 
 def label(key, lang, **values):
-    return _fill(SCREEN, key, lang, values)
+    more = MORE_SCREEN.get(lang, {}).get(key)              # translated by Sarvam: translate_screens.py
+    return more.format(**values) if more else _fill(SCREEN, key, lang, values)

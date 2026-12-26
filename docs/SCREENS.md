@@ -42,7 +42,15 @@ buttons, your own words and your name on the laptop page. The page itself always
   person's screen comes after three matching looks, about 2 seconds later. If it was a mistake, the
   first person's screen comes straight back.
 
-**Hindi and Kannada** letters join together, which needs the Raqm library and Noto fonts
+## Every language
+
+![The same seven screens in 23 languages](screens/every_language.png)
+
+Fixed words come from `words.py` (English, Hindi, Kannada) and `pi/baxi/screen_words.json` (the other twenty). Questions are translated when Baxi asks
+them: the screen shows English for about a second, then changes. If a number or time got lost on the way, the English stays. The YES and NO buttons
+always show words Baxi really accepts.
+
+Indian letters join together, and Urdu and Kashmiri run from right to left, which needs the Raqm library and Noto fonts
 ([SETUP_PI.md](SETUP_PI.md)). If either is missing, Baxi draws English instead of broken letters.
 
 **Code:** `pi/baxi/screens.py` draws, `pi/baxi/display.py` animates, `Assistant._show` chooses.

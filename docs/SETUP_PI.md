@@ -72,7 +72,7 @@ python baxi_server.py
 
 You should see `Baxi is ready | AI: practice | email: practice`, and eyes on the LCD.
 
-Check that Hindi and Kannada can be drawn:
+Check that every language can be drawn. It should say `23 of 23`:
 
 ```bash
 python -m baxi.screens /tmp/screens
@@ -105,5 +105,5 @@ It needs `BAXI_KEY` in its environment. Don't run both at once, or they'll take 
 | --- | --- |
 | `LCD not available` | Check the wiring and SPI. The laptop page still shows the screen |
 | `only this computer can connect` | `BAXI_KEY` is empty, or the settings weren't loaded |
-| English on the LCD instead of Hindi or Kannada | Repeat the `apt install` line |
+| English on the LCD instead of your language | Repeat the `apt install` line |
 | `Address already in use` | The older Baxi is still running |
