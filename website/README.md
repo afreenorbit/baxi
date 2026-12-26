@@ -4,6 +4,8 @@
 
 Guests get a temporary workspace. Google sign-in opens a separate personal workspace. New Google Calendar connections are paused pending verification. Use the demo calendar to try planning without changing real events.
 
+[Website routes](../docs/GALLERY.md#website-routes) · [Finish a list](../docs/GALLERY.md#finishing-the-list) · [Upload and quiz](../docs/GALLERY.md#study-from-a-page) · [Mobile screens](../docs/GALLERY.md#website-on-a-phone)
+
 ## Try it on your computer
 
 Use Python 3.11 or newer. From the repository root in PowerShell, create the virtual environment once and install the server dependencies.
