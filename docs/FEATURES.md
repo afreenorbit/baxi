@@ -178,7 +178,7 @@ Press **Clear my 2026 list**, or say it. Baxi asks what you kept putting off, an
 | "Later" twice | It asks what's in the way and makes the task smaller, as with any task |
 
 Nothing is sent or booked without a clear yes. The LCD shows the list too. Only things you said go on it: a title with none of your words is replaced by your own words.
-Until June, the list is still last year's.
+Until June, the list is still last year's. In the phone app and under Chats, the list is a message with ⬜ and ✅, so it needs no new app.
 **Code:** `Brain.put_off`, `Assistant._old_year`, `_year_list`, `_year_next`, `_year_done`.
 
 ## 10. It notices what you're doing

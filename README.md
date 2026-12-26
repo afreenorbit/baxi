@@ -126,6 +126,16 @@ or `day 2030-01-07 09:00` to jump ahead. To check every Sarvam product and langu
 
 The 3D-printed body is optional: [body/PRINT_GUIDE.md](body/PRINT_GUIDE.md)
 
+## Don't carry it into 2027
+
+<img src="website/ui/pictures/16_year.png" width="320" alt="Baxi's screen: Not into 2027, with one of three things ticked off">
+
+Press **Clear my 2026 list**. Baxi asks, *"What did you keep putting off in 2026?"* Say it all at once:
+
+> "Email my professor, renew my passport and book the dentist"
+
+It picks the easiest one and starts it straight away: here, it writes the email. When that's done, it goes on with the next, until nothing on your list is left for 2027.
+
 ## What it does
 
 1. **You dump a task on it.** "I have to email my professor about the internship, I keep avoiding it."
@@ -233,6 +243,7 @@ The page shows each of them working, live. More in [docs/SARVAM.md](docs/SARVAM.
 | Hear your day | "What's on my calendar today?" |
 | Add an event | "Add project review tomorrow at 5 pm", then "yes" |
 | Start | "Let's start", or "start a timer for 10 minutes" |
+| Don't carry it into 2027 | "Clear my 2026 list", then "email my professor, renew my passport and book the dentist" |
 | Write an email | "I keep avoiding that email to the passport office", then "make it shorter" |
 | Put it off | "Later", "I'm tired", "it's too big" |
 | Get a call | "Call my phone in 5 minutes" |

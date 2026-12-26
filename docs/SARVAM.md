@@ -59,6 +59,10 @@ A second agent, "Baxi email writer", is used when you say something like "I have
 - In a chat the draft is a message of its own, so the phone app and the website can show it with **Copy** and **Open in my email app**.
 - Each person gets `BAXI_EMAILS_A_DAY` of these a day (10). Changes don't count. A try that fails doesn't count on the robot; on the website it does. After that, Baxi still
   writes emails without web search, and says so.
+- **It never guesses what an email is about.** "I have to email my professor" has no topic, and the agent made one up ("your upcoming assignment"), even when told not to.
+  So Sarvam Prism first answers one question: did they say what it's about? If not, Baxi asks, and the agent starts after the answer. On 19 examples in English, Hindi and
+  Kannada, Prism let through all 10 with a topic and stopped 7 of the 9 without one. That cost ₹0.02
+- **Several emails at the same moment are fine.** Sarvam answers 409 when two copies of Baxi save the same agent setup, so that answer isn't an error
 - **Both agents run as an "end user" with a new random name each time.** Without that, Sarvam tells an agent the name and email of whoever owns the
   API key, and a visitor could ask for them. `SarvamAgent.run` does this, and a test checks it. Docs: https://docs.sarvam.ai/managed-agents/features/end-users.md
 - In six test runs it took 3 to 5 seconds and about ₹0.01 to ₹0.13 an email, by Baxi's estimate.

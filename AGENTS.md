@@ -64,6 +64,7 @@ once. After changing `INSTRUCTIONS` or `FUNCTIONS`, run a few real tasks in all 
 | `pi/baxi/timer.py` | "Start a timer for 2 minutes", by fixed rules in three languages. Never the AI, which took "start" to mean work |
 | `pi/baxi/voice_agent.py` | Baxi's calls, with a Sarvam Voice Agent. See docs/VOICE_AGENT.md |
 | `pi/baxi/sarvam_ai.py` | Sarvam calls, cost records, daily limit |
+| `tests/test_old_year.py` | The "Don't carry it into 2027" list: `Brain.put_off` sorts it, `Assistant._year_next` goes through it |
 | `pi/baxi/mail_agent.py` | The second Sarvam agent, which writes emails, and how many a day each person gets. It can't send |
 | `pi/baxi/agent.py` | The Sarvam Managed Agent: its instructions, its five functions, and the checks on every answer |
 | `pi/baxi/practice_ai.py` | Free stand-in for Sarvam |
