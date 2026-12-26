@@ -57,7 +57,7 @@ def test_a_document_is_kept_when_only_the_summary_fails(desk, monkeypatch):
 
 
 @pytest.mark.parametrize("kind,words_said", [("locked", "password"), ("offline", "Wi-Fi"), ("credits", "credits"), ("key", "key"),
-                                             ("busy", "busy"), ("limit", "limit")])
+                                             ("busy", "busy"), ("limit", "limit"), ("chat_limit", "New chat")])
 def test_problems_are_named(desk, monkeypatch, kind, words_said):
     def fail(*a, **k):
         raise AIError("x", kind)

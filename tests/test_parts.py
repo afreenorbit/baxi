@@ -695,3 +695,53 @@ def test_env_file_never_overrides(tmp_path, monkeypatch):
     env = {"BAXI_AI": "practice"}
     config.read_env_file(env)
     assert env == {"BAXI_AI": "practice", "SARVAM_API_KEY": "abc"}
+
+
+def test_the_limit_is_for_one_conversation_not_the_day(tmp_path):
+    ai, seen, store = sarvam(tmp_path, {})
+    ai.settings.chat_rupees, ai.settings.daily_rupees = 20, 0
+    day = DAY.isoformat()
+    store.add_spend(day, "chat", 500)                      # other conversations today
+    store.new_conversation()
+    assert ai._call("chat", 1, lambda: "fine") == "fine"
+    store.add_spend(day, "chat", 17.5)
+    with pytest.raises(OverBudget) as e:
+        ai._call("chat", 1, lambda: "too much")
+    assert e.value.kind == "chat_limit" and store.chat_spent <= 20
+    assert ai._call("bulbul", .5, lambda: "said aloud") == "said aloud"      # so it can say why it stopped
+    with pytest.raises(OverBudget):
+        ai._call("bulbul", 1.5, lambda: "over 20")
+    store.new_conversation()
+    assert ai._call("chat", 1, lambda: "fine again") == "fine again"
+
+
+def test_a_daily_limit_still_works_for_whoever_wants_one(tmp_path):
+    ai, _, store = sarvam(tmp_path, {})
+    ai.settings.chat_rupees, ai.settings.daily_rupees = 20, 30
+    store.add_spend(DAY.isoformat(), "chat", 29.5)
+    store.new_conversation()
+    with pytest.raises(OverBudget) as e:
+        ai._call("chat", 1, lambda: "x")
+    assert e.value.kind == "limit"
+
+
+def test_limits_in_the_settings():
+    from baxi.config import load
+    assert (load({}).chat_rupees, load({}).daily_rupees) == (20, 60)
+    s = load({"BAXI_CHAT_RUPEES": "15", "BAXI_DAILY_RUPEES": "50"})
+    assert (s.chat_rupees, s.daily_rupees) == (15, 50)
+
+
+def test_a_new_conversation_begins_when_they_sit_down_or_press_new_chat(tmp_path):
+    from conftest import Robot
+    r = Robot(tmp_path)
+    r.sit("Afreen")
+    r.store.add_spend("2030-01-07", "chat", 9)
+    r.sit("Afreen", seconds=300)
+    assert r.store.chat_spent == 9
+    r.a.new_chat()
+    assert r.store.chat_spent == 0 and r.store.spent("2030-01-07") == 9
+    r.store.add_spend("2030-01-07", "chat", 9)
+    r.leave()
+    r.sit("Afreen")
+    assert r.store.chat_spent == 0

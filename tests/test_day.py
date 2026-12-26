@@ -313,7 +313,7 @@ def test_a_long_break_brings_the_list_back(robot):
     do(robot, "fun", 30)
     assert robot.a.mode == "offered"
     robot.say("later")
-    assert "Milk" not in "".join(do(robot, "fun", 10) for _ in range(53))
+    assert "Milk" not in "".join(do(robot, "fun", 10) for _ in range(115))      # "later" is respected for 20 minutes, whatever they do
     assert "Milk" in "".join(do(robot, "fun", 10) for _ in range(9))
 
 

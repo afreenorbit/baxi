@@ -31,9 +31,9 @@ import random
 import re
 import threading
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from . import calendar_voice, dates, voice_agent, words
+from . import calendar_voice, dates, timer, voice_agent, words
 from . import day as days
 from .agent import MINUTES, Job
 from .config import give_colours
@@ -107,6 +107,11 @@ class Assistant:
         self.sarvam = deque(maxlen=12)                     # (person, time, product, what it did): shown on the laptop page
         self.pages = {}                                    # task -> the page it came from, in memory only, for the agent
         self.running = {}                                  # person -> jobs being done for them now
+        self.timers = {}                                   # person -> their own timer. It goes on when they walk away
+        self.called_back = []                              # calls to repeat for someone who isn't back yet: (person, when, line)
+        self.hush_until = 0.0                              # they said no or later: no offers before this, unless they ask
+        self.just_added = (None, None, -1e9)               # (person, task, when), in case Baxi got them wrong
+        self.chat_app = None                               # keeps chats for the phone app, when it's set up (phone_app.py)
         self.caller = None                                 # the Sarvam Voice Agent, when it's set up (baxi_server.py)
         self.phone = None                                  # rings real phones, when a number is rented (baxi_server.py)
         self.phoned = []                                   # phone calls going on: dicts with who, which call and when to look again
@@ -179,18 +184,21 @@ class Assistant:
                 self.store.log(self.person, "left_session", self.ctx.get("task_id"))
             self.wellness.got_up(self.person, self.sat_since)
             self.history.pop(self.person, None)
+            if self.chat_app:
+                self.chat_app.end(self.person)
             self.outbox.clear()
             self.flash, self.next_up, self.said = (None, 0.0), None, ("", 0.0)
             self.offer_after_day, self.reading_day = False, None
             self.left_at[self.person] = self.clock()
             self.activity.reset()
-            self.board, self.last_offer = [], -1e9
+            self.board, self.last_offer, self.hush_until = [], -1e9, 0.0
             self._idle()
             self.person, self.doubt = None, False
 
     def _arrive(self):
         """You come first. Baxi says hello and asks how you are; what there is to do waits until you've settled in, or ask."""
         self.store.log(self.person, "arrived")
+        self.store.new_conversation()
         now, lang = self.clock(), self.lang()
         self.sat_since, self.idle_since = self.now().timestamp(), now
         self.settled_at = now + self.s.settle
@@ -337,6 +345,7 @@ class Assistant:
             while self.outbox:
                 line = self.outbox.popleft()
                 if self.clock() < line.expires and (not line.private or (line.person == self.person and not self.company)):
+                    self._keep("baxi", line.text)
                     return line
             return None
 
@@ -362,6 +371,9 @@ class Assistant:
             return {"kind": "countdown", "left": c["ends"] - now, "total": c["minutes"] * 60, "lang": c["lang"]}
         if self.screen_until and now > self.screen_until:
             self.screen, self.screen_until = {"kind": "face"}, 0.0
+        mine = self.timers.get(self.person) if self.person else min(self.timers.values(), key=lambda t: t["ends"], default=None)
+        if mine and self.mode == "idle" and self.screen["kind"] == "face":
+            return {"kind": "countdown", "left": max(0, mine["ends"] - now), "total": mine["total"], "lang": mine["lang"]}
         if self.screen["kind"] == "face" and self.person and not self.company and self.busy.get(self.person):
             return {"kind": "working", "what": self.busy[self.person], "lang": self.lang()}
         if self.screen.get("live"):
@@ -392,6 +404,7 @@ class Assistant:
             while self.outbox and now >= self.outbox[0].expires:
                 self.outbox.popleft()                      # nobody was listening: don't let it block new lines
             self._watch_phones(now)
+            self._watch_timers(now)
             if self.person and now - max(self.face_at, self.moved_at) > self.s.away_after:
                 self.store.log(self.person, "left")
                 self._leave()
@@ -431,8 +444,8 @@ class Assistant:
             elif self.mode == "idle" and self.alone() and not self.outbox and not self.reading_day and self.current_screen()["kind"] not in ("done", "today"):
                 info, lang, after = self.pending.get(self.person, (None, None, 0))
                 what, seconds, still = self.activity.now()
-                if what == "meeting" or self.on_phone():
-                    pass                                   # never talk over a meeting
+                if what == "meeting" or self.on_phone() or self.person in self.timers:
+                    pass                                   # never talk over a meeting, or into a break
                 elif self.day_told.get(self.person) != self.today() and self.now().hour >= 5:
                     self._new_day()                        # still here from last night
                 elif info and now >= after:
@@ -445,7 +458,7 @@ class Assistant:
                     self._tell_day()
                 elif self._recap():
                     pass
-                elif self.offer_after_day:
+                elif self.offer_after_day and now >= self.hush_until:
                     self.offer_after_day = False
                     self._offer()
                 elif not self._bring_up(now, what, seconds, still) and self.s.nudges:
@@ -494,6 +507,8 @@ class Assistant:
         """Offers a task, unless they're busy with something. Ten minutes of "fun" is a good moment to ask."""
         if self._missed_time():
             return True
+        if now < self.hush_until:
+            return False
         if what in FOCUS and still < days.STILL and seconds < 50 * 60 and now - self.last_offer < 3600:
             return False
         if what == "fun" and seconds >= 600 and now - self.last_offer >= 600 and self._offer(ignore_gap=True):
@@ -545,9 +560,9 @@ class Assistant:
             return task
         return None
 
-    def _offer(self, only_new=False, ignore_gap=False, lang=None, reply=False, only_quiet=False):
+    def _offer(self, only_new=False, ignore_gap=False, lang=None, reply=False, only_quiet=False, task=None):
         """Brings up ONE task. Returns the Line (or True when announced), or None."""
-        task = self._choose(only_new, ignore_gap, only_quiet)
+        task = task or self._choose(only_new, ignore_gap, only_quiet)
         if not task:
             return None
         quiet = self._is_quiet(task)
@@ -651,6 +666,7 @@ class Assistant:
 
     def _put_off(self, task_id, text, lang, ask=True):
         """They said no or later. The second time, Baxi kindly asks why."""
+        self.hush_until = self.clock() + self.s.offer_gap      # no means no: not the next task either
         if words.says_tomorrow(text):
             tomorrow = (self.now() + dt.timedelta(days=1)).replace(hour=6, minute=0, second=0, microsecond=0)
             self.store.update(task_id, snooze_until=self.clock() + (tomorrow - self.now()).total_seconds())
@@ -692,11 +708,87 @@ class Assistant:
         self._idle()
         return self._line("break_ok", lang, "love", minutes=minutes)
 
+    # ------------------------------------------------------------- a plain timer (timer.py) ---
+    def _timer(self, want, lang):
+        now, mine = self.clock(), self.timers.get(self.person)
+        if want["do"] == "ask":
+            self._set("need_minutes", 60, lang=lang, phone=want.get("phone"), again=0)
+            self._show({"kind": "face"})
+            return self._line("timer_ask", lang, "happy")
+        if want["do"] == "left":
+            ends = mine["ends"] if mine else self.ctx["ends"] if self.mode == "working" and "paused" not in self.ctx else None
+            return self._line("timer_left", lang, length=timer.spoken(max(1, ends - now), lang)) if ends else self._line("timer_none", lang)
+        if want["do"] == "stop":
+            return self._line("stopped" if self.timers.pop(self.person, None) else "timer_none", lang)
+        if want["do"] == "more" and mine:
+            mine["ends"] += want["seconds"]
+            mine["total"] += want["seconds"]
+            return self._line("timer_more", lang, length=timer.spoken(mine["ends"] - now, lang))
+        # Whatever Baxi was asking about, the answer wasn't yes, so say honestly that it wasn't done.
+        by_phone = bool(want.get("phone")) and bool(self.phone) and (want["phone"] == "yes" or bool(self.phone.of(self.person)))
+        problem = self.phone_problem(lang) if by_phone else ""
+        first = "not_sent" if self.mode == "confirm_send" else "not_changed" if self.mode in (
+            "confirm_book", "confirm_slots", "confirm_add", "confirm_events", "confirm_move", "confirm_delete") else ""
+        self._idle()
+        self.called_back = [x for x in self.called_back if x[0] != self.person]
+        length = timer.spoken(want["seconds"], lang)
+        told = self._reminder(length, lang) if by_phone and not problem else None
+        self.timers[self.person] = {"ends": now + want["seconds"], "total": want["seconds"], "lang": lang, "told": told}
+        self.hush_until = now + want["seconds"] + self.s.offer_gap
+        self.store.log(self.person, "timer")
+        line = self._line("timer_phone" if told else "timer_rest" if want["rest"] else "timer_on", lang, "love" if want["rest"] else "happy", length=length)
+        line.text = " ".join(x for x in (say(first, lang) if first else "", problem, line.text) if x)
+        return line
+
+    def _reminder(self, length, lang):
+        """What the phone call says when a timer is over."""
+        return {**self._briefing(), "hello": say("phone_timer_hi", lang, name=self.person, length=length).replace("Baxi", NAME_ALOUD[lang])}
+
+    def _timer_moves(self, text, lang):
+        """While a timer runs: "call my phone when it's over", or "not on my phone, just here". None if it's about something else."""
+        mine = self.timers.get(self.person)
+        if not mine or not self.phone:
+            return None
+        left = timer.spoken(max(1, mine["ends"] - self.clock()), lang)
+        if mine["told"] and words.only_here(text):
+            mine["told"] = None
+            return self._line("timer_to_here", lang, length=left)
+        if not mine["told"] and words.when_over(text) and (words.by_phone(text) or words.calls_me(text)):
+            why = self.phone_problem(lang)
+            if why:
+                line = self._line("timer_left", lang, length=left)
+                line.text = f"{why} {line.text}"
+                return line
+            mine["told"] = self._reminder(timer.spoken(mine["total"], lang), lang)
+            return self._line("timer_to_phone", lang, "happy", length=left)
+        return None
+
+    def _call_out(self, person, line):
+        """At the desk: now, and twice more if they aren't back."""
+        now = self.clock()
+        self.outbox.append(replace(line, expires=now + 20))
+        self.called_back += [(person, now + 25, line), (person, now + 50, line)]
+
+    def _watch_timers(self, now):
+        """Calls them when it's over, even if they've walked away, and twice more if they aren't back. Only their name is said."""
+        for person in [p for p, t in self.timers.items() if now >= t["ends"]]:
+            t = self.timers.pop(person)
+            line = Line(say("timer_up", t["lang"], name=person, length=timer.spoken(t["total"], t["lang"])), t["lang"], "happy", private=False, person=person)
+            if person == self.person:
+                self.settled_at = max(self.settled_at, now + self.s.settle)
+            if not (t["told"] and self.phone_me(person, t["told"], line)):
+                self._call_out(person, line)
+        for call in [c for c in self.called_back if now >= c[1]]:
+            self.called_back.remove(call)
+            person, _, line = call
+            if self.person != person or now - self.face_at > 5:      # still away
+                self.outbox.append(replace(line, expires=now + 20))
+
     # ------------------------------------------------------------- calls (voice_agent.py) ---
     def _can_call(self, task_id=None):
-        """Set up, alone, enough of today's money left, and not calling about the same task all day."""
+        """Set up, alone, enough money left, and not calling about the same task all day."""
         most = voice_agent.MINUTES * voice_agent.RUPEES_A_MINUTE
-        return bool(self.caller) and self.alone() and self.no_calls.get(self.person) != self.today() and self.store.spent(self.today().isoformat()) + most <= self.s.daily_rupees and (
+        return bool(self.caller) and self.alone() and self.no_calls.get(self.person) != self.today() and not self.store.over_limit(self.today().isoformat(), most, self.s) and (
             task_id is None or self.clock() - self.rang.get(task_id, -1e9) >= CALL_GAP)
 
     def _ring(self, task, lang):
@@ -730,35 +822,48 @@ class Assistant:
     # Nothing said there starts, books or finishes anything.
     def on_phone(self):
         """Baxi stays quiet at the desk while it's talking with them on the phone."""
-        return any(call["person"] == self.person for call in self.phoned)
+        return any(call["person"] == self.person and not call.get("desk") for call in self.phoned)
 
-    def phone_problem(self):
-        """Why Baxi can't call their cell phone now, for the page, or "" if it can."""
-        if not self.phone or not self.alone() or not self.phone.of(self.person) or self.mode in ("viva", "ringing", "calling") or self.on_phone():
-            return "Baxi can't call your phone right now."
-        today = [h["ts"] for h in self.store.history(self.person) if h["what"] == "phoned" and self.clock() - h["ts"] < 86400]
+    def at_the_desk(self):
+        """They pressed Talk or typed: the call is over for them, or they declined it. Sarvam can take minutes to say so, and Baxi mustn't be deaf until then."""
+        with self.lock:
+            for call in self.phoned:
+                if call["person"] == self.person:
+                    call["desk"] = True
+
+    def phone_problem(self, lang=EN, person=None):
+        """Why Baxi can't call their cell phone now, in plain words, or "" if it can. person: someone who asked for it before they walked away."""
+        who = person or self.person
+        if not self.phone or not who or not person and (not self.alone() or self.mode in ("viva", "ringing", "calling")) or any(c["person"] == who for c in self.phoned):
+            return say("phone_busy", lang)
+        if not self.phone.of(who):
+            return say("phone_no_number", lang)
+        today = [h["ts"] for h in self.store.history(who) if h["what"] == "phoned" and self.clock() - h["ts"] < 86400]
         most = voice_agent.rupees(voice_agent.MINUTES * 60)
-        if self.no_calls.get(self.person) == self.today():
-            return "You asked Baxi to stop calling today."
+        if self.no_calls.get(who) == self.today():
+            return say("phone_stopped", lang)
         if len(today) >= PHONE_A_DAY:
-            return f"Baxi has called your phone {PHONE_A_DAY} times today. That's the most it will."
+            return say("phone_max", lang, n=PHONE_A_DAY)
         if self.clock() - max(today, default=-1e9) < PHONE_GAP:
-            return "Baxi called you a moment ago. Try again in two minutes."
-        if self.store.spent(self.today().isoformat()) + most > self.s.daily_rupees:
-            return f"A call could cost ₹{most:g}, which is more than what's left of today's ₹{self.s.daily_rupees:g} limit."
+            return say("phone_soon", lang)
+        over = self.store.over_limit(self.today().isoformat(), most, self.s)
+        if over:
+            return say("phone_chat_limit" if over == "chat_limit" else "phone_day_limit", lang, cost=f"{most:g}",
+                       limit=f"{self.s.chat_rupees if over == 'chat_limit' else self.s.daily_rupees:g}")
         return ""
 
-    def phone_me(self):
-        """They pressed the button or asked for it. Counts the dearest it can cost first, so the daily limit holds. True if it's about to ring."""
+    def phone_me(self, person=None, told=None, line=None):
+        """They pressed the button or asked for it. Counts the dearest it can cost first, so the limits hold. True if it's about to ring.
+        person, told and line are for a call they asked for in advance: line is said at the desk if the call can't be made."""
         with self.lock:
-            if self.phone_problem():
+            if self.phone_problem(person=person):
                 return False
-            day = self.today().isoformat()
+            who, day = person or self.person, self.today().isoformat()
             self.store.add_spend(day, "phone", voice_agent.rupees(voice_agent.MINUTES * 60))
-            self.store.log(self.person, "phoned")
-            call = {"id": None, "person": self.person, "day": day, "began": self.clock(), "next": self.clock() + 10}
+            self.store.log(who, "phoned")
+            call = {"id": None, "person": who, "day": day, "began": self.clock(), "next": self.clock() + 10, "line": line}
             self.phoned.append(call)
-            self.jobs.put(("phone", self.person, call, self._briefing()))
+            self.jobs.put(("phone", who, call, told or self._briefing()))
             return True
 
     def _briefing(self):
@@ -780,8 +885,12 @@ class Assistant:
             call["id"] = attempt
             if attempt:
                 self._used("Sarvam Voice Agent", "called your cell phone", person)
+                self.store.log(person, "phone_rang")
                 return
             self.phoned.remove(call)
+            self.store.add_spend(call["day"], "phone", -voice_agent.rupees(voice_agent.MINUTES * 60))      # Sarvam refused, so it cost nothing
+            if call["line"]:                               # a timer: tell them here instead
+                return self._call_out(person, call["line"])
             if self.person == person and self.alone():
                 self._announce("no_phone", emotion="sad")
 
@@ -803,11 +912,13 @@ class Assistant:
                 if any(words.no_calls(text) for text in result["said"]):
                     self.no_calls[person] = self.today()
                     return
-            if self.person != person or not self.alone() or self.mode != "idle":
-                return
+            if self.person != person or not self.alone() or self.mode != "idle" or call.get("desk"):
+                return                                     # they're already talking here, so don't bring up the call again
             lang = self.lang()
             if result and not result["seconds"]:
                 return self._announce("phone_missed", lang, name=person)
+            if call["line"]:
+                return                                     # it was only a reminder to come back
             line, offer = self._line("phone_back", lang, "happy", name=person), self._offer(ignore_gap=True, reply=True)
             if offer:
                 offer.text = line.text + " " + offer.text
@@ -875,6 +986,7 @@ class Assistant:
             task, lang = self.store.task(self.ctx["task_id"]), self.ctx["lang"]
             for who, text in lines:
                 self._remember("user" if who == "me" else "assistant", text)
+                self._keep("you" if who == "me" else "baxi", text)
             if any(who == "me" and words.feels_low(text) for who, text in lines):
                 self.settled_at = max(self.settled_at, self.clock() + 1800)       # as in heard(): no more tasks for half an hour
             what, detail = self.brain.after_call(lines, lang)
@@ -1342,6 +1454,9 @@ class Assistant:
         with self.lock:
             if self.alone():
                 self.history.pop(self.person, None)
+                self.store.new_conversation()
+                if self.chat_app:
+                    self.chat_app.end(self.person)
                 self._idle()
 
     # ------------------------------------------------------------- photos and documents ---
@@ -1546,6 +1661,7 @@ class Assistant:
                 return self._line("who", lang)
             text = text.strip()
             self._remember("user", text)
+            self._keep("you", text)
             if words.feels_low(text):
                 self.settled_at = max(self.settled_at, self.clock() + 1800)       # no tasks for half an hour, unless they ask
             try:
@@ -1554,6 +1670,7 @@ class Assistant:
                 print("AI problem:", e)
                 line = self._trouble(e, lang)
             self._remember("assistant", line.text)
+            self._keep("baxi", line.text)
             self.said = (text, self.clock())
             return line
 
@@ -1578,10 +1695,47 @@ class Assistant:
         if self.person:
             self.history.setdefault(self.person, deque(maxlen=12)).append({"role": role, "content": text[:400]})
 
+    def _keep(self, who, text):
+        """For their own phone app. Only while they are recognised and alone, like everything private."""
+        if self.chat_app and self.alone():
+            self.chat_app.said(self.person, who, text)
+
     def _respond(self, text, lang):
         mode, c = self.mode, self.ctx
         if mode == "viva":
-            return self._viva_answer(text)
+            want = timer.read(text)
+            return self._timer(want, lang) if want and want["sure"] and want["do"] == "start" else self._viva_answer(text)
+        want = timer.read(text, running=self.person in self.timers, asked=mode == "need_minutes", working=mode in (*CONFIRMS, "offered", "why", "check_done", "need_more"),
+                          phone=bool(self.phone) and words.by_phone(text))
+        if self.phone and words.asks_if_called(text):
+            rang = any(h["what"] == "phone_rang" and self.clock() - h["ts"] < 3600 for h in self.store.history(self.person))
+            line = self._line("phone_did" if rang else "phone_didnt", lang)
+            why = "" if rang or self.timers.get(self.person, {}).get("told") else self.phone_problem(lang)
+            line.text = f"{line.text} {why}".strip()
+            return line
+        if self.phone and words.by_phone(text) and (not want or want["do"] == "ask") and not (self.person in self.timers and words.when_over(text)):
+            wait = timer.before_calling(text, self.now())
+            if wait is None:                               # "call my phone later": ask, and never ring at once
+                want = {"do": "ask", "rest": False, "sure": True}
+            elif wait:
+                want = {"do": "start", "seconds": wait, "rest": False, "sure": True}
+        if want:
+            # "yes": they said their phone. "maybe": only "call me", which rings it if their number is known.
+            want["phone"] = "" if words.only_here(text) else "yes" if words.by_phone(text) else "maybe" if words.calls_me(text) else c.get("phone") if mode == "need_minutes" else ""
+        if want and not (want["do"] == "stop" and mode == "working" and self.person not in self.timers):
+            return self._timer(want, lang)
+        if not want and (line := self._timer_moves(text, lang)):
+            return line
+        if mode == "need_minutes" and not c["again"] and not words.plain(text) and (words.is_question(text) or words.has(
+                text, "did not understand", "didnt understand", "dont understand", "sorry", "samjha nahi", "समझा नहीं", "समझ नहीं आया", "ಅರ್ಥ ಆಗಲಿಲ್ಲ")):
+            c["again"] = 1                                 # "What, how many minutes?": ask more clearly, and still remember the phone
+            self.until = self.clock() + 60
+            return self._line("timer_ask_again", lang, "love")
+        if mode == "need_minutes":
+            self._idle()
+            if words.answer(text) in ("no", "later") and words.plain(text):
+                return self._line("later_ok", lang)
+            mode, c = self.mode, self.ctx
         if (mode not in (*CONFIRMS, "working") or mode in ("confirm_date", "confirm_dates")) and not dates.names_a_day(text) and (
                 words.wants_viva(text) or (mode in ("confirm_date", "confirm_dates") and words.maybe_viva(text))):
             return self._viva(text, lang)
@@ -1638,6 +1792,8 @@ class Assistant:
             if said in ("no", "later"):
                 self._idle()
                 return self._line("kept" if mode == "confirm_forget" else "not_changed", lang)
+            if mode == "confirm_forget" and words.says_done(text):       # "mark it as completed" isn't a yes to deleting
+                return self._tick_off(self.store.task(c["task_id"]), lang)
             return self._line("say_yes_no", lang)
         if mode == "confirm_move":
             said = words.answer(text, strict=True, doing="move")
@@ -1777,8 +1933,17 @@ class Assistant:
             if words.reason(text) and len(words.tokens(text)) <= 6:
                 self._set("why", 120, task_id=task["id"], lang=lang)
                 return self._help(words.reason(text), lang)
-        if self.phone and words.wants_phone(text):
-            return self._line("phoning", lang, "happy") if self.phone_me() else self._line("no_phone", lang)
+            rest = words.after_no(text)
+            if rest or (said == "later" and not words.has_to(text) and not dates.mentions_time(text)):      # "No, I want to stretch first"
+                line = self._put_off(task["id"], text, lang, ask=False)
+                if not rest or words.answer(rest) in ("no", "later") or not (words.orders(rest) or words.has_to(rest) or words.is_question(rest) or words.only_talking(rest)):
+                    return line
+                text = rest
+        if self.phone and (words.wants_phone(text) or words.by_phone(text)):
+            why = self.phone_problem(lang)
+            line = self._line("phoning" if not why and self.phone_me() else "no_phone", lang, "neutral" if why else "happy")
+            line.text = why or line.text                   # say what's in the way, so they can fix it
+            return line
         if words.wants_call(text) and self.call_me(c.get("task_id")):
             return self._line("ringing", lang, "happy", title=self.ctx["title"])
         if words.what_now(text) and self.store.open_tasks(self.person):      # name one thing and offer to begin it
@@ -1793,6 +1958,11 @@ class Assistant:
                 return self._put_off(task_id, text, lang)
             if words.answer(text) == "later" and words.plain(text):      # never a new task called "later"
                 return self._line("later_ok", lang)
+        if self.mode == "idle" and words.answer(text) == "yes" and words.plain(text) and not words.starts_work(text):
+            before = next((x["content"] for x in reversed(self.history.get(self.person, [])) if x["role"] == "assistant"), "")
+            who, _, when = self.named or (None, None, 0)
+            if not words.maybe_viva(before) and not (who == self.person and self.clock() - when < 120):
+                return self._talk(self.store.open_tasks(self.person), self.documents.get(self.person), lang)      # yes to a sip of water, not to a viva
         return self._understand(text, lang)
 
     def _accept(self, lang):
@@ -1809,6 +1979,12 @@ class Assistant:
             return self._line("doc_forgot", lang)
         if words.mentions_document(text) and not words.maybe_viva(text) and (doc or self.busy.get(self.person) == "reading" or words.asks_received(text)):
             return self._document(text, lang)              # so the AI can't deny having a file it has read
+        who, added, when = self.just_added
+        if who == self.person and self.clock() - when < 180 and words.got_wrong(text) and (task := self.store.task(added)) and task["status"] == "open":
+            self.just_added = (None, None, -1e9)
+            self._set("confirm_forget", self.s.confirm_wait, task_id=added, lang=lang)
+            self._show({"kind": "confirm", "question": words.label("forget", screen_language(lang), title=task["title"])})
+            return self._line("misheard", lang, "sad", title=task["title"])
         if words.asks_if_added(text):                      # only what Baxi really did
             if self._recent():
                 return self._line("is_added", lang, items="; ".join(self._when(e, lang) for e in self._recent()))
@@ -1819,6 +1995,12 @@ class Assistant:
             moves = self.brain.moves(text, lang, self._recent())
             if moves:
                 return self._move(text, "", lang, moves)
+        waiting = [t for t in self.store.open_tasks(self.person) if t["prep"] != "sending"]
+        done = words.done_with(text, [t["title"] for t in waiting])
+        if done is not None:                               # "I'm done with the lab record, you can remove it"
+            return self._tick_off(waiting[done], lang)
+        if words.only_talking(text):
+            return self._talk(self.store.open_tasks(self.person), doc, lang)
         if words.several(text) and not (doc and words.maybe_viva(text)):       # "another viva, five questions" isn't a list of things to do
             line = self._several(text, lang)
             if line:
@@ -1838,6 +2020,8 @@ class Assistant:
             return self._viva(text, lang)
         if intent == "chat" and words.corrects(text) and (dates.names_a_day(text) or dates.mentions_time(text)) and self.calendars.get(self.person):
             return self._line("move_which", lang)          # never let a friendly reply claim that something was changed
+        if intent == "new_task" and not r.get("named", True) and not (words.has_to(text) and not words.wants_rest(text)):
+            return self._talk(tasks, doc, lang)            # no name for it: they were only talking
         if intent == "new_task":
             task_id = self.store.add_task(self.person, r["title"], r["kind"], r["about"], r["recipient"],
                                           r["deadline"].isoformat() if r["deadline"] else None, lang,
@@ -1851,14 +2035,20 @@ class Assistant:
             return self._whats_on(r["deadline"] if dates.names_a_day(text) or re.search(r"\d", text) else None, tasks, lang)
         if intent == "start" and self.mode == "offered":
             return self._accept(lang)
+        if intent == "start" and not words.starts_work(text):
+            return self._talk(tasks, doc, lang)            # a task is offered only when they really ask to begin
         if intent == "start":
             if not tasks:
                 return self._line("no_tasks", lang, "happy")
-            return self._offer(ignore_gap=True, lang=lang, reply=True) or self._line("preparing", lang)
+            ready = [t for t in tasks if t["prep"] in ("ready", "failed")]
+            which = words.named(text, [t["title"] for t in ready])      # "let's start the cricket viva": that one, not the first on the list
+            return self._offer(ignore_gap=True, lang=lang, reply=True, task=ready[which] if which is not None else None) or self._line("preparing", lang)
         if intent == "stuck" and current and current["prep"] in ("ready", "failed"):
             line, why = self._ask_why(current, lang), words.reason(text)
             return self._help(why, lang) if why else line      # they already said why
         if intent == "forget_task" and current:
+            which = words.named(text, [t["title"] for t in tasks])       # the one they name, not the newest
+            current = tasks[which] if which is not None else current
             self._set("confirm_forget", self.s.confirm_wait, task_id=current["id"], lang=lang)
             self._show({"kind": "confirm", "question": words.label("forget", screen_language(lang), title=current["title"])})
             return self._line("ask_forget", lang, title=current["title"])
@@ -1875,9 +2065,17 @@ class Assistant:
                  "You can't see their calendar in this chat, so never say they are free or have nothing on. "
                  + (f"You have read their document {doc['name']}." if doc else
                     "They haven't shared a document. If they want to, they can add one on the laptop page."))
+        if self.person in self.timers:
+            facts += (f" A timer they asked for is running, with {timer.spoken(max(1, self.timers[self.person]['ends'] - self.clock()), EN)} left. "
+                      "You can't stop or change it in this reply: they can say \"stop the timer\". Never say that it is over.")
+        if self.chat_app:
+            facts += self.chat_app.about(self.person)
         if words.feels_low(self.history[self.person][-1]["content"]):
             facts += (" They sound tired or low. Comfort them like a close friend: say something kind about what they told you, and ask gently or just stay with "
                       "them. Do NOT mention tasks, study, plans, timers or being productive.")
+        elif words.wants_rest(self.history[self.person][-1]["content"]):
+            facts += (" They want to rest or move a little. That is good for them: agree warmly, and say you can set a timer if they tell you how many minutes. "
+                      "Do NOT mention tasks, study or being productive.")
         elif self.clock() < self.settled_at and self.mode != "working":
             facts += " They have only just sat down. Be warm and curious about them. Don't bring up their tasks unless they do."
         if self.mode == "working":
@@ -1896,6 +2094,7 @@ class Assistant:
         self._idle()
         task = self.store.task(task_id)
         self.store.log(self.person, "added", task_id)
+        self.just_added = (self.person, task_id, self.clock())
         self.busy[self.person] = "making"
         self.jobs.put(("task", task_id))
         if task["deadline"]:
