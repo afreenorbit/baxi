@@ -5,7 +5,43 @@ The idea and the choices behind it are in [buildup.md](buildup.md).
 
 The Android app is a preview for provisioned robot users. Public release is planned. An installed build needs a login from the Supabase project configured in that build. Website accounts are separate.
 
-![Sign-in, Baxi, Chats and Profile with fictional messages](screens.png)
+## Screen tour
+
+[Sign in](#sign-in-and-language) · [Baxi and Chats](#baxi-and-chats) · [Open a conversation](#open-a-conversation) · [Profile](#profile) · [Run the preview](#local-preview)
+
+These are the Android companion's screens in the Expo web preview at phone width. They use a local database with fictional conversations. The app uses tabs and a back button. Website routes such as `/chats` are separate.
+
+### Sign-in and language
+
+Tap **Change** below the sign-in button to pick a language before entering your account details.
+
+| Sign in | Language picker | Hindi | Kannada |
+| --- | --- | --- | --- |
+| ![Email and password fields](../docs/pictures/app/sign-in.png) | ![Language choices with English selected](../docs/pictures/app/languages.png) | ![Hindi sign-in form](../docs/pictures/app/sign-hindi.png) | ![Kannada sign-in form](../docs/pictures/app/sign-kannada.png) |
+
+### Baxi and Chats
+
+**Whole chat** opens the latest conversation. The **Chats** tab groups older ones by day. Open any row and use the back arrow to return.
+
+| Baxi tab | Whole chat | Chats tab |
+| --- | --- | --- |
+| ![The most recent conversation on the home tab](../docs/pictures/app/home.png) | ![A cricket viva with a follow-up question](../docs/pictures/app/viva.png) | ![Recent and earlier chats grouped by date](../docs/pictures/app/chats.png) |
+
+### Open a conversation
+
+The robot's saved messages can include a draft or an earlier calendar exchange. **Copy** takes the draft text. **Open in my email app** lets you review the message before sending it yourself. The meeting shown here is a sample transcript.
+
+| Email draft | Meeting confirmation | Kannada conversation |
+| --- | --- | --- |
+| ![Request for a lab report extension with Copy and Open in my email app](../docs/pictures/app/draft.png) | ![A sample robot conversation about a robotics meeting](../docs/pictures/app/meeting.png) | ![An earlier conversation in Kannada](../docs/pictures/app/kannada.png) |
+
+### Profile
+
+Choose the language Baxi should speak and tell it what you are working on. Scroll down for chat saving and account controls. Turning off **Save my chats** stops new messages from being saved. Existing conversations stay available until you delete them.
+
+| Personalisation | Chat and account controls |
+| --- | --- |
+| <img src="../docs/pictures/app/profile.png" width="300" alt="Profile language, name and current work"> | <img src="../docs/pictures/app/settings.png" width="300" alt="Save my chats switch, change password and sign out"> |
 
 ## Local preview
 
