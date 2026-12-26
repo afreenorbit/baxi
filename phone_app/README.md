@@ -161,6 +161,8 @@ npm test
 npm run check
 ```
 
+- **Email drafts:** a message that begins with ✉ is a draft from Baxi (`letter()` in `pi/baxi/phone_app.py`). `src/letter.ts` reads it, and the app shows it with
+  **Copy** and **Open in my email app**. The app never sends it. This needs no new tables.
 - **Languages:** the app is in all 23, picked on the sign-in page or in Profile. Baxi then speaks it too. If your database is older than this, run
   `setup.sql` once more: it adds one column and deletes nothing. Until then the app still changes, but Baxi isn't told.
 - `npm test` runs the real `setup.sql` in a small PostgreSQL on this computer and checks that nobody can reach anyone else's rows. No account is needed.

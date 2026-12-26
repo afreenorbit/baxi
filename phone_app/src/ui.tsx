@@ -1,8 +1,10 @@
 // Baxi's look, drawn like its poster and laptop page: orange desk, ink outlines, cream paper. Its colours, its eyes and the few pieces every screen shares.
+import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Animated, Image, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle,
+  Alert, Animated, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle,
 } from 'react-native';
+import { letterOf, mailto, type Letter } from './letter';
 import { t } from './words';
 
 export const C = {
@@ -54,10 +56,32 @@ export function Robot({ width = 220, asleep = false }: { width?: number; asleep?
 
 /** Something said, in the same bubbles as the laptop page: Baxi's have a tail, and its newest words are bigger. */
 export function Bubble({ mine, words, time, newest = false }: { mine: boolean; words: string; time?: string; newest?: boolean }) {
+  const letter = mine ? null : letterOf(words);
+  if (letter) return <Draft letter={letter} time={time} />;
   return (
     <View style={[wobble, s.bubble, mine ? s.you : s.baxi, newest && s.newest]} accessible accessibilityLabel={`${mine ? t('You') : 'Baxi'}: ${words}`}>
       {!mine && <Image source={require('../assets/tail.png')} style={s.tail} accessible={false} />}
       <Text selectable style={[s.words, newest && s.newestWords]}>{words}</Text>
+      {!!time && <Text style={s.time}>{time}</Text>}
+    </View>
+  );
+}
+
+/** An email Baxi wrote. The app never sends it: it can be copied, or opened in the phone's own email app. */
+function Draft({ letter: l, time }: { letter: Letter; time?: string }) {
+  const [said, setSaid] = useState('');
+  const open = (url: string) => Linking.openURL(url).catch(() => setSaid(t("I couldn't open that on this phone.")));
+  return (
+    <View style={[wobble, s.bubble, s.baxi, s.draft]}>
+      <Text selectable style={s.label}>{t('Recipient')}: {l.to}</Text>
+      <Text selectable style={s.label}>{t('Subject')}: {l.subject}</Text>
+      <Text selectable style={s.words}>{l.body}</Text>
+      {!!l.blanks.length && <Text style={s.label}>{t('Still blank')}: {l.blanks.join(', ')}</Text>}
+      {!!l.address && <Text selectable style={s.small}>{t('Address Baxi found')}: {l.address}. {t('Check it before you use it.')}</Text>}
+      {l.sources.map((x) => <Text key={x.url} style={[s.small, s.link]} accessibilityRole="link" onPress={() => open(x.url)}>{x.title}</Text>)}
+      <Button label={t('Copy')} kind="plain" onPress={() => { Clipboard.setStringAsync(l.body).then(() => setSaid(t('Copied')), () => setSaid(t('Something went wrong. Try again in a moment.'))); }} />
+      <Button label={t('Open in my email app')} onPress={() => open(mailto(l))} />
+      {!!said && <Text style={s.small} accessibilityLiveRegion="polite">{said}</Text>}
       {!!time && <Text style={s.time}>{time}</Text>}
     </View>
   );
@@ -120,6 +144,9 @@ const s = StyleSheet.create({
   plain: { backgroundColor: C.paper },
   pressed: { backgroundColor: C.yellow, transform: [{ translateY: 2 }] },
   buttonText: { color: C.ink, fontSize: 17, fontFamily: F.bold },
+  draft: { gap: 10, width: '94%', maxWidth: '94%', paddingVertical: 14 },
+  small: { color: C.ink, fontSize: 14, lineHeight: 20, fontFamily: F.body },
+  link: { textDecorationLine: 'underline', paddingVertical: 4 },
   label: { color: C.ink, fontSize: 15, fontFamily: F.bold },
   input: { color: C.ink, backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, fontFamily: F.body },
 });
