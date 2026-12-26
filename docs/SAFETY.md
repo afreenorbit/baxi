@@ -12,6 +12,10 @@
 | Sent twice | Only one attempt is let through, even after a crash |
 | Connection drops mid-send | Baxi says it isn't sure and asks you to check your Sent folder |
 | An email with made-up facts | Drafts are checked for numbers, days and "I have finished" claims you never said, and you hear the draft first |
+| An email goes out with "[your account number]" in it | An email with a blank is never sent. Baxi asks you for the missing part |
+| A visitor asks the agent who owns the Sarvam account | The agent isn't told. Each session runs as a nameless end user ([SARVAM.md](SARVAM.md)) |
+| Someone runs up a bill with emails | Each person gets 10 agent emails a day, counted online on the website, inside the daily spending limits |
+| A web page gives a wrong address | The laptop page shows it for you to check. It is saved only when you press Save |
 | The Sarvam agent does something you didn't ask for | It can only read, search and suggest. Baxi checks every answer, reads the times aloud, and books exactly those after your yes |
 | The wrong event is deleted | Baxi names the event, day and time first. If the event changed meanwhile, it isn't deleted |
 | Someone else opens your Baxi on the website | Google says who you are. What is stored is encrypted, and only the website's own key opens the database |

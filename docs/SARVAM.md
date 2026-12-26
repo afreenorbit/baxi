@@ -5,6 +5,7 @@
 | Hears you, detects the language | Speech to text | `saaras:v4` | ₹0.49 a minute |
 | Understands, plans, drafts, answers about documents | Chat | `sarvam-105b` | ₹10 in, ₹25 out, per million tokens |
 | **Starts the work by itself**: checks when you're free, searches the web, writes a first page, makes small steps, picks times | Managed Agents | `sarvam-105b` | The same |
+| **Writes the emails you avoid**: searches the web for the right office and its address, and saves a draft (`pi/baxi/mail_agent.py`) | Managed Agents | `sarvam-105b` | The same |
 | Splits "learn graphs, buy milk and quiz tomorrow at 10" into separate requests | Chat with tool calling | `sarvam-105b` | The same |
 | **Calls you** about something you keep putting off ([VOICE_AGENT.md](VOICE_AGENT.md)) | Voice Agents | Saaras, Bulbul and `sarvam-105b-conversations`, run by Sarvam | ₹3.50 a started minute. On a real phone, also ₹0.20 for each started 30 seconds and a rented number |
 | Writes viva questions from your document, and marks your answers | Chat | `sarvam-105b` | The same |
@@ -43,6 +44,24 @@ Saaras hears you -> 105B understands -> AGENT -> Bulbul asks -> you say yes -> y
 - In test runs it took 4 to 10 seconds and roughly ₹0.10 to ₹0.20 a task, by Baxi's estimate.
 
 The laptop page shows each step as it happens, under "Sarvam at work". If the agent can't be reached, Baxi still starts the task without it.
+
+## The email writer
+
+A second agent, "Baxi email writer", is used when you say something like "I have to email the passport office".
+
+- It has Sarvam's web search and one function, `save_email`. **It can't send.** Baxi reads the draft out, and it goes only after your yes.
+- Baxi sends a draft back if it has numbers, dates or claims you never said. Then Sarvam Prism checks the sentences once more.
+- A detail only you know stays as a blank, such as [your account number]. An email with a blank can't be sent.
+- An address it finds is shown only if it was really on a page it opened, and it's used only after you press Save.
+- It is told your name, for the sign-off, and what you said about the email. The conversation is deleted from Sarvam at the end.
+- When it asks for a missing part, your answer goes into the blank and nothing else in the email changes. Only words you really said go in.
+- "Make it shorter" works before it is read out too, because you can already see the draft on the page.
+- In a chat the draft is a message of its own, so the phone app and the website can show it with **Copy** and **Open in my email app**.
+- Each person gets `BAXI_EMAILS_A_DAY` of these a day (10). Changes don't count. A try that fails doesn't count on the robot; on the website it does. After that, Baxi still
+  writes emails without web search, and says so.
+- **Both agents run as an "end user" with a new random name each time.** Without that, Sarvam tells an agent the name and email of whoever owns the
+  API key, and a visitor could ask for them. `SarvamAgent.run` does this, and a test checks it. Docs: https://docs.sarvam.ai/managed-agents/features/end-users.md
+- In six test runs it took 3 to 5 seconds and about ₹0.01 to ₹0.13 an email, by Baxi's estimate.
 
 ## Turn it on (spends credits)
 

@@ -61,7 +61,9 @@ After that it gently brings up **one** task: the nearest due date first. The sam
 laptop page. The LCD then shows the name, the address, YES and NO. Only a clear yes sends. After 60 seconds
 with no answer, nothing is sent. Before you hear a draft, Sarvam Prism checks each sentence for things you never said, such as an excuse. They are
 written again, or left out. If it doubts the whole email, Baxi tells you to check it well.
-**Code:** `Brain._unsaid`, `_review`, `_ask_send`, `_send`, `mailer.py`.
+The draft is written by a Sarvam agent that can search the web, for example for the right office. A detail only you know stays blank, and
+Baxi asks you for it. Each person gets 10 of these a day; after that Baxi writes simpler ones ([SARVAM.md](SARVAM.md)).
+**Code:** `mail_agent.py`, `Assistant._write_email`, `Brain._unsaid`, `_review`, `_ask_send`, `_send`, `mailer.py`.
 
 **Bigger tasks.** Say yes and a 10-minute ring starts. Say "done" to finish early or "stop" to end it. When
 time is up, Baxi asks whether you finished. If not, it offers 5 more minutes.

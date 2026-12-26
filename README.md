@@ -132,7 +132,8 @@ The 3D-printed body is optional: [body/PRINT_GUIDE.md](body/PRINT_GUIDE.md)
 2. **It starts without you.** A Sarvam agent checks when you're free, looks up sources, writes the first page, splits the rest into
    small steps and picks times. Baxi asks, you say yes, and it's in your calendar.
 3. **It catches you at the right moment.** You sit down, it recognises you and asks how you are. Only once you have settled in does it gently bring up one task.
-4. **You finish it together.** Change an email by talking. It is sent only after a clear yes.
+4. **You finish it together.** For an email, a second Sarvam agent finds the right office on the web and writes a draft. Change it by talking.
+   It is sent only after a clear yes, and on the website you send it yourself.
    For bigger tasks it sits with you for 10 minutes.
 5. **If you put it off twice, it asks why** (too big, confusing, tired or forgot) and offers a smaller step.
 
@@ -212,7 +213,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | --- | --- |
 | **Saaras v4** | Hears you, in all 23 languages |
 | **Sarvam 105B** | Understands what you mean, and plans |
-| **Managed Agents** | Starts the work by itself: searches, writes, splits it into steps, picks free times |
+| **Managed Agents** | Two agents. One starts the work: searches, writes, splits it into steps, picks free times. One writes the emails you avoid |
 | **Document AI** | Reads assignments, notices and forms |
 | **Bulbul v4** | Speaks, and always asks before anything is booked or sent |
 | **Voice Agents** | Calls you about a task you avoid, on the page or on your own phone |
@@ -232,6 +233,7 @@ The page shows each of them working, live. More in [docs/SARVAM.md](docs/SARVAM.
 | Hear your day | "What's on my calendar today?" |
 | Add an event | "Add project review tomorrow at 5 pm", then "yes" |
 | Start | "Let's start", or "start a timer for 10 minutes" |
+| Write an email | "I keep avoiding that email to the passport office", then "make it shorter" |
 | Put it off | "Later", "I'm tired", "it's too big" |
 | Get a call | "Call my phone in 5 minutes" |
 | Study | Show it a PDF, then "take my viva" |

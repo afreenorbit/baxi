@@ -19,6 +19,7 @@
 | Dictate | "Tuesday, no, Wednesday" became Wednesday in English, Hindi and Kannada, spoken by Bulbul |
 | Sarvam Prism | Four made-up email drafts, from requests in all three languages: it was at least 95% sure about each of the 3 sentences nobody said in the last three, and at most 48% about the 8 honest ones. It found the one in the first too |
 | Token Factory | Found one fact near the end of a made-up document of about 90,000 letters |
+| The email agent | On the website: emails to the passport office (English), a professor (Hindi), an internet company (Kannada) and a landlord (Tamil), each ready in 3 to 5 seconds. A change, filling in a missing name and "yes" worked, and nothing was sent. A whole conversation with spoken replies cost ₹1.30 to ₹2.30 by Baxi's estimate. Asked six times for the account owner's details, it had none |
 | Managed Agents | Eight tasks (4 English, 2 Hindi, 2 Kannada): each got a first page, small steps and free times, in 4 to 8 seconds |
 
 - **Several requests in one sentence:** 12 sentences (7 English, 3 Hindi, 2 Kannada) were split correctly, each in under a second. The rules were
@@ -127,12 +128,12 @@ In `test_3.jpeg` no face is found at all, because it fills the whole picture: si
 - **Laptop webcams are weak at small print.** For a full page, upload a phone photo on the laptop page.
 - **A booked time isn't checked again** for clashes added after Baxi found it.
 - **What the agent writes is a starting point.** Baxi checks its form, times and links, not whether every sentence is right.
-- **The check for made-up details in emails** catches numbers, days and "I have finished / attached" claims, mostly in English.
+- **The check for made-up details in emails** catches numbers, days and "I have finished / attached / it ready" claims, mostly in English.
   Always listen to the draft.
 
 ## Next steps, in order
 
-1. **Build the phone app again and install it on everyone's phone.** This needs the Expo account that owns the project and the real Supabase address and key, so do it
+1. **Build the phone app again and install it on everyone's phone.** The version on the phones shows email drafts as plain text; the new one adds Copy and Open in my email app. This needs the Expo account that owns the project and the real Supabase address and key, so do it
    on a laptop that has both. Steps: [Making a new version](../phone_app/README.md#making-a-new-version).
 2. On a real phone, check the lettering, the icon, Hindi and Kannada chats, and the back button. Then have a second person sign in and check they see only their own chats.
 3. Copy the new `pi` folder to the Pi ([SETUP_PI.md](SETUP_PI.md)), so the "This week" page gets the new look too.
