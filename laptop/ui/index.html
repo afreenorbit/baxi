@@ -20,7 +20,7 @@
  #webcam{width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;display:block} figcaption{font-size:12px;line-height:1.35;margin-top:5px;text-align:center}
  #again{padding:0;font-size:12px}
  .sheet{background:var(--paper);border:5px solid var(--ink);border-radius:26px 34px 24px 38px/34px 24px 38px 26px;box-shadow:9px 11px 0 var(--shade);padding:20px 24px 26px}
- header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px} #hi{font-size:27px;margin:0;overflow-wrap:anywhere}
+ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px} #hi{font-size:27px;margin:0;overflow-wrap:break-word;max-width:100%}
  .ink,#hi,#work b,#dayList time{background:linear-gradient(transparent 62%,var(--mine) 62%,var(--mine) 92%,transparent 92%)}
  button,.button{font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:var(--wobble);padding:8px 16px;cursor:pointer;background:var(--paper);color:var(--ink);text-decoration:none;display:inline-block;transition:transform .1s,box-shadow .1s}
  button:hover:not(:disabled),.button:hover{transform:translate(-1px,-2px);box-shadow:3px 4px 0 var(--ink)} button:active:not(:disabled),.button:active{transform:none;box-shadow:none}
@@ -29,7 +29,7 @@
  .main{background:var(--mine)} .quiet,.quiet:hover:not(:disabled){background:none;border:0;box-shadow:none;transform:none;padding:6px 0;font-weight:600;text-decoration:underline;text-underline-offset:3px}
  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
  #chat{display:flex;flex-direction:column;gap:12px;max-height:300px;overflow-y:auto;padding:4px 8px 4px 16px;scrollbar-color:var(--ink) transparent}
- #chat:empty{height:auto;padding:0} #chat:empty::before{content:"Tell Baxi something you keep putting off.";display:block;background:var(--yellow);border:4px solid var(--ink);border-radius:var(--wobble2);padding:22px;text-align:center;font-size:21px;font-weight:700}
+ #chat:empty{height:auto;padding:0} #chat:empty::before{content:attr(data-hint);display:block;background:var(--yellow);border:4px solid var(--ink);border-radius:var(--wobble2);padding:22px;text-align:center;font-size:21px;font-weight:700}
  .msg{position:relative;max-width:86%;padding:9px 16px;border:3px solid var(--ink);border-radius:var(--wobble);overflow-wrap:anywhere;white-space:pre-wrap;background:var(--yellow);align-self:flex-start;flex:none}
  .msg.baxi::before{content:"";position:absolute;left:-18px;bottom:10px;width:19px;height:20px;background:center/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 20'%3E%3Cpath d='M19 3L3 17l16-3' fill='%23f6d776' stroke='%2317120c' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E")}
  .msg.baxi:last-child{font-size:20px;line-height:1.4;font-weight:700;padding:13px 20px}
@@ -42,7 +42,7 @@
  #mic.on~.talking #wave{stroke:var(--coral);transform:scaleY(var(--loud,.6));transition:transform .08s}
  input[type=text],input[type=email]{font:inherit;width:100%;min-width:0;padding:9px 14px;border-radius:var(--wobble2);border:3px solid var(--ink);background:#fff;color:inherit} ::placeholder{color:var(--muted);opacity:1}
  #answers{margin-top:16px} #answers button{flex:1;padding:12px;font-size:22px;font-weight:800;text-transform:uppercase} #yes,#answer{background:var(--green);color:#fff} #no,#hangup{background:var(--red);color:#fff}
- #language{font:inherit;font-weight:700;margin-left:auto;max-width:46%;padding:7px 10px;border:3px solid var(--ink);border-radius:var(--wobble2);background:#fff;color:inherit;cursor:pointer}
+ #language{font:inherit;font-weight:700;margin-left:auto;width:205px;max-width:48%;padding:7px 10px;border:3px solid var(--ink);border-radius:var(--wobble2);background:#fff;color:inherit;cursor:pointer}
  #note{margin:0 0 16px;padding:9px 16px;background:var(--yellow);border:3px solid var(--ink);border-radius:var(--wobble);font-size:14px;line-height:1.4}
  #error{color:#a3211a;font-weight:700;margin:10px 0 0} #error:empty{display:none}
  .side{margin-top:22px} .side,.cards>div{display:flex;flex-direction:column;gap:18px} .cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
@@ -52,7 +52,7 @@
  #contact{background:var(--yellow)}
  #drop{border-style:dashed} #drop.over{background:var(--yellow)} #drop small{display:block;margin-top:12px;color:var(--muted);font-size:13px;line-height:1.4}
  details{border-top:2px solid var(--faint);padding:10px 0} details:first-child{border:0;padding-top:0} summary{cursor:pointer;font-weight:700;overflow-wrap:anywhere}
- pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;margin:6px 0 10px} .done{color:var(--muted);text-decoration:line-through} ul,ol{margin:6px 0 10px;padding-left:24px}
+ pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;margin:6px 0 10px} .msg,.card p,.card li,.card h2,summary,#status,#mode,input{unicode-bidi:plaintext} .done{color:var(--muted);text-decoration:line-through} ul,ol{margin:6px 0 10px;padding-left:24px}
  #day h2,#viva h2{display:flex;justify-content:space-between;gap:10px} #day h2 span,#viva h2 span{color:var(--muted);font-weight:500;font-size:15px} #dayList{list-style:none;padding:0;margin:0}
  #dayList li{display:flex;gap:12px;align-items:center;padding:7px 0;border-top:2px solid var(--faint)} #dayList li:first-child{border:0}
  #dayList time{min-width:64px;font-weight:700;font-variant-numeric:tabular-nums} #dayList .tick{width:28px;height:28px;padding:0;border-radius:50% 46% 52% 47%;flex:none;line-height:1}
@@ -100,10 +100,10 @@
   <div class="sheet">
     <main>
       <header><h2 id="hi">Hello</h2><select id="language" aria-label="Language you speak with Baxi" hidden></select><button id="fresh">New chat</button></header>
-      <div id="chat" aria-live="polite"></div>
+      <div id="chat" data-hint="Tell Baxi something you keep putting off." aria-live="polite"></div>
       <div class="row" id="answers" hidden><button id="yes">Yes</button><button id="no">No</button></div>
       <p id="error" role="alert"></p>
-      <div id="talk"><button id="mic">Talk</button>
+      <div id="talk"><button id="mic" data-same>Talk</button>
         <div class="talking"><p id="status" role="status"></p>
           <svg id="wave" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M4 14v12m13-16v20m13-14v8m13-17v26m13-31v36m13-28v20m13-26v32m13-37v40m13-33v26m13-20v14m13-24v34m13-29v24m13-31v38m13-27v16m13-21v26m13-32v38m13-29v20m13-15v10m13-19v28m13-23v18m13-13v8m13-14v20m13-15v10"/></svg>
           <form id="typed"><input type="text" id="text" aria-label="Type to Baxi" placeholder="or type and press Enter" autocomplete="off"></form></div></div>
@@ -139,11 +139,23 @@
   <div class="row"><button id="answer">Answer</button><button id="hangup">Not now</button></div></dialog>
 <dialog id="cam"><video id="video" autoplay playsinline muted></video><div class="row"><button class="main" id="snap">Take photo</button><button id="camClose">Cancel</button></div></dialog>
 <script>
-const $=id=>document.getElementById(id), H={'X-Baxi-Page':'1'}, IDLE='Press Talk or Space, then speak';
-const LANGUAGES={'en-IN':'English','hi-IN':'हिंदी','kn-IN':'ಕನ್ನಡ','bn-IN':'বাংলা','gu-IN':'ગુજરાતી','ml-IN':'മലയാളം','mr-IN':'मराठी','od-IN':'ଓଡ଼ିଆ','pa-IN':'ਪੰਜਾਬੀ','ta-IN':'தமிழ்','te-IN':'తెలుగు'};
-let calls=false, playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false, noting=false;
-const fail=m=>{$('error').textContent=m||''};
-const status=(t=IDLE,on=false)=>{$('status').textContent=t;$('status').classList.toggle('on',on)};
+const $=id=>document.getElementById(id), H={'X-Baxi-Page':'1'}, IDLE='Press Talk or Space, then speak', SITE=window.BAXI_SITE;      // SITE: this page is part of the website (website/server.py), not on a laptop beside the robot
+const LANGUAGES={'en-IN':'English','hi-IN':'हिंदी','kn-IN':'ಕನ್ನಡ','as-IN':'অসমীয়া','bn-IN':'বাংলা','brx-IN':'बड़ो','doi-IN':'डोगरी','gu-IN':'ગુજરાતી','kok-IN':'कोंकणी','ks-IN':'کٲشُر','mai-IN':'मैथिली','ml-IN':'മലയാളം','mni-IN':'ꯃꯤꯇꯩꯂꯣꯟ','mr-IN':'मराठी','ne-IN':'नेपाली','od-IN':'ଓଡ଼ିଆ','pa-IN':'ਪੰਜਾਬੀ','sa-IN':'संस्कृतम्','sat-IN':'ᱥᱟᱱᱛᱟᱲᱤ','sd-IN':'सिन्धी','ta-IN':'தமிழ்','te-IN':'తెలుగు','ur-IN':'اردو'};
+const IN_ENGLISH={'as-IN':'Assamese','bn-IN':'Bengali','brx-IN':'Bodo','doi-IN':'Dogri','gu-IN':'Gujarati','hi-IN':'Hindi','kn-IN':'Kannada','kok-IN':'Konkani','ks-IN':'Kashmiri','mai-IN':'Maithili','ml-IN':'Malayalam','mni-IN':'Manipuri','mr-IN':'Marathi','ne-IN':'Nepali','od-IN':'Odia','pa-IN':'Punjabi','sa-IN':'Sanskrit','sat-IN':'Santali','sd-IN':'Sindhi','ta-IN':'Tamil','te-IN':'Telugu','ur-IN':'Urdu'};
+let calls=false, playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false, noting=false, lastDay='', lastWork='';
+/* ---------- the page's own words, in the language you picked (words.json, made by translate_screens.py) ---------- */
+let words={},shownIn='en-IN';
+const T=(s,v={})=>(words[shownIn]?.[s]||s).replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);
+const fixed=[];                                  // [node, what to set, its English]: everything written in the page itself
+{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,n=>n.data.trim()&&!n.parentElement.closest('script,style,svg,[data-same]')?1:2);
+ while(w.nextNode())fixed.push([w.currentNode,'data',w.currentNode.data]);
+ for(const n of document.querySelectorAll('[placeholder],[aria-label],[title],[data-hint]'))if(!n.closest('svg'))for(const a of ['placeholder','aria-label','title','data-hint'])if(n.hasAttribute(a))fixed.push([n,a,n.getAttribute(a)])}
+function wear(lang){lang=lang||'en-IN';if(lang===shownIn||(lang!=='en-IN'&&!words[lang]))return;shownIn=lang;document.documentElement.lang=lang;
+  for(const [n,a,en] of fixed){if(a==='data'){if(n.isConnected)n.data=en.replace(en.trim(),()=>T(en.trim()))}else n.setAttribute(a,T(en))}
+  lastTasks=lastDay=lastWork='';if(!rec&&!piMic)micSays(T('Talk'));if(!busy&&!rec)status()}
+const micSays=s=>{const m=$('mic');if(m.textContent===s)return;m.textContent=s;m.style.fontSize='';const w=document.createRange();w.selectNodeContents(m);const wide=w.getBoundingClientRect().width,room=m.clientWidth-14;if(wide>room)m.style.fontSize=Math.max(9,15*room/wide)+'px'};      // long words shrink to stay in the button
+const fail=m=>{$('error').textContent=m?T(m):''};
+const status=(t=IDLE,on=false)=>{$('status').textContent=T(t);$('status').classList.toggle('on',on)};
 function add(parent,tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
 function bubble(who,text){if(!text)return;add($('chat'),'div',text,'msg '+who);while($('chat').children.length>40)$('chat').firstChild.remove();$('chat').scrollTop=1e9}
 
@@ -170,7 +182,7 @@ const say=t=>post('text',t,'text/plain',t);
 $('yes').onclick=()=>say('yes');$('no').onclick=()=>say('no');
 document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>say(b.dataset.say));
 $('typed').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t){$('text').value='';if(playing)playing.pause();say(t)}};
-for(const [code,name] of Object.entries(LANGUAGES)){const o=add($('language'),'option',name);o.value=code;o.lang=code}
+for(const [code,name] of Object.entries(LANGUAGES)){const o=add($('language'),'option',IN_ENGLISH[code]?name+' · '+IN_ENGLISH[code]:name);o.value=code;o.lang=code}
 $('language').onchange=async()=>{const r=await fetch('/api/language',{method:'POST',body:$('language').value,headers:H}).catch(()=>null);fail(r?.ok?'':r?(await r.text()).replace(/<title[^]*?<\/title>|<[^>]*>/g,' ').replace(/\s+/g,' ').replace(/^ ?Bad Request /,'').trim():"Can't reach Baxi");$('language').blur();refresh()};
 $('fresh').onclick=()=>{$('chat').replaceChildren();post('new_chat','')};
 
@@ -205,9 +217,9 @@ class SilenceWatch {
 }
 
 /* ---------- microphone: recorded here as 16 kHz WAV, understood through the Pi ---------- */
-let rec=null, piMic=null;                          // piMic: what the microphone on the Pi is doing, or null if it has none
+var rec=null; let piMic=null;                          // piMic: what the microphone on the Pi is doing, or null if it has none
 function drawMic(state){const was=piMic;piMic=state;if(rec||(!state&&!was))return;
-  const on=state==='open'||state==='hearing';$('mic').classList.toggle('on',on);$('mic').textContent=state==='hearing'?'Send':on?'Stop':'Talk';
+  const on=state==='open'||state==='hearing';$('mic').classList.toggle('on',on);micSays(T(state==='hearing'?'Send':on?'Stop':'Talk'));
   if(busy||playing||other)return;
   status(state==='open'?'Listening… just speak to Baxi':state==='hearing'?'Hearing you…':state==='thinking'||state==='send'?'Thinking…':state==='ear'?'Say “Hello Baxi”, or press Talk':undefined,!!state&&state!=='off'&&state!=='ear')}
 async function piTalk(){if(playing)playing.pause();fail('');
@@ -224,16 +236,16 @@ async function micOn(){
       let sum=0;for(const x of d)sum+=x*x;$('wave').style.setProperty('--loud',Math.min(1,.2+Math.sqrt(sum/d.length)*10));
       const result=r.watch.hear(Math.sqrt(sum/d.length),performance.now());
       if(result==='finished')micOff();else if(result==='nothing')micOff(false);
-      else status(r.watch.spoke&&r.watch.quiet>2000?`Listening… sending in ${Math.ceil((SILENCE-r.watch.quiet)/1000)}`:'Listening…',true)};
+      else status(r.watch.spoke&&r.watch.quiet>2000?T('Listening… sending in {n}',{n:Math.ceil((SILENCE-r.watch.quiet)/1000)}):'Listening…',true)};
     src.connect(node);node.connect(r.ctx.destination);
-    $('mic').classList.add('on');$('mic').textContent='Send';status('Listening…',true);
+    $('mic').classList.add('on');micSays(T('Send'));status('Listening…',true);
     fetch('/api/state',{method:'POST',body:'listening',headers:H}).catch(()=>{});
     r.timer=setTimeout(micOff,noting?118000:60000);      // a note may be two minutes long
   }catch{r.stream?.getTracks().forEach(t=>t.stop());rec=null;fail('Please allow the microphone, or type instead.')}
 }
 function micOff(send=true){
   const r=rec;if(!r?.watch)return;rec=null;clearTimeout(r.timer);r.stream.getTracks().forEach(t=>t.stop());
-  const rate=r.ctx.sampleRate;r.ctx.close();$('mic').classList.remove('on');$('mic').textContent='Talk';status();
+  const rate=r.ctx.sampleRate;r.ctx.close();$('mic').classList.remove('on');micSays(T('Talk'));status();
   if(send===false||!r.watch.spoke){fail("I didn't hear anything. Press Talk to try again.");return}
   const all=r.chunks.reduce((a,c)=>a+c.length,0),n=Math.min(all,Math.ceil(((r.watch.lastVoice-r.watch.start)/1000+1.2)*rate));   // leave out the silence at the end
   const v=new DataView(new ArrayBuffer(44+n*2)),s=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
@@ -257,11 +269,11 @@ function ringing(on){
   tune();ring={ctx,timer:setInterval(tune,2400)}}
 function callBox(c){                             // called every second with what Baxi is doing
   if(call){if(!c&&!call.over&&call.agent)hangUp(false);return}      // someone else walked up, or time is up: stop at once
-  if(c?.state==='ringing'){if(!$('call').open){$('callTitle').textContent='Baxi is calling';$('callAbout').textContent='About: '+c.title;$('callSaid').hidden=true;
+  if(c?.state==='ringing'){if(!$('call').open){$('callTitle').textContent=T('Baxi is calling');$('callAbout').textContent=c.title;$('callSaid').hidden=true;
       $('answer').hidden=false;$('answer').disabled=false;$('hangup').textContent='Not now';$('call').showModal();if(playing)playing.pause();micOff(false);fail('');ringing(true)}}
   else{ringing(false);if($('call').open)$('call').close()}}
 async function answer(){
-  const mine=call={lines:[]};ringing(false);busy++;$('answer').disabled=true;$('callTitle').textContent='Connecting…';
+  const mine=call={lines:[]};ringing(false);busy++;$('answer').disabled=true;$('callTitle').textContent=T('Connecting…');
   try{
     const r=await fetch('/api/call/answer',{method:'POST',headers:H});if(!r.ok)throw 0;const told=await r.json();
     const {ConversationAgent,BrowserAudioInterface,InteractionType}=await import('/voice_agents.js');
@@ -269,11 +281,11 @@ async function answer(){
       config:{org_id:'baxi',workspace_id:'baxi',app_id:'baxi',user_identifier_type:'custom',user_identifier:'baxi-desk',interaction_type:InteractionType.CALL,
         input_sample_rate:16000,output_sample_rate:16000,agent_variables:told.variables,initial_language_name:told.language,initial_bot_message:told.hello},
       transcriptCallback:async m=>{const words=(m.content||'').trim().replace(/Backsy/g,'Baxi');if(!words)return;const me=m.role==='user';mine.lines.push([me?'me':'baxi',words]);
-        bubble(me?'me':'baxi',words);$('callSaid').hidden=false;$('callSaid').textContent=(me?'You: ':'Baxi: ')+words}});
+        bubble(me?'me':'baxi',words);$('callSaid').hidden=false;$('callSaid').textContent=(me?T('You')+': ':'Baxi: ')+words}});
     await mine.agent.start();
     if(!await mine.agent.waitForConnect(12))throw 0;
     if(mine.over)return;
-    $('answer').hidden=true;$('hangup').textContent='Hang up';$('callTitle').textContent='Talking with Baxi';
+    $('answer').hidden=true;$('hangup').textContent=T('Hang up');$('callTitle').textContent=T('Talking with Baxi');
     mine.timer=setTimeout(()=>hangUp(),told.seconds*1000);
     mine.agent.waitForDisconnect().then(()=>{if(call===mine)hangUp()});
   }catch{if(!mine.over){await hangUp(false);fail("The call didn't connect. You can talk to Baxi here instead.");fetch('/api/call/end',{method:'POST',body:'{"lines":[]}',headers:{...H,'Content-Type':'application/json'}}).catch(()=>{})}}
@@ -285,12 +297,12 @@ async function hangUp(tell=true){
   if(tell)await post('call/end',JSON.stringify({lines:mine.lines}),'application/json');
   busy--;call=null;if(!busy&&!rec)status()}
 $('answer').onclick=answer;
-$('cell').onclick=async()=>{$('cell').disabled=true;const r=await fetch('/api/phone',{method:'POST',headers:H});if(!r.ok)fail(await r.text()||"Baxi can't call your phone right now.");refresh()};
+$('cell').onclick=async()=>{if(askNumber){location.href='/start?to=phone';return}$('cell').disabled=true;const r=await fetch('/api/phone',{method:'POST',headers:H});if(!r.ok)fail(await r.text()||"Baxi can't call your phone right now.");refresh()};
 $('hangup').onclick=()=>{if(call)hangUp();else{ringing(false);$('call').close();say('later')}};
 $('call').addEventListener('cancel',e=>{e.preventDefault();$('hangup').click()});
 
 /* ---------- pages and documents ---------- */
-function show(f){if(!f)return;if(f.size>40*1024*1024){fail('Please keep the file under 40 MB.');return}
+async function show(f){if(!f)return;if(SITE)f=await smaller(f);if(f.size>(SITE?4:40)*1024*1024){fail(SITE?'Please keep the file under 4 MB.':'Please keep the file under 40 MB.');return}
   post('notice',f,f.type||'application/octet-stream','',{'X-File-Name':encodeURIComponent(f.name||'photo.jpg')})}
 let cam=null;const camOff=()=>{cam?.getTracks().forEach(t=>t.stop());cam=null;if($('cam').open)$('cam').close()};
 $('camera').onclick=async()=>{try{cam=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080}}});$('video').srcObject=cam;$('cam').showModal()}catch{fail('The camera is blocked or in use by the face program. You can choose a file, or press N in the face window.')}};
@@ -301,69 +313,89 @@ addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over
 addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');show(e.dataTransfer.files[0])});
 
 /* ---------- email addresses ---------- */
-$('addContact').onclick=()=>{$('contactTitle').textContent='Add an email address';$('contact').hidden=false;$('cname').focus()};
+$('addContact').onclick=()=>{$('contactTitle').textContent=T('Add an email address');$('contact').hidden=false;$('cname').focus()};
 $('contact').querySelector('form').onsubmit=e=>{e.preventDefault();post('contact',JSON.stringify({name:$('cname').value,email:$('cmail').value}),'application/json').then(()=>{$('cname').value=$('cmail').value='';$('contact').hidden=true})};
 
 /* ---------- tasks and everything else on the right ---------- */
 function draw(tasks){const key=JSON.stringify(tasks);if(key===lastTasks)return;lastTasks=key;
   const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.id)),box=$('tasks');box.replaceChildren();
-  if(!tasks.length)add(box,'p',owner?'Nothing waiting. Tell Baxi something you keep putting off.':'Tasks show only when Baxi sees you, alone.');
+  if(!tasks.length)add(box,'p',T(owner?'Nothing waiting. Tell Baxi something you keep putting off.':'Tasks show only when Baxi sees you, alone.'));
   tasks.forEach((t,n)=>{const d=add(box,'details','');d.dataset.id=t.id;d.open=open.has(String(t.id))||(n===0&&!open.size);
     const state={new:'getting ready',ready:'ready',failed:'',sending:'sending',unknown:'check your Sent folder'}[t.prep]||'';
-    add(d,'summary',[t.title,t.due&&(t.due==='overdue'?t.due:'due '+t.due),state].filter(Boolean).join(' · '));
+    add(d,'summary',[t.title,t.due&&(t.due==='overdue'?T('overdue'):T('Due')+': '+t.due),state&&T(state)].filter(Boolean).join(' · '));
     const made=t.draft.body||t.draft.first_bit;
-    if(t.draft.body)add(d,'p','To: '+t.recipient+'\nSubject: '+t.draft.subject);
-    if(t.draft.needs?.length)add(d,'p','It needs: '+t.draft.needs.join(', '));
-    if(made){if(!t.draft.body)add(d,'strong','Baxi started this for you');add(d,'pre',made)}
-    if(t.draft.sources?.length){const p=add(d,'p','Sources Baxi found: ');t.draft.sources.forEach((x,i)=>{if(!/^https?:\/\//.test(x.url))return;if(i)p.append(', ');const a=add(p,'a',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.style.color='inherit'})}
+    if(t.draft.body)add(d,'p',T('To')+': '+t.recipient+'\n'+T('Subject')+': '+t.draft.subject);
+    if(t.draft.needs?.length)add(d,'p',T('It needs')+': '+t.draft.needs.join(', '));
+    if(made){if(!t.draft.body)add(d,'strong',T('Baxi started this for you'));add(d,'pre',made)}
+    if(t.draft.sources?.length){const p=add(d,'p',T('Sources Baxi found')+': ');t.draft.sources.forEach((x,i)=>{if(!/^https?:\/\//.test(x.url))return;if(i)p.append(', ');const a=add(p,'a',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.style.color='inherit'})}
     if(t.kind!=='email'&&t.steps.length){const l=add(d,'ol','');t.steps.forEach(s=>add(l,'li',s.text,s.done?'done':''))}
     const row=add(d,'div','','row');
-    if(t.prep==='ready')add(row,'button','Start','main').onclick=()=>say("let's start");
-    if(calls&&t.steps.length)add(row,'button','Call me about it').onclick=async()=>{const r=await fetch('/api/call/'+t.id,{method:'POST',headers:H});if(!r.ok)fail("Baxi can't call about that right now.");refresh()};
-    if(made)add(row,'button','Copy').onclick=async e=>{await navigator.clipboard.writeText(made);e.target.textContent='Copied'};
-    add(row,'button','Mark as finished').onclick=()=>post('close/'+t.id,'')})}
+    if(t.prep==='ready')add(row,'button',T('Start'),'main').onclick=()=>say("let's start");
+    if(calls&&t.steps.length)add(row,'button',T('Call me about it')).onclick=async()=>{const r=await fetch('/api/call/'+t.id,{method:'POST',headers:H});if(!r.ok)fail("Baxi can't call about that right now.");refresh()};
+    if(made)add(row,'button',T('Copy')).onclick=async e=>{await navigator.clipboard.writeText(made);e.target.textContent=T('Copied')};
+    add(row,'button',T('Mark as finished')).onclick=()=>post('close/'+t.id,'')})}
 const DOING={code:'coding',write:'writing',read:'reading',learn:'learning',meeting:'in a meeting',fun:'taking it easy',other:'something else'};
-let lastDay='';
 function drawDay(day,activity){$('day').hidden=!day;if(!day)return;const key=JSON.stringify([day,activity]);if(key===lastDay)return;lastDay=key;
   const list=$('dayList'),done=day.items.filter(i=>i.mark==='done').length;list.replaceChildren();
-  $('dayCount').textContent=day.items.length?done+' of '+day.items.length+' done':'';
-  if(!day.items.length)add(list,'li','Nothing yet. Try: “today I want to learn graphs, buy milk and call the bank”.');
+  $('dayCount').textContent=day.items.length?T('{done} of {total} done',{done,total:day.items.length}):'';
+  if(!day.items.length)add(list,'li',T('Nothing yet. Try: “today I want to learn graphs, buy milk and call the bank”.'));
   for(const i of day.items){const li=add(list,'li','',i.mark==='done'?'done':'');
-    if(i.mark==='event')add(li,'time',i.clock||'all day');
+    if(i.mark==='event')add(li,'time',i.clock||T('all day'));
     else{const b=add(li,'button',i.mark==='done'?'✓':'','tick');b.disabled=i.mark==='done';b.setAttribute('aria-label','Mark '+i.title+' as finished');b.onclick=()=>post('close/'+i.id,'')}
-    add(li,'span',i.title+(i.mark!=='event'&&i.clock?' · '+i.clock:'')+(i.kind==='learn'?' · learn':''))}
-  $('now').hidden=!activity;if(activity)$('now').textContent='Right now: '+(activity.still?'nothing touched for a while':DOING[activity.kind]+(activity.minutes?', '+activity.minutes+' min':''))}
-let lastWork='';
+    add(li,'span',i.title+(i.mark!=='event'&&i.clock?' · '+i.clock:'')+(i.kind==='learn'?' · '+T('learning'):''))}
+  $('now').hidden=!activity;if(activity)$('now').textContent=T('Right now')+': '+(activity.still?T('nothing touched for a while'):T(DOING[activity.kind])+(activity.minutes?', '+T('{n} min',{n:activity.minutes}):''))}
 function drawWork(list){list=(list||[]).slice(-7);$('sarvam').hidden=!list.length;const key=JSON.stringify(list.map(x=>[x.product,x.did,x.ago>60]));if(key===lastWork)return;lastWork=key;
-  $('work').replaceChildren();for(const x of list){const li=add($('work'),'li','',x.ago>60?'old':'');add(li,'b',x.product);li.append(' '+x.did)}}
-async function refresh(){try{const r=await fetch('/api/status');if(!r.ok)throw 0;const s=await r.json(),now=s.mode==='private'?'':s.person||'';
-    $('mode').textContent=[!s.person?'Baxi sees nobody it knows':s.company?'Someone else is here too':s.mode==='private'?'Baxi is checking who is here':'Baxi sees '+s.person,s.ai==='practice'?'practice mode':'Sarvam on, about ₹'+(s.spent_chat??0)+' this chat, ₹'+s.spent_today+' today',s.sends_email?'emails are REAL':'emails are not really sent'].join(' · ');
-    $('hi').textContent=now?'Hi '+now:'Hello';practice=s.ai==='practice';noting=s.mode==='noting';document.documentElement.style.setProperty('--mine',s.colour||'#ffa840');
+  $('work').replaceChildren();for(const x of list){const li=add($('work'),'li','',x.ago>60?'old':'');add(li,'b',x.product);li.append(' '+T(x.did))}}
+async function refresh(){if(napping)return;try{const r=await fetch('/api/status');if(SITE&&r.status===401){location.href='/';return}if(!r.ok)throw 0;const s=await r.json(),now=s.mode==='private'?'':s.person||'';
+    if(SITE)site(s);else $('mode').textContent=[T(!s.person?'Baxi sees nobody it knows':s.company?'Someone else is here too':s.mode==='private'?'Baxi is checking who is here':'Baxi sees you'),s.ai==='practice'?T('practice mode'):T('Sarvam is on')+' · ₹'+(s.spent_chat??0)+' / ₹'+s.spent_today,T(s.sends_email?'emails are REAL':'emails are not really sent')].join(' · ');
+    wear(s.language);$('hi').textContent=now?T('Hello')+', '+now:T('Hello');practice=s.ai==='practice';noting=s.mode==='noting';document.documentElement.style.setProperty('--mine',s.colour||'#ffa840');
     if(owner&&now!==owner){                       // someone else is here: remove the last person's words and stop reading them aloud
       if(playing)playing.pause();$('chat').replaceChildren();for(const id of ['text','cname','cmail'])$(id).value='';$('contact').hidden=true}
     if(now!==owner)lastTasks='';owner=now;
-    if(calls!==!!s.calls){calls=!!s.calls;lastTasks=''} $('cell').hidden=!s.phone;$('cell').disabled=!!s.on_phone;$('cell').textContent=s.on_phone?'Calling your phone… If it’s over, press Talk':'Call my cell phone'; callBox(other&&!call?null:s.call);      // only the page that speaks rings
+    if(calls!==!!s.calls){calls=!!s.calls;lastTasks=''} $('cell').hidden=!s.phone&&!askNumber;$('cell').disabled=!!s.on_phone;$('cell').textContent=T(s.on_phone?'Calling your phone… If it’s over, press Talk':'Call my cell phone'); callBox(other&&!call?null:s.call);      // only the page that speaks rings
     $('language').hidden=!s.language;if(s.language&&document.activeElement!==$('language'))$('language').value=s.language;
-    $('yes').textContent=s.yes_no_words?.[0]||'Yes';$('no').textContent=s.yes_no_words?.[1]||'No';$('answers').hidden=!s.yes_no;drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
-    $('session').hidden=!s.session;if(s.session){$('left').textContent=Math.floor(s.session.left/60)+':'+String(s.session.left%60).padStart(2,'0');$('step').textContent=(s.session.paused?'Paused while you are away. ':'')+s.session.step}
+    $('yes').textContent=s.yes_no_words?.[0]||T('Yes');$('no').textContent=s.yes_no_words?.[1]||T('No');$('answers').hidden=!s.yes_no;drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
+    $('session').hidden=!s.session;if(s.session){$('left').textContent=Math.floor(s.session.left/60)+':'+String(s.session.left%60).padStart(2,'0');$('step').textContent=(s.session.paused?T('Paused while you are away.')+' ':'')+s.session.step}
     drawMic(s.mic||null);
     const v=s.viva;$('viva').hidden=!v;$('docButtons').hidden=!!v;       // other buttons would be taken as an answer
-    if(v){$('vivaCount').textContent='question '+v.n+' of '+v.total+' '+v.marks.map(m=>({right:'✓',partly:'½',wrong:'✗'}[m])).join(' ');$('vivaQuestion').textContent=v.question}
+    if(v){$('vivaCount').textContent=T('question {n} of {total}',{n:v.n,total:v.total})+' '+v.marks.map(m=>({right:'✓',partly:'½',wrong:'✗'}[m])).join(' ');$('vivaQuestion').textContent=v.question}
     const d=s.document;$('doc').hidden=!d;
-    if(d){$('docName').textContent=d.name;$('docInfo').textContent=(d.pages?d.pages+(d.pages===1?' page. ':' pages. '):'')+'Ask about it in your own words.';$('docPoints').replaceChildren();d.points.forEach(p=>add($('docPoints'),'li',p))}
-    const t=s.today;$('todayCard').hidden=!t;if(t)$('today').textContent=`${t.water} glasses of water · ${t.sitting} min at the desk · ${t.breaks} breaks · mood ${t.mood?t.mood+' of 5':'not given'}`;
-    if(s.need_address&&s.need_address!==waitingName){$('contactTitle').textContent='What is the email address for '+s.need_address+'?';$('contact').hidden=false;$('cname').value=s.need_address;$('cmail').focus()}
+    if(d){$('docName').textContent=d.name;$('docInfo').textContent=(d.pages?T('Pages')+': '+d.pages+'. ':'')+T('Ask about it in your own words.');$('docPoints').replaceChildren();d.points.forEach(p=>add($('docPoints'),'li',p))}
+    const t=s.today;$('todayCard').hidden=!t;if(t)$('today').textContent=[T('Glasses of water')+': '+t.water,T('Minutes at the desk')+': '+t.sitting,T('Breaks')+': '+t.breaks,T('Mood')+': '+(t.mood?t.mood+'/5':'–')].join(' · ');
+    if(s.need_address&&s.need_address!==waitingName){$('contactTitle').textContent=T('What is the email address?')+' ('+s.need_address+')';$('contact').hidden=false;$('cname').value=s.need_address;$('cmail').focus()}
     waitingName=s.need_address||'';
-  }catch{$('mode').textContent="can't reach Baxi"}}
+  }catch{$('mode').textContent=T("Can't reach Baxi")}}
+/* ---------- on the website: Baxi's screen comes as one long answer, big photos are made smaller, and an empty page lets Baxi sleep ---------- */
+let napping=false,askNumber=false,used=Date.now(),timing=false;
+function site(s){const w=s.web||{};askNumber=!SITE.guest&&!s.phone&&!w.number&&s.calls!==undefined;timing=!!(s.session||s.on_phone||s.call||w.waiting);
+  $('mode').textContent=[s.ai==='practice'?T('practice mode'):T('Sarvam is on')+' · ₹'+s.spent_today+' / ₹'+w.limit,w.calendar?'Google Calendar':T('pretend calendar'),T('emails are not really sent')].join(' · ')}
+async function live(){for(;;){
+  if(document.hidden||napping){await new Promise(r=>setTimeout(r,400));continue}
+  const stop=new AbortController();try{
+    const r=await fetch('/live',{signal:stop.signal});if(!r.ok)throw 0;const from=r.body.getReader();let have=new Uint8Array(0);
+    for(;;){const {done,value}=await from.read();if(done||document.hidden||napping){stop.abort();break}
+      const all=new Uint8Array(have.length+value.length);all.set(have);all.set(value,have.length);have=all;let newest=null;
+      while(have.length>4){const n=new DataView(have.buffer,have.byteOffset).getUint32(0);if(have.length<4+n)break;newest=have.slice(4,4+n);have=have.slice(4+n)}
+      if(newest){const url=URL.createObjectURL(new Blob([newest],{type:'image/png'}));$('screen').onload=$('screen').onerror=()=>URL.revokeObjectURL(url);$('screen').src=url}}
+  }catch{if(!document.hidden)await new Promise(r=>setTimeout(r,1500))}}}
+async function smaller(f){if(!/^image\/(jpeg|png|webp)/.test(f.type)||f.size<3*1024*1024&&f.type!=='image/webp')return f;
+  try{const p=await createImageBitmap(f),k=Math.min(1,2200/Math.max(p.width,p.height)),c=document.createElement('canvas');c.width=p.width*k;c.height=p.height*k;c.getContext('2d').drawImage(p,0,0,c.width,c.height);
+    return new File([await new Promise(done=>c.toBlob(done,'image/jpeg',.88))],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'})}catch{return f}}
+if(SITE){for(const e of ['pointerdown','keydown','pointermove'])addEventListener(e,()=>{used=Date.now()},{passive:true});
+  const nap=document.createElement('dialog');nap.id='nap';nap.innerHTML='<h2></h2><p></p><button class="main"></button>';document.body.append(nap);
+  nap.querySelector('button').onclick=()=>nap.close();nap.onclose=()=>{napping=false;used=Date.now();refresh();claim()};
+  setInterval(()=>{if(napping||call||rec||playing||timing||Date.now()-used<30*60*1000)return;napping=true;nap.querySelector('h2').textContent=T('Baxi is having a nap');nap.querySelector('p').textContent=T('Nobody was here for half an hour. Everything is saved.');nap.querySelector('button').textContent=T('Wake Baxi');nap.showModal()},5000);
+  for(const f of fixed)if(f[2].startsWith('Sarvam reads it and may keep it')){f[2]='Sarvam reads it and may keep it for up to 8 days. Up to 4 MB.';f[0].data=f[2]}}
 /* ---------- only one page speaks: the newest, or the one you click ---------- */
 const PAGE=Math.random().toString(36).slice(2);let other=false;
 async function claim(){try{await fetch('/page',{method:'POST',body:PAGE,headers:H});other=false;status()}catch{}}
 for(const e of ['pointerdown','keydown'])addEventListener(e,()=>{if(other)claim()},true);
-async function listen(){await claim();for(;;){try{if(other)status('Baxi is talking in another window. Click here to use this one.');else if(!rec&&!busy&&!playing){const r=await fetch('/api/events?wait=1&page='+PAGE);if(r.status===409){other=true;if(playing)playing.pause();continue}if(r.status===200){while(rec||busy||playing)await new Promise(r=>setTimeout(r,100));busy++;refresh();await hear(r);busy--;if(!busy&&!rec)status()}else if(r.status!==204)throw 0;await new Promise(r=>setTimeout(r,50));continue}}catch{}await new Promise(r=>setTimeout(r,500))}}
-(function picture(){const i=new Image();i.onload=()=>{$('screen').src=i.src;setTimeout(picture,120)};i.onerror=()=>setTimeout(picture,2000);i.src='/api/screen.png?'+Date.now()})();
-(function mirror(){const i=new Image();i.onload=()=>{$('webcam').src=i.src;$('you').hidden=false;setTimeout(mirror,100)};i.onerror=()=>{$('you').hidden=true;setTimeout(mirror,2000)};i.src='/camera.jpg?'+Date.now()})();
+async function listen(){await claim();for(;;){try{if(napping)await new Promise(r=>setTimeout(r,500));else if(other)status('Baxi is talking in another window. Click here to use this one.');else if(!rec&&!busy&&!playing){const r=await fetch('/api/events?wait=1&page='+PAGE);if(r.status===409){other=true;if(playing)playing.pause();continue}if(r.status===200){while(rec||busy||playing)await new Promise(r=>setTimeout(r,100));busy++;refresh();await hear(r);busy--;if(!busy&&!rec)status()}else if(r.status!==204)throw 0;await new Promise(r=>setTimeout(r,50));continue}}catch{}await new Promise(r=>setTimeout(r,500))}}
+SITE?live():(function picture(){const i=new Image();i.onload=()=>{$('screen').src=i.src;setTimeout(picture,120)};i.onerror=()=>setTimeout(picture,2000);i.src='/api/screen.png?'+Date.now()})();
+if(!SITE)(function mirror(){const i=new Image();i.onload=()=>{$('webcam').src=i.src;$('you').hidden=false;setTimeout(mirror,100)};i.onerror=()=>{$('you').hidden=true;setTimeout(mirror,2000)};i.src='/camera.jpg?'+Date.now()})();
 $('again').onclick=async()=>{$('again').disabled=true;status('Looking again…',true);try{await fetch('/camera/again',{method:'POST',headers:H})}catch{}setTimeout(()=>{$('again').disabled=false;status()},3000)};
-status();setInterval(refresh,1000);refresh();listen();
+fetch('/words.json').then(r=>r.json()).then(w=>{words=w;refresh()}).catch(()=>{});
+status();setInterval(refresh,SITE?1500:1000);refresh();listen();
 </script>
 </body>
 </html>

@@ -31,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT / "pi"), str(ROOT / "laptop")]
 
-from baxi.config import Person, Settings, read_env_file  # noqa: E402
+from baxi.config import LANGUAGES, TRANSLATED, Person, Settings, read_env_file  # noqa: E402
 import link  # noqa: E402
 from activity import look  # noqa: E402
 from baxi.day import KINDS  # noqa: E402
@@ -40,7 +40,7 @@ from talk_app import PORT, create_app  # noqa: E402
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument("--person", default="Afreen")
-p.add_argument("--language", default="en-IN", choices=["en-IN", "hi-IN", "kn-IN"])
+p.add_argument("--language", default="en-IN", choices=LANGUAGES + TRANSLATED, metavar="ta-IN", help="any of the 23 languages. The 20 besides English, Hindi and Kannada need --real")
 p.add_argument("--real", action="store_true", help="use Sarvam; needs SARVAM_API_KEY in .env")
 p.add_argument("--rupees", type=float, default=5, help="with --real: stop after about this many rupees (default 5)")
 p.add_argument("--calendar", action="store_true", help="add and read real Google Calendar events")
@@ -56,7 +56,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     settings = Settings(data_dir=Path(folder), key="laptop", session_minutes=2, settle=45, offer_gap=30, offer_wait=45,
                         break_minutes=1, ai="sarvam" if args.real else "practice", daily_rupees=args.rupees)
     people = {"Afreen": Person("Afreen"), "Abhishek": Person("Abhishek", "hi-IN"), "Akshay": Person("Akshay", "kn-IN")}
-    people[args.person] = Person(args.person, args.language)
+    extra = args.language in TRANSLATED
+    people[args.person] = Person(args.person, "en-IN" if extra else args.language, speaks=args.language if extra else "")
     if args.calendar:
         for name, person in people.items():
             person.calendar_token = link.token_for(name, args.person)

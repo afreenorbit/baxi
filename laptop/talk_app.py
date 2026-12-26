@@ -55,6 +55,10 @@ def create_app(pi, key, send=link.send, camera=None, look_again=None, hosts=(f"l
     def voice_agents():                        # Sarvam's own page program for calls, copied here so nothing loads from elsewhere
         return send_from_directory(link.HERE / "ui", "voice_agents.js")
 
+    @app.get("/words.json")
+    def words():                               # the page's own words in 22 languages: translate_screens.py
+        return send_from_directory(link.HERE / "ui", "words.json")
+
     @app.get("/baxi_font.woff2")
     def font():                                # Shantell Sans, open licence beside it. Copied here for the same reason
         return send_from_directory(link.HERE / "ui", "baxi_font.woff2", mimetype="font/woff2")
