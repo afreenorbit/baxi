@@ -35,96 +35,28 @@ The pictures come from our videos, which are cut shorter. The phone with Baxi's 
 
 ## Use it now, on the website
 
-Open **[heybaxi.vercel.app](https://heybaxi.vercel.app)** on a laptop or a phone.
+[Open the website](https://heybaxi.vercel.app/) · [Read the guide](https://heybaxi.vercel.app/guide) · [View every screen in the walkthrough](docs/GALLERY.md)
 
-![The website: the first page, setting up, Baxi with its live screen, and past chats](docs/pictures/website.jpg)
-
-**Only curious?** Press **Look around first**. No account needed. You get a Baxi with a pretend calendar for a day.
-
-**To keep it:**
-
-1. Press **Sign in with Google**. There is no password to make.
-2. Write your name and pick **one of 23 languages**. Baxi's screen on the page shows how it will look.
-3. Press **Connect my calendar**. If Google says it hasn't checked this app yet, press **Advanced**, then **Go to Baxi**, and tick both boxes. You can skip this.
-4. For calls, add your mobile number and tick that it's yours.
-5. Choose how long one sitting lasts (5, 10 or 25 minutes) and whether you want water and stretch reminders. Try your microphone.
-6. Press **Start with Baxi**, then **Talk**, and say what you keep putting off.
-
-| On the website | |
+| Home | Baxi's desk |
 | --- | --- |
-| **Baxi** | Talk or type. Its LCD is live on the page. Your tasks, today's list, timers, and **Show Baxi a page** for a PDF, Word file or photo |
-| **Call my cell phone** | Baxi rings you, tells you your day and sends you back to work. Twice a day |
-| **Chats** | Everything you've said before. Read it or delete it |
-| **Profile** | Name, language, colour, calendar, number, reminders. Sign out, or delete everything |
-| **Guide** | What to say, and help when you're stuck |
+| ![The website offers Google sign-in and guest access](docs/pictures/web/home.png) | ![Guest view with Talk, typing, the year-end list and document upload](docs/pictures/web/desk.png) |
 
-What people store is encrypted before it reaches the database, and everyone has a daily limit. How it's built, and how to put up your own:
-[website/README.md](website/README.md).
+1. Choose **Look around first** for a one-day guest session. Returning guests can choose **Continue as guest** or **Sign in with Google**. Guest work stays separate from your Google account.
+2. For a personal workspace, sign in with Google. Set your name, language, colour, reminders and session length. Choose **Start with Baxi**.
+3. Press **Talk** or type. Try *Start a timer for two minutes*. Use **Show Baxi a page** for a PDF, Word file or photo up to 4 MB. Ask *Take my viva* for an oral quiz.
+4. Open **Chats** to revisit a conversation, **Profile** to change settings, or **Home** to return to the landing page. Keep the Baxi page open during timers and scheduled calls.
 
-## Run it on your own computer
+**Calendar access.** New Google Calendar connections are paused pending Google verification. New users get a demo calendar. Existing connections can still be disconnected in Profile. Google sign-in is separate.
 
-You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). In PowerShell:
+**Email and calls.** The website prepares a draft. You choose **Copy** or **Open in my email app** and send it yourself. Phone calls require a signed-in account and a confirmed Indian mobile number. Guests cannot place calls. [Service limits](website/README.md#limits) · [Privacy](https://heybaxi.vercel.app/privacy)
 
-```powershell
-git clone https://github.com/afreenorbit/baxi
-cd baxi
-python -m venv .venv
-.\.venv\Scripts\pip install -r pi\requirements.txt -r laptop\requirements.txt
-```
+## The phone app
 
-**Free, without any key** (simple English rules, basic drafts):
+The Android companion brings conversations from the **desk robot** to your phone. Open **Baxi** for the latest exchange, **Chats** for earlier conversations and **Profile** to change language or chat saving.
 
-```powershell
-.\.venv\Scripts\python run_on_laptop.py
-```
+![Sign-in, latest conversation, Chats and Profile with sample data](phone_app/screens.png)
 
-**With real Sarvam:** copy the settings file, and put your key from [dashboard.sarvam.ai](https://dashboard.sarvam.ai) after `SARVAM_API_KEY=`.
-
-```powershell
-copy .env.example .env
-notepad .env
-.\.venv\Scripts\python run_on_laptop.py --real
-```
-
-It spends up to about ₹5 of Sarvam credits. Emails are never really sent from here. Add any of these at the end:
-
-| Add | What it does |
-| --- | --- |
-| `--language ta-IN` | Starts in Tamil. [All the codes](#languages) |
-| `--rupees 20` | Lets it spend more |
-| `--face` | Your webcam decides who is there. Needs [your own face model](face_training/) |
-| `--calendar` | Your real Google Calendar, after [connecting it](docs/GOOGLE_CALENDAR.md) |
-
-### All the settings
-
-They go in `.env`, which is never pushed. Only the first is needed.
-
-| Setting | What it turns on | How to get it |
-| --- | --- | --- |
-| `SARVAM_API_KEY` | Everything Sarvam does, except calls | [dashboard.sarvam.ai](https://dashboard.sarvam.ai) |
-| `SARVAM_VOICE_KEY`, `_ORG`, `_WORKSPACE`, `_AGENT`, `_VERSION` | Calls on the page | [docs/VOICE_AGENT.md](docs/VOICE_AGENT.md) |
-| `SARVAM_PHONE_CONNECTION`, `SARVAM_PHONE_NUMBER` | Calls to your real phone | [Rent a number](docs/VOICE_AGENT.md#your-own-phone) |
-| `BAXI_PHONE_YOURNAME` | Whose phone rings | Your own number, like +919876543210 |
-| `BAXI_WEB_…`, `GOOGLE_CLIENT_…` | Your own copy of the website | [website/README.md](website/README.md) |
-
-To see the screens change, type one of these in the same window and press Enter: a name such as `Akshay`, `nobody`, `doing fun 60`,
-or `day 2030-01-07 09:00` to jump ahead. To check every Sarvam product and language (about ₹5): `.\.venv\Scripts\python check_sarvam.py`
-
-**The website, on your computer:**
-
-```powershell
-.\.venv\Scripts\pip install -r requirements-demo.txt
-.\.venv\Scripts\python website\server.py
-```
-
-## Build the robot
-
-1. Wire the LCD touchscreen: [docs/WIRING_LCD.md](docs/WIRING_LCD.md)
-2. Set up the Raspberry Pi, with two commands: [docs/SETUP_PI.md](docs/SETUP_PI.md)
-3. Connect the laptop, which sees faces and lends its microphone: [docs/SETUP_LAPTOP.md](docs/SETUP_LAPTOP.md)
-4. Teach it your face: [face_training/](face_training/)
-
-The 3D-printed body is optional: [body/PRINT_GUIDE.md](body/PRINT_GUIDE.md)
+The app is available to our testers. A public release is planned. Website accounts and Android logins are separate. [Try sample conversations locally](phone_app/README.md#local-preview) or [set up an installed build](phone_app/README.md#using-an-installed-build).
 
 ## Don't carry it into 2027
 
@@ -290,15 +222,115 @@ English, Hindi and Kannada are Baxi's own sentences and rules; the other twenty 
 A yes is matched with fixed words in the language you really spoke. A translation never counts as a yes. In the twenty translated
 languages, your own task names and the first pages Baxi writes stay in English. How each one did: [docs/STATUS.md](docs/STATUS.md).
 
-## The phone app
+## Setup
 
-Sign in and see every talk you've had with the robot, and tell it about yourself. Pick any of the 23 languages there, and the robot follows.
-Each person sees only their own.
+Choose the part you want to run. The public website needs no installation. The commands below use PowerShell and Git. For the website or laptop you need Python 3.11 or newer. For the Android preview you need Node.js and npm. Skip the virtual environment if you only want the app.
 
-![Sign in, Baxi's first page, chats and the profile, with made-up chats](phone_app/screens.png)
+```powershell
+git clone https://github.com/afreenorbit/baxi
+cd baxi
+python -m venv .venv
+```
 
-For now it has three accounts, for the three of us. Anyone else can use the website, which has the same look and the same tabs.
-To build the app with accounts of your own: [phone_app/README.md](phone_app/README.md).
+### Website and server
+
+From the repository root in a fresh checkout, start the free practice server.
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements-demo.txt
+$env:BAXI_AI = "practice"
+.\.venv\Scripts\python website\server.py
+```
+
+Open [localhost:7870](http://localhost:7870) and press **Look around first**. With no cloud settings, stopping the process clears the data. For an existing configured checkout, use the [isolated local command](website/README.md#try-it-on-your-computer).
+
+For your own hosted server, follow the [deployment guide](website/README.md#put-your-own-online).
+
+1. Create a Supabase project, run [website/setup.sql](website/setup.sql) and configure the web key and encryption secret. Keep the encryption secret safe across deployments.
+2. Configure a Google web client for sign-in. Register the exact callback `https://YOUR-NAME.vercel.app/google/back`.
+3. Configure Sarvam and the daily budgets. Voice calls require separate settings. Deploy the container to your Vercel project and [check the guest and account flows](website/README.md#check-the-deployment).
+
+### Android preview and installation
+
+- **Preview without a robot.** Run [the two local processes](phone_app/README.md#local-preview) for sample Supabase data and Expo. Sign in with the fixture account and open **Cricket viva**.
+- **Build for a robot.** Follow the [Android setup guide](phone_app/README.md#setting-it-up). Apply the app SQL, create separate user and robot logins, map each person, configure the publishable key and connect the Pi.
+- **Install or update.** The current Expo `phone` profile builds an internal APK. Open the build link on Android, install it and use your provisioned account. [Distribution and updates](phone_app/README.md#making-a-new-version)
+
+## Run it on your own computer
+
+To simulate the robot and laptop together, use the same checkout and virtual environment. This opens [localhost:8765](http://localhost:8765).
+
+```powershell
+.\.venv\Scripts\python -m pip install -r pi\requirements.txt -r laptop\requirements.txt
+```
+
+**Free, without any key** (simple English rules, basic drafts):
+
+```powershell
+.\.venv\Scripts\python run_on_laptop.py
+```
+
+**With real Sarvam**, copy the settings file if needed, and put your key from [dashboard.sarvam.ai](https://dashboard.sarvam.ai) after `SARVAM_API_KEY=`.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+.\.venv\Scripts\python run_on_laptop.py --real
+```
+
+It spends up to about ₹5 of Sarvam credits. Emails are never really sent from here. Add any of these at the end:
+
+| Add | What it does |
+| --- | --- |
+| `--language ta-IN` | Starts in Tamil. [All the codes](#languages) |
+| `--rupees 20` | Lets it spend more |
+| `--face` | Your webcam decides who is there. Needs [your own face model](face_training/) |
+| `--calendar` | Your real Google Calendar, after [connecting it](docs/GOOGLE_CALENDAR.md) |
+
+### All the settings
+
+They go in `.env`, which is never pushed. Practice mode needs no key. Real Sarvam inference needs the first setting.
+
+| Setting | What it turns on | How to get it |
+| --- | --- | --- |
+| `SARVAM_API_KEY` | Everything Sarvam does, except calls | [dashboard.sarvam.ai](https://dashboard.sarvam.ai) |
+| `SARVAM_VOICE_KEY`, `_ORG`, `_WORKSPACE`, `_AGENT`, `_VERSION` | Calls on the page | [docs/VOICE_AGENT.md](docs/VOICE_AGENT.md) |
+| `SARVAM_PHONE_CONNECTION`, `SARVAM_PHONE_NUMBER` | Calls to your real phone | [Rent a number](docs/VOICE_AGENT.md#your-own-phone) |
+| `BAXI_PHONE_YOURNAME` | Whose phone rings | Your own number, like +919876543210 |
+| `BAXI_WEB_…`, `GOOGLE_CLIENT_…` | Your own copy of the website | [website/README.md](website/README.md) |
+
+To see the screens change, type one of these in the same window and press Enter: a name such as `Akshay`, `nobody`, `doing fun 60`,
+or `day 2030-01-07 09:00` to jump ahead. To check every Sarvam product and language (about ₹5): `.\.venv\Scripts\python check_sarvam.py`
+
+## Build the robot
+
+1. Wire the LCD touchscreen: [docs/WIRING_LCD.md](docs/WIRING_LCD.md)
+2. Set up the Raspberry Pi, with two commands: [docs/SETUP_PI.md](docs/SETUP_PI.md)
+3. Connect the laptop, which sees faces and lends its microphone: [docs/SETUP_LAPTOP.md](docs/SETUP_LAPTOP.md)
+4. Teach it your face: [face_training/](face_training/)
+
+The 3D-printed body is optional: [body/PRINT_GUIDE.md](body/PRINT_GUIDE.md)
+
+## Tests
+
+Run the Python tests and microphone silence checks from the repository root after installing the laptop and website dependencies. These tests use stand-ins and spend no Sarvam credits.
+
+```powershell
+.\.venv\Scripts\python -m pip install pytest
+.\.venv\Scripts\python -m pytest -q tests
+node tests\test_silence.js
+```
+
+For the Android app, run these from the repository root in a separate terminal.
+
+```powershell
+cd phone_app
+npm ci
+npm test
+npm run check
+```
+
+[Year-end examples](tests/test_old_year.py) · [Website tests](tests/test_website.py) · [Language checks](tests/test_languages.py) · [Real device tests](docs/STATUS.md)
 
 ## The body
 
@@ -314,7 +346,7 @@ The screen and the Raspberry Pi work today. The 3D-printed body is still printin
 | `laptop/` | Face recognition, and the page with the microphone and speaker |
 | `website/` | The website: sign-in, setup, chats, and a Baxi for each person. [How to put up your own](website/README.md) |
 | `phone_app/` | The Android app: your own chats with Baxi and your profile, behind your own login. [How to set it up](phone_app/README.md) |
-| `face_training/` | Photos, the training notebook and a program to test recognition |
+| `face_training/` | Training notebook. Supply your own photos locally. |
 | `body/` | The robot's 3D-printed shell |
 | `docs/`, `tests/` | Guides and automatic tests |
 
