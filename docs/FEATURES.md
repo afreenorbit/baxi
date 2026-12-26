@@ -166,6 +166,21 @@ Each day opens with its own screen and face:
 After 8 pm, once, Baxi says how much you finished.
 **Code:** `day.py`, `Brain.actions`, `Assistant._several`, `_read_day`, `_tick_off`, `_recap`.
 
+### Don't carry it into 2027
+
+Press **Clear my 2026 list**, or say it. Baxi asks what you kept putting off, and you say it all at once: "Renew my passport, email my professor, book the dentist".
+
+| Step | What Baxi does |
+| --- | --- |
+| It sorts the list | The easiest first: an email it can write, then a quick errand, then bigger work |
+| It starts at once | It writes the email, or makes small steps and looks for free times, while you wait |
+| You finish one | It's ticked under "Not into 2027", and Baxi goes on with the next |
+| "Later" twice | It asks what's in the way and makes the task smaller, as with any task |
+
+Nothing is sent or booked without a clear yes. The LCD shows the list too. Only things you said go on it: a title with none of your words is replaced by your own words.
+Until June, the list is still last year's.
+**Code:** `Brain.put_off`, `Assistant._old_year`, `_year_list`, `_year_next`, `_year_done`.
+
 ## 10. It notices what you're doing
 
 Optional. Start `laptop/activity.py`, or `start_laptop.ps1 -Activity`. The laptop then sends one word, never names or pictures

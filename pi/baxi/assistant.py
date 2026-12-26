@@ -36,7 +36,7 @@ from dataclasses import dataclass, replace
 from . import calendar_voice, dates, timer, voice_agent, words
 from . import day as days
 from .agent import MINUTES, Job
-from .brain import blanks
+from .brain import EASIEST, blanks
 from .mail_agent import Allowance, MailJob
 from .config import give_colours
 from .mailer import valid_address
@@ -57,7 +57,7 @@ NEXT = {"read_page": "web_search", "web_search": "save_first_page", "save_first_
 PHONE_A_DAY, PHONE_GAP = 5, 120        # phone calls to one person: at most this many a day, and this many seconds apart
 CALL_GAP = 3 * 3600                    # seconds before Baxi calls about the same task again by itself
 MISSED = (5, 45)                       # minutes after a booked time began: nothing started, so Baxi calls
-PRIVATE = ("call", "clock", "reminder", "today", "doing", "paused", "drift", "viva")      # screens only their owner may see
+PRIVATE = ("call", "clock", "reminder", "today", "year", "doing", "paused", "drift", "viva")      # screens only their owner may see
 FOCUS = ("code", "write", "read", "learn", "meeting")                    # Baxi doesn't interrupt these with a task
 
 
@@ -114,6 +114,7 @@ class Assistant:
         self.allowance = Allowance(settings.data_dir / "limits.db")      # agent emails used today. A website can share one
         self.account = None                                # whose allowance it is, when not the person's name (public_demo.py)
         self.signs = ""                                    # how emails are signed when Baxi doesn't know their real name
+        self.year_first = None                             # (person, task): the next thing on the year's list, brought up as soon as it's ready
         self.own_mail = False                              # the website: they send emails from their own email app, never from here
         self.running = {}                                  # person -> jobs being done for them now
         self.timers = {}                                   # person -> their own timer. It goes on when they walk away
@@ -468,6 +469,8 @@ class Assistant:
                 elif info and now >= after:
                     del self.pending[self.person]
                     self._check_date(info, lang)
+                elif self._bring_year():
+                    pass
                 elif now < self.settled_at:
                     pass                                   # they've just sat down, or had a hard day: let them be
                 elif self.tell_day:
@@ -1095,6 +1098,8 @@ class Assistant:
         done, total = self.store.finish_step(self.ctx["step_id"])
         self.store.log(self.person, "step_done", task["id"])
         self._idle()
+        if done == total and self._on_year(task):
+            return self._year_done(task, lang)
         if done == total and (task["kind"] in days.LIST or task["deadline"] == self.today().isoformat()):
             return self._crossed_off(task, lang)
         self._show({"kind": "done", "done": done, "total": total}, 10)
@@ -1114,6 +1119,8 @@ class Assistant:
         self.store.update(task["id"], status="done", active=self.clock())
         self.store.log(self.person, "closed", task["id"])
         self._set("ticked", 30, task_id=task["id"], lang=lang)
+        if self._on_year(task):
+            return self._year_done(task, lang, offer=False)            # "no" now means it isn't finished, so the next one waits
         if task["kind"] in days.LIST or task["deadline"] == self.today().isoformat():
             return self._crossed_off(task, lang)
         self._show({"kind": "done", "text": task["title"] if can_draw(task["title"]) else ""}, 10)
@@ -1208,6 +1215,102 @@ class Assistant:
         titles = [e["title"] for e in events]              # the same thing on several days: say the days instead
         return self._line("events_added", lang, "happy", items=", ".join(titles) if len(set(titles)) == len(titles) else "; ".join(self._when(e, lang) for e in events))
 
+    # ------------------------------------------------------------- "don't carry it into 2027" ---
+    def _year(self):
+        """The year whose leftovers are being cleared. In spring it is still last year's."""
+        now = self.today()
+        return now.year if now.month >= 7 else now.year - 1
+
+    def _on_year(self, task):
+        return any(t["id"] == task["id"] for t in self.store.year_tasks(task["person"], self._year()))
+
+    def _year_open(self):
+        """What's left on the list, the easiest first."""
+        return sorted((t for t in self.store.year_tasks(self.person, self._year()) if t["status"] == "open"), key=lambda t: EASIEST.index(t["kind"]))
+
+    def _show_year(self, seconds=12):
+        items = self.store.year_tasks(self.person, self._year())
+        self._show({"kind": "year", "next": self._year() + 1, "look": "plain" if self._year_open() else "done",
+                    "items": [("", t["title"], "open" if t["status"] == "open" else "done") for t in sorted(items, key=lambda t: t["status"] != "open")]}, seconds)
+
+    def _old_year(self, asked, lang):
+        """"Clear my 2026 list": asks what they put off, or goes on with what's left."""
+        if asked == "clear" and self._year_open():
+            return self._year_next(lang, say("year_listed", lang, items=", ".join(t["title"] for t in self._year_open()), next=self._year() + 1, title=self._year_open()[0]["title"]))
+        self._idle()
+        self._set("old_year", 180, lang=lang)
+        return self._line("year_ask", lang, "happy", year=self._year())
+
+    def _year_list(self, text, lang):
+        """Their answer: every thing in it goes on the list, and Baxi starts on the easiest. None = it was about something else."""
+        if words.answer(text) in ("no", "later") and words.plain(text):
+            self._idle()
+            return self._line("later_ok", lang)
+        found = self.brain.put_off(text, lang)
+        if not found:
+            again = self.ctx.get("again")
+            self._idle()
+            if again:
+                return None
+            self._set("old_year", 180, lang=lang, again=True)
+            return self._line("year_none", lang)
+        have = {t["title"].casefold() for t in self._year_open()}
+        for x in found:
+            if x["title"].casefold() in have:
+                continue
+            task_id = self.store.add_task(self.person, x["title"], x["kind"], x["about"], x["recipient"], None, lang)
+            self.store.put_on_year(task_id, self._year())
+            self.store.log(self.person, "added", task_id)
+            if x["kind"] == "todo":                        # nothing to prepare, so no AI call
+                self.store.set_steps(task_id, [{"text": x["title"], "minutes": self.s.session_minutes}])
+                self.store.update(task_id, prep="ready")
+            else:
+                self.busy[self.person] = "making"
+                self.jobs.put(("task", task_id))
+        left = self._year_open()
+        return self._year_next(lang, say("year_listed", lang, items=", ".join(t["title"] for t in left), next=self._year() + 1, title=left[0]["title"]))
+
+    def _year_next(self, lang, before, wait=True):
+        """Says `before`, and offers the easiest thing left, now or as soon as Baxi has prepared it."""
+        self._idle()
+        task = self._year_open()[0]
+        if task["prep"] in ("new", "sending", "unknown"):
+            self.year_first = (self.person, task["id"])
+            self._show_year()
+            line = self._line("year_wait", lang, "happy")
+            line.text = f"{before} {line.text}" if wait else before
+            return line
+        self.year_first = None
+        self.store.update(task["id"], offered_at=self.clock())
+        self.last_offer = self.clock()
+        line = self._offer_line(task, lang)
+        line.text = f"{before} {line.text}"
+        return line
+
+    def _bring_year(self):
+        """The thing Baxi was preparing is ready: bring it up at once, because they're waiting for it."""
+        who, task_id = self.year_first or (None, None)
+        task = self.store.task(task_id) if who == self.person else None
+        if not task or task["prep"] == "new":
+            return False
+        self.year_first = None
+        return task["status"] == "open" and bool(self._offer(task=task))
+
+    def _year_done(self, task, lang, offer=True):
+        """One thing less to carry. Shows the list, and goes on with the next one."""
+        left, title = self._year_open(), task["title"]
+        if not left:
+            self._show_year(20)
+            return self._line("year_all", lang, "love", title=title, next=self._year() + 1)
+        before = say("year_done", lang, title=title, next=self._year() + 1, left=", ".join(t["title"] for t in left))
+        if offer:
+            return self._year_next(lang, before, wait=False)
+        self.year_first = (self.person, left[0]["id"])
+        self._show_year()
+        line = self._line("year_wait", lang, "happy")
+        line.text = before
+        return line
+
     # ------------------------------------------------------------- emails ---
     def _review(self, task, lang, read=True):
         d = task["draft"]
@@ -1262,6 +1365,8 @@ class Assistant:
         if result in ("sent", "practice"):
             done, total = self.store.finish_step(self.store.next_step(task["id"])["id"])
             self._show({"kind": "done", "done": done, "total": total}, 10)
+            if result == "sent" and done == total and self._on_year(task):
+                return self._year_done(task, lang)
         key = {"sent": "sent", "practice": "practice_sent", "unknown": "send_unknown"}.get(result, "send_failed")
         return self._line(key, lang, "love" if result == "sent" else "neutral" if result == "practice" else "sad")
 
@@ -1841,6 +1946,16 @@ class Assistant:
             return self._note(text, lang)
         if words.wants_note(text):
             return self._take_note(lang)
+        if self.own_mail and mode not in (*CONFIRMS, "viva", "calling", "ringing", "old_year") and words.sent_it(text):
+            mails = [t for t in self.store.open_tasks(self.person) if t["kind"] == "email" and t["draft"].get("body")]
+            which = 0 if len(mails) == 1 else words.named(text, [f"{t['title']} {t['recipient']}" for t in mails])
+            if which is not None:
+                return self._tick_off(mails[which], lang)
+        if (asked := words.old_year(text)) and mode not in (*CONFIRMS, "viva", "calling", "ringing", "working"):
+            return self._old_year(asked, lang)
+        if mode == "old_year" and (line := self._year_list(text, lang)):
+            return line
+        mode, c = self.mode, self.ctx
         if mode == "viva":
             want = timer.read(text)
             return self._timer(want, lang) if want and want["sure"] and want["do"] == "start" else self._viva_answer(text)
@@ -2279,6 +2394,11 @@ class Assistant:
             self.board = self._items(screen_language(self.lang()))
             if self.ctx.get("task_id") == task_id:
                 self._idle()
+            if self._on_year(task):
+                lang = task["language"] or self.lang()
+                line = self._year_done(task, lang, offer=self.mode == "idle")
+                line.expires = self.clock() + 45
+                self.outbox.append(line)
             return True
 
     # ------------------------------------------------------------- the worker: starts without you ---
@@ -2466,6 +2586,7 @@ class Assistant:
                              for person, at, product, did in list(self.sarvam) if person == self.person and self.clock() - at < 600]
             what, seconds, still = self.activity.now()
             out["activity"] = {"kind": what, "minutes": int(seconds // 60), "still": still >= days.STILL} if what else None
+            out["year"] = {"year": self._year(), "items": [{"id": t["id"], "title": t["title"], "done": t["status"] != "open"} for t in self.store.year_tasks(self.person, self._year())]}
             out["day"] = {"look": days.look(self.board), "items": [{k: i[k] for k in ("id", "clock", "title", "mark", "kind")} for i in self.board]}
             if self.mode == "working":
                 left = self.ctx.get("paused", self.ctx["ends"] - self.clock())

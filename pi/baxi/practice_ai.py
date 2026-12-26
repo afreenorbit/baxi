@@ -122,6 +122,15 @@ class PracticeAI:
                 out["title"] = re.split(r"\b(?:by|due|before|on)\b|,", t.strip(" ."))[0].strip()[:40] or said[:40]
         return out
 
+    def _put_off(self, said, user):
+        things = []
+        for part in words.pieces(said) or [said]:
+            r = self._understand(part, "") if re.search(r"mail|write to", part, re.I) else {}
+            t = re.sub(r"^(i|my|the|to|have to|need to)\s+", "", part.strip(" ."), flags=re.I)
+            things.append({"title": t[:40], "kind": "email" if r.get("recipient") else "small" if re.search(r"\b(call|book|buy|pay)\b", part, re.I) else "work",
+                           "recipient": r.get("recipient", ""), "said": part})
+        return {"things": [] if "?" in said else things}
+
     def _calendar(self, said, user):
         low = said.lower()
         action = "delete" if re.search(r"\b(delete|remove|cancel)\b", low) else "add" if re.search(r"\b(add|put|book)\b", low) or "SO FAR" in user else "move" if re.search(r"\b(move|shift)\b", low) else "list"

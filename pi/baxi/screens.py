@@ -258,11 +258,11 @@ def render(screen, emotion="neutral", state="idle", openness=1.0, look=(0, 0), t
             y = block(d, screen["title"] if can_draw(screen["title"]) else "Your next task", 150, 24, 1)
             if screen.get("due"):
                 block(d, label("due", lang, due=screen["due"]), y + 2, 20, 1, GREY)
-    elif kind == "today":                  # the day's list. Its face and heading depend on the kind of day
+    elif kind in ("today", "year"):                  # the day's list. Its face and heading depend on the kind of day
         rows = [(*r, "event")[:3] for r in screen["items"]]
         what = screen.get("look", "plain")
         eyes(img, FACES[what], state, openness, look, t, (W / 2, 32), 0.32, mine)
-        write(d, (W / 2, 86), screen["day"] if what == "plain" and screen.get("day") else label("look_" + what, lang), 25, mine)
+        write(d, (W / 2, 86), label("not_into", lang, n=screen["next"]) if kind == "year" else screen["day"] if what == "plain" and screen.get("day") else label("look_" + what, lang), 25, mine)
         done = sum(m == "done" for _, _, m in rows)
         if done:
             write(d, (W - 28, 26), f"{done}/{len(rows)}", 18, GREY)
@@ -327,6 +327,7 @@ def samples(lang=EN):
         "8_reminder": {"kind": "reminder", "title": "Project review with Prof. Rao", "left": 1190},
         "9_today": {"kind": "today", "look": "due", "items": [("10 AM", "Lab quiz", "event"), ("5 PM", task[0], "open"),
                                                              ("", "Buy a notebook", "done")]},
+        "16_year": {"kind": "year", "next": 2031, "look": "plain", "items": [("", "Email to Prof. Rao", "done"), ("", "Book the dentist", "open"), ("", "Passport renewal", "open")]},
         "10_doing": {"kind": "doing", "what": "code", "minutes": 25},
         "11_paused": {"kind": "paused", "title": task[0], "left": 312},
         "12_drift": {"kind": "drift", "title": task[0], "left": 312},

@@ -167,6 +167,26 @@ def test_baxi_wakes_up_where_it_was_even_in_another_copy(web):
     assert [e["summary"].lower() for e in h.pretend.saved.values()] == ["project review"]
 
 
+def test_what_you_put_off_all_year_survives_sleep_and_a_sent_email_counts(web):
+    one = web()
+    c = ready(one)
+    say(c, "Clear my 2026 list")
+    assert "Your list" in say(c, "email my professor and call the dentist")
+    rest(one)
+    one.site.everyone_to_sleep()
+    two = web(one.site.cloud)
+    d = two.test_client()
+    d.set_cookie("baxi_me", c.get_cookie("baxi_me").value)
+    assert len(d.get("/api/status").json["year"]["items"]) == 2
+    reply = say(d, "I sent it")                 # from their own email app
+    assert "dentist" in reply.lower() and [i["done"] for i in d.get("/api/status").json["year"]["items"]].count(True) == 1
+
+
+def test_the_2026_button_answers_in_the_language_they_picked(web):
+    c = ready(web(), language="hi-IN")
+    assert "टालते" in say(c, "Clear my 2026 list")
+
+
 def test_only_one_copy_runs_a_baxi_and_nothing_is_lost(web):
     one = web()
     c = ready(one)

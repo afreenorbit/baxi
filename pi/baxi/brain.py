@@ -98,6 +98,7 @@ CLAIMS = re.compile(r"\b(attached|attaching|enclosed|(?:have|has|had|already) (?
                     r"started|submitted|done|collected|prepared|written|reviewed)|(?:have|has) (?:[\w-]+ ){0,5}(?:ready|handy))\b", re.I)
 
 
+EASIEST = ("email", "todo", "form", "time", "learn", "work")      # Baxi writes an email itself, so that one is the quickest to finish
 BLANK = re.compile(r"\[([^\]\n]+)\]")                       # "[your account number]"
 
 
@@ -297,6 +298,35 @@ class Brain:
                 clock = None                               # that time belongs to something else they said
             out.append({"do": "done" if name == "mark_done" else name[4:], "title": title[0].upper() + title[1:], "day": day, "time": clock})
         return out
+
+    def put_off(self, said, lang):
+        """What they kept putting off all year: [{title, kind, recipient, about}], the easiest first. kind: email, todo or work.
+        An email comes first because Baxi can write it, then small things, then bigger work."""
+        r = self.ai.ask("put_off", self._system(
+            "They tell you what they kept putting off this year. List EACH separate thing once, in the order they said it. Never add anything they didn't say. "
+            "If they named nothing to do, such as when they only chat or ask something, return an empty list.\n"
+            "title: what they must do, as an action in at most 5 words, using THEIR OWN words, language and script. If they named no action, only name the thing. Name one thing, never two joined with \"and\".\n"
+            "kind: email = they said they must email, mail, message or write to a person or office, whatever it is about; small = one phone call, payment or purchase that takes a few minutes; work = anything with several steps, such as a form, a report, an application, or getting or renewing a document or licence.\n"
+            "recipient: for an email, who it is to, in their own words, such as my professor; else empty.\n"
+            "said: their own words about this one thing, copied exactly.\n", lang), f"SAID: {said[:1500]}",
+            obj(things={"type": "array", "items": obj(title=S, kind={"type": "string", "enum": ["email", "small", "work"]}, recipient=S, said=S)}), max_tokens=1500)
+        plain = lambda t: " ".join(words.tokens(t))
+        out, whole = [], plain(said)
+        for x in [x for x in r.get("things") or [] if isinstance(x, dict)][:8]:
+            part = clip(x.get("said"), 400)
+            part = part if plain(part) and plain(part) in whole else ""
+            title, to = short(clip(x.get("title"), 80), 8, 48), clip(x.get("recipient"), 60)
+            if part and not any(w[:4] == v[:4] for w in words.tokens(title) if w not in words._SMALL for v in words.tokens(part)):
+                title = short(words.title_from(part) or part, 8, 48)      # a title with none of their words may be about something else
+            others = [plain(str(y.get("title"))) for y in r["things"] if isinstance(y, dict) and y is not x]
+            own = [p for p in words.pieces(title) if plain(p) not in others]
+            if len(words.pieces(title)) > len(own) == 1:   # "bank call and passport renewal", with the passport listed again by itself
+                title = own[0]
+            if not title or not (part or plain(title) in whole or fits(title, said)) or any(title.casefold() == y["title"].casefold() for y in out):
+                continue
+            kind = {"email": "email" if to else "work", "small": "todo"}.get(x.get("kind"), "work")
+            out.append({"title": title[0].upper() + title[1:], "kind": kind, "recipient": to if kind == "email" else "", "about": part or title})
+        return sorted(out, key=lambda x: EASIEST.index(x["kind"]))
 
     def moves(self, said, lang, events):
         """Which of these events to move, and to when: [(event, start)]. events: [{title, start, ...}]. Only days and times they said count."""

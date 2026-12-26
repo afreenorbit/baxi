@@ -23,7 +23,7 @@ from talk_app import create_app
 # What makes Baxi pick up where it was. Nothing else of the assistant is kept, so a new version of the program can always start.
 KEPT = ("person", "streak", "face_at", "moved_at", "mode", "ctx", "until", "screen", "screen_until", "shown_at", "pending", "documents", "history", "said",
         "sat_since", "idle_since", "next_up", "flash", "day_told", "offer_after_day", "reading_day", "tell_day", "settled_at", "left_at", "events", "last_offer",
-        "named", "booked", "timers", "hush_until", "just_added", "phoned", "rang", "call_next", "no_calls", "pages")
+        "named", "booked", "timers", "hush_until", "just_added", "phoned", "rang", "call_next", "no_calls", "pages", "year_first")
 RESTLESS = ("face_at", "moved_at", "streak", "events")     # these change all the time, and aren't worth saving again for
 PEOPLE_TABLES = ("tasks", "contacts", "log", "wellness")
 FOREVER = "9999-12-31"

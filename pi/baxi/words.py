@@ -146,6 +146,14 @@ def is_finished(text):
         "complete", "completed", "kar liya", "khatam", "कर लिया", "कर दिया", "पूरा हो गया", "ख़त्म", "ಮುಗಿಸಿದೆ", "ಮುಗೀತು", "ಮುಗಿದಿದೆ")
 
 
+_SENT = re.compile(r"^(?:(?:ok|okay|yes|done|baxi)\W+)*(?:i|ive|i've|i have|have|just|already|\s)*\b(?:sent|emailed|mailed)\b|\b(?:bhej diya|kaliside|kaluhiside)\b|भेज दिया|भेज दी|ಕಳುಹಿಸಿದೆ|ಕಳಿಸಿದೆ", re.I)
+
+
+def sent_it(text):
+    """"I sent it", after sending an email from their own email app."""
+    return bool(_SENT.search((text or "").strip())) and "?" not in text and not any(w in NO for w in tokens(text)) and not _NOT_DONE.search(text) and not has_to(text)
+
+
 _SAYS_DONE = re.compile(r"\b(?:done with|(?:ive|have|i|already|just) (?:\w+ )?(?:finished|completed)|mark(?:et)?\b.*\b(?:done|complete[d]?|finished))\b|(?:हो गया|कर लिया|कर दिया|पूरा हो)|(?:ಮುಗಿಸಿದೆ|ಮುಗಿದಿದೆ|ಆಯ್ತು)", re.I)
 _NOT_DONE = re.compile(r"\b(?:not|never|havent|hasnt|isnt|didnt|yet)\b|नहीं|ಇಲ್ಲ", re.I)
 _NO_TITLE = _words("i im ive ill id you we it its so yeah yes no okay ok actually because and but that this can could would please hmm um uh well baxi maxy")
@@ -336,6 +344,18 @@ def several(text):
     """True if this may hold more than one thing to do, or is a plan for the day: worth asking the AI to split it."""
     text = unicodedata.normalize("NFC", text or "")
     return not _ASKING.search(text) and (bool(_PLANS.search(text)) or (len(pieces(text)) >= 2 and len(tokens(text)) >= 6))
+
+
+_OLD_YEAR = re.compile(r"\b20\d\d\b.*\blist\b|\bcarry\b.*\binto\b.*\b(20\d\d|new year|next year)\b|\b(put|putting) off (all|this|the whole) year\b|"
+                       r"\bbefore the (new year|year ends)\b.*\b(clear|finish)|\b(clear|finish)\b.*\bbefore the (new year|year ends)\b|20\d\d.*(सूची|लिस्ट|ಪಟ್ಟಿ)|"
+                       r"साल भर.*टाल|ವರ್ಷವಿಡೀ.*ಮುಂದೂಡ", re.I)
+
+
+def old_year(text):
+    """They want to clear what they put off all year: "clear my 2026 list". "add" if they have more for it."""
+    if not _OLD_YEAR.search(text or "") or len(tokens(text)) > 14:
+        return ""
+    return "add" if has(text, "add", "more", "जोड़", "ಸೇರಿಸ") else "clear"
 
 
 _SAME_THING = re.compile(r"\b(it|that|this|them)\W*$|\b(avoid\w*|putting)\b|टाल|ಮುಂದೂಡ", re.I)      # "..., I keep avoiding it"
@@ -814,6 +834,17 @@ PHRASES = {
                   "समझ गई: {title}, {due} तक। मैं अभी शुरुआत कर रही हूँ।",
                   "ಸರಿ: {title}, {due} ಒಳಗೆ. ನಾನು ಈಗಲೇ ಶುರು ಮಾಡುತ್ತಿದ್ದೇನೆ."),
     "date_changed": ("Okay, {title} is now due {due}.", "ठीक है, {title} अब {due} तक है।", "ಸರಿ, {title} ಈಗ {due} ಒಳಗೆ."),
+    "year_ask": ("What did you keep putting off in {year}? Tell me everything, big or small.", "{year} में आप क्या टालते रहे? सब बताइए, छोटा हो या बड़ा।",
+                 "{year} ರಲ್ಲಿ ನೀವು ಏನನ್ನು ಮುಂದೂಡುತ್ತಾ ಬಂದಿರಿ? ಸಣ್ಣದು, ದೊಡ್ಡದು, ಎಲ್ಲಾ ಹೇಳಿ."),
+    "year_none": ("Tell me one thing you kept putting off, like an email, a form or a phone call.", "कोई एक काम बताइए जो आप टालते रहे, जैसे ईमेल, फ़ॉर्म या फ़ोन कॉल।",
+                  "ನೀವು ಮುಂದೂಡುತ್ತಾ ಬಂದ ಒಂದು ಕೆಲಸ ಹೇಳಿ, ಇಮೇಲ್, ಫಾರ್ಮ್ ಅಥವಾ ಫೋನ್ ಕರೆಯಂತಹದ್ದು."),
+    "year_listed": ("Your list: {items}. Let's not carry it into {next}. The easiest one first: {title}.", "आपकी सूची: {items}। इसे {next} में नहीं ले जाएँगे। सबसे आसान पहले: {title}।",
+                    "ನಿಮ್ಮ ಪಟ್ಟಿ: {items}. ಇದನ್ನು {next} ಕ್ಕೆ ಒಯ್ಯುವುದು ಬೇಡ. ಸುಲಭವಾದದ್ದು ಮೊದಲು: {title}."),
+    "year_wait": ("I'm getting it ready. One moment.", "मैं इसे तैयार कर रही हूँ। एक पल।", "ನಾನು ಸಿದ್ಧ ಮಾಡುತ್ತಿದ್ದೇನೆ. ಒಂದು ಕ್ಷಣ."),
+    "year_done": ("{title}: done, and it's not coming into {next}! Still on your list: {left}.", "{title}: हो गया, अब यह {next} में नहीं जाएगा! सूची में बाकी: {left}।",
+                  "{title}: ಮುಗಿಯಿತು, ಇದು {next} ಕ್ಕೆ ಬರುವುದಿಲ್ಲ! ಪಟ್ಟಿಯಲ್ಲಿ ಉಳಿದಿದೆ: {left}."),
+    "year_all": ("{title}: done, and that was the last one. Nothing on your list is coming into {next}!", "{title}: हो गया, और यही आखिरी था। आपकी सूची का कुछ भी {next} में नहीं जाएगा!",
+                 "{title}: ಮುಗಿಯಿತು, ಇದೇ ಕೊನೆಯದು. ನಿಮ್ಮ ಪಟ್ಟಿಯ ಏನೂ {next} ಕ್ಕೆ ಬರುವುದಿಲ್ಲ!"),
     "mail_blanks": ("Something is still missing: {items}. Tell me, and I'll fill it in.", "अभी यह बाकी है: {items}। बताइए, मैं भर दूँगी।",
                     "ಇನ್ನೂ ಇದು ಬೇಕು: {items}. ಹೇಳಿ, ನಾನು ತುಂಬುತ್ತೇನೆ."),
     "mail_limit": ("You've used today's {n} emails with web search, so I wrote this one without it. They're back tomorrow.",
@@ -1145,6 +1176,7 @@ SCREEN = {   # short words drawn on the LCD
     "work_on": ("Work on {title}", "काम: {title}", "ಕೆಲಸ: {title}"),
     "read_page": ("reading the assignment", "काम पढ़ रही हूँ", "ಕೆಲಸ ಓದುತ್ತಿದ್ದೇನೆ"),
     "web_search": ("looking for sources", "जानकारी खोज रही हूँ", "ಮಾಹಿತಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ"),
+    "not_into": ("Not into {n}", "{n} में नहीं", "{n} ಕ್ಕೆ ಬೇಡ"),
     "save_email": ("writing your email", "ईमेल लिख रही हूँ", "ಇಮೇಲ್ ಬರೆಯುತ್ತಿದ್ದೇನೆ"),
     "save_first_page": ("writing the first page", "पहला पन्ना लिख रही हूँ", "ಮೊದಲ ಪುಟ ಬರೆಯುತ್ತಿದ್ದೇನೆ"),
     "save_steps": ("making small steps", "छोटे कदम बना रही हूँ", "ಸಣ್ಣ ಹೆಜ್ಜೆ ಮಾಡುತ್ತಿದ್ದೇನೆ"),

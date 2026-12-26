@@ -53,10 +53,10 @@
  #drop{border-style:dashed} #drop.over{background:var(--yellow)} #drop small{display:block;margin-top:12px;color:var(--muted);font-size:13px;line-height:1.4}
  details{border-top:2px solid var(--faint);padding:10px 0} details:first-child{border:0;padding-top:0} summary{cursor:pointer;font-weight:700;overflow-wrap:anywhere}
  pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;margin:6px 0 10px} .msg,.card p,.card li,.card h2,summary,#status,#mode,input{unicode-bidi:plaintext} .done{color:var(--muted);text-decoration:line-through} ul,ol{margin:6px 0 10px;padding-left:24px}
- #day h2,#viva h2{display:flex;justify-content:space-between;gap:10px} #day h2 span,#viva h2 span{color:var(--muted);font-weight:500;font-size:15px} #dayList{list-style:none;padding:0;margin:0}
- #dayList li{display:flex;gap:12px;align-items:center;padding:7px 0;border-top:2px solid var(--faint)} #dayList li:first-child{border:0}
- #dayList time{min-width:64px;font-weight:700;font-variant-numeric:tabular-nums} #dayList .tick{width:28px;height:28px;padding:0;border-radius:50% 46% 52% 47%;flex:none;line-height:1}
- #dayList .done .tick{background:var(--green);color:#fff;opacity:1} #now{margin:8px 0 12px}
+ #day h2,#year h2,#viva h2{display:flex;justify-content:space-between;gap:10px} #day h2 span,#year h2 span,#viva h2 span{color:var(--muted);font-weight:500;font-size:15px} #dayList,#yearList{list-style:none;padding:0;margin:0}
+ #dayList li,#yearList li{display:flex;gap:12px;align-items:center;padding:7px 0;border-top:2px solid var(--faint)} #dayList li:first-child,#yearList li:first-child{border:0}
+ #dayList time{min-width:64px;font-weight:700;font-variant-numeric:tabular-nums} #dayList .tick,#yearList .tick{width:28px;height:28px;padding:0;border-radius:50% 46% 52% 47%;flex:none;line-height:1}
+ #year h2 span{white-space:nowrap} #dayList .done .tick,#yearList .done .tick{background:var(--green);color:#fff;opacity:1} #now{margin:8px 0 12px}
  #work{list-style:none;padding:0;margin:0;font-size:15px} #work li{padding:5px 0;border-top:2px solid var(--faint);overflow-wrap:anywhere} #work li:first-child{border:0}
  #work b{font-weight:700} #work .old{color:var(--muted)}
  dialog{background:var(--paper);color:inherit;border:5px solid var(--ink);border-radius:26px 34px 24px 38px/34px 24px 38px 26px;max-width:min(760px,94vw);padding:22px} dialog::backdrop{background:#3a1f00a8}
@@ -117,6 +117,8 @@
         <input type="email" id="cmail" aria-label="Email address" placeholder="Email address" required><button class="main">Save</button></form></div>
       <div class="cards">
         <div>
+          <div class="card" id="year" hidden><h2>Don't carry it into 2027 <span id="yearCount"></span></h2><p id="yearAsk">What did you keep putting off all year? Tell Baxi, and finish it together.</p><ul id="yearList"></ul>
+            <div class="row"><button class="main" id="yearGo" data-say="Clear my 2026 list">Clear my 2026 list</button><button class="quiet" id="yearMore" data-say="Add to my 2026 list" hidden>Add something</button></div></div>
           <div class="card"><h2>Your tasks</h2><div id="tasks"></div></div>
           <div class="card" id="sarvam" hidden><h2>Sarvam at work</h2><ul id="work" aria-live="polite"></ul></div>
         </div>
@@ -142,7 +144,7 @@
 const $=id=>document.getElementById(id), H={'X-Baxi-Page':'1'}, IDLE='Press Talk or Space, then speak', SITE=window.BAXI_SITE;      // SITE: this page is part of the website (website/server.py), not on a laptop beside the robot
 const LANGUAGES={'en-IN':'English','hi-IN':'हिंदी','kn-IN':'ಕನ್ನಡ','as-IN':'অসমীয়া','bn-IN':'বাংলা','brx-IN':'बड़ो','doi-IN':'डोगरी','gu-IN':'ગુજરાતી','kok-IN':'कोंकणी','ks-IN':'کٲشُر','mai-IN':'मैथिली','ml-IN':'മലയാളം','mni-IN':'ꯃꯤꯇꯩꯂꯣꯟ','mr-IN':'मराठी','ne-IN':'नेपाली','od-IN':'ଓଡ଼ିଆ','pa-IN':'ਪੰਜਾਬੀ','sa-IN':'संस्कृतम्','sat-IN':'ᱥᱟᱱᱛᱟᱲᱤ','sd-IN':'सिन्धी','ta-IN':'தமிழ்','te-IN':'తెలుగు','ur-IN':'اردو'};
 const IN_ENGLISH={'as-IN':'Assamese','bn-IN':'Bengali','brx-IN':'Bodo','doi-IN':'Dogri','gu-IN':'Gujarati','hi-IN':'Hindi','kn-IN':'Kannada','kok-IN':'Konkani','ks-IN':'Kashmiri','mai-IN':'Maithili','ml-IN':'Malayalam','mni-IN':'Manipuri','mr-IN':'Marathi','ne-IN':'Nepali','od-IN':'Odia','pa-IN':'Punjabi','sa-IN':'Sanskrit','sat-IN':'Santali','sd-IN':'Sindhi','ta-IN':'Tamil','te-IN':'Telugu','ur-IN':'Urdu'};
-let calls=false, playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false, noting=false, lastDay='', lastWork='';
+let calls=false, playing=null, busy=0, waitingName='', lastTasks='', owner='', practice=false, noting=false, lastDay='', lastWork='', lastYear='';
 /* ---------- the page's own words, in the language you picked (words.json, made by translate_screens.py) ---------- */
 let words={},shownIn='en-IN';
 const T=(s,v={})=>(words[shownIn]?.[s]||s).replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);
@@ -338,6 +340,10 @@ function draw(tasks){const key=JSON.stringify(tasks);if(key===lastTasks)return;l
     if(t.draft.body)add(row,'button',T('Open in my email app')).onclick=()=>{location.href='mailto:'+encodeURIComponent(t.draft.found_to||'').replace('%40','@')+'?subject='+encodeURIComponent(t.draft.subject)+'&body='+encodeURIComponent(t.draft.body.replace(/\r?\n/g,'\r\n'))};
     add(row,'button',T('Mark as finished')).onclick=()=>post('close/'+t.id,'')})}
 const DOING={code:'coding',write:'writing',read:'reading',learn:'learning',meeting:'in a meeting',fun:'taking it easy',other:'something else'};
+function drawYear(y){$('year').hidden=!y||y.year!==2026;if($('year').hidden)return;const key=JSON.stringify([y,shownIn]);if(key===lastYear)return;lastYear=key;
+  const done=y.items.filter(i=>i.done).length,all=y.items.length;$('yearList').replaceChildren();$('yearCount').textContent=all?T('{done} of {total} done',{done,total:all}):'';
+  $('yearAsk').hidden=!!all;$('yearMore').hidden=!all;$('yearGo').hidden=!!all&&done===all;
+  for(const i of y.items){const li=add($('yearList'),'li','',i.done?'done':''),b=add(li,'button',i.done?'✓':'','tick');b.disabled=i.done;b.setAttribute('aria-label','Mark '+i.title+' as finished');b.onclick=()=>post('close/'+i.id,'');add(li,'span',i.title)}}
 function drawDay(day,activity){$('day').hidden=!day;if(!day)return;const key=JSON.stringify([day,activity]);if(key===lastDay)return;lastDay=key;
   const list=$('dayList'),done=day.items.filter(i=>i.mark==='done').length;list.replaceChildren();
   $('dayCount').textContent=day.items.length?T('{done} of {total} done',{done,total:day.items.length}):'';
@@ -357,7 +363,7 @@ async function refresh(){if(napping)return;try{const r=await fetch('/api/status'
     if(now!==owner)lastTasks='';owner=now;
     if(calls!==!!s.calls){calls=!!s.calls;lastTasks=''} $('cell').hidden=!s.phone&&!askNumber;$('cell').disabled=!!s.on_phone;$('cell').textContent=T(s.on_phone?'Calling your phone… If it’s over, press Talk':'Call my cell phone'); callBox(other&&!call?null:s.call);      // only the page that speaks rings
     $('language').hidden=!s.language;if(s.language&&document.activeElement!==$('language'))$('language').value=s.language;
-    $('yes').textContent=s.yes_no_words?.[0]||T('Yes');$('no').textContent=s.yes_no_words?.[1]||T('No');$('answers').hidden=!s.yes_no;drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
+    $('yes').textContent=s.yes_no_words?.[0]||T('Yes');$('no').textContent=s.yes_no_words?.[1]||T('No');$('answers').hidden=!s.yes_no;drawYear(s.year);drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
     $('session').hidden=!s.session;if(s.session){$('left').textContent=Math.floor(s.session.left/60)+':'+String(s.session.left%60).padStart(2,'0');$('step').textContent=(s.session.paused?T('Paused while you are away.')+' ':'')+s.session.step}
     drawMic(s.mic||null);
     const v=s.viva;$('viva').hidden=!v;$('docButtons').hidden=!!v;       // other buttons would be taken as an answer

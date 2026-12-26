@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS log(ts REAL NOT NULL, person TEXT, what TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS wellness(ts REAL NOT NULL, person TEXT NOT NULL, kind TEXT NOT NULL, num REAL, text TEXT);
 CREATE TABLE IF NOT EXISTS claimed(key TEXT PRIMARY KEY);   -- reminders already given, kept across restarts
 CREATE TABLE IF NOT EXISTS to_app(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL);   -- chat lines on their way to the phone app
+CREATE TABLE IF NOT EXISTS year_list(task_id INTEGER PRIMARY KEY, year INTEGER NOT NULL);   -- put off all year: cleared together before the next one
 CREATE TABLE IF NOT EXISTS spend(day TEXT NOT NULL, product TEXT NOT NULL, rupees REAL NOT NULL);
 """
 TASK_FIELDS = {"title", "kind", "about", "recipient", "deadline", "status", "prep", "draft",
@@ -88,6 +89,14 @@ class Store:
         ids = self._all("SELECT id FROM tasks WHERE person=? AND status='done' AND active>=? ORDER BY active", (person, ts))
         return [self.task(r["id"]) for r in ids]
 
+    def put_on_year(self, task_id, year):
+        self._run("INSERT OR IGNORE INTO year_list VALUES(?,?)", (task_id, year))
+
+    def year_tasks(self, person, year):
+        """Everything on that year's list, done or not, in the order it was added."""
+        ids = self._all("SELECT id FROM tasks JOIN year_list ON task_id=id WHERE person=? AND year=? ORDER BY id", (person, year))
+        return [self.task(r["id"]) for r in ids]
+
     def unprepared(self):
         return [r["id"] for r in self._all("SELECT id FROM tasks WHERE status='open' AND prep='new' ORDER BY id")]
 
@@ -99,7 +108,7 @@ class Store:
     def forget(self, task_id):
         """Removes the task, its steps, what Baxi made for it, and its history."""
         with self.lock, self.db:
-            for table, column in (("steps", "task_id"), ("log", "task_id"), ("tasks", "id")):
+            for table, column in (("steps", "task_id"), ("year_list", "task_id"), ("log", "task_id"), ("tasks", "id")):
                 self.db.execute(f"DELETE FROM {table} WHERE {column}=?", (task_id,))
 
     # ---- steps ----

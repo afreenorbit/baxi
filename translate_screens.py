@@ -34,7 +34,7 @@ STRING = re.compile(r"""'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)\"""")
 # What screens.py draws by itself. Whole questions are translated when they are asked (Interpreter.screen).
 DRAWN = ("calling on_call why too_big confusing tired forgot count question look_due look_busy look_learn look_free look_done look_plain one_thing "
          "do_code do_write do_read do_learn do_meeting do_fun minutes paused more in_minutes now reading read_page web_search save_email save_first_page "
-         "save_steps suggest_times making").split()
+         "save_steps suggest_times making not_into").split()
 
 
 class Fixed(HTMLParser):
