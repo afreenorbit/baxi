@@ -23,6 +23,9 @@ class PracticeAI:
     def transcribe(self, wav, keyterms=(), usual="en-IN"):
         return "", None                      # can't hear: type on the laptop page instead
 
+    def dictate(self, wav, keyterms=()):
+        return "", None
+
     def speak(self, text, lang):
         return silence(min(6, 1 + len(text) / 40))
 

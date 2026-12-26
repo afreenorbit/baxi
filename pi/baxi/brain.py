@@ -11,6 +11,8 @@ import random
 import re
 from concurrent.futures import ThreadPoolExecutor
 
+import numpy as np
+
 from . import dates, words
 from .sarvam_ai import AIError
 from .words import REASONS
@@ -33,6 +35,9 @@ CHAT = ("You are Baxi, a small desk robot that helps people start their work and
 FEELING = re.compile(r"\[(\w+)\]")
 DIARY = re.compile(r"\{\s*(water|mood|journal)\s*(?::\s*([^}]*))?\}", re.I)
 DOCUMENT_CHARS = 60_000            # how much of a document the AI reads at once
+PASSAGE, PASSAGES = 1500, 24       # a longer one is cut into passages of this many letters, and the AI reads the best few
+WHOLE = re.compile(r"\b(summar\w*|saransh|overview|sum it up)\b|सारांश|ಸಾರಾಂಶ", re.I)       # about all of it, so there is no best part
+NOT_SAID = 0.85                    # how sure Prism must be that a sentence was never said
 
 
 def obj(**props):
@@ -117,6 +122,22 @@ def spoken_numbers(text):
         elif w in _ONES:
             out.add(_ONES[w])
     return out
+
+
+def sentences(body):
+    """An email's sentences and the line breaks between them."""
+    return [x for x in re.split(r"(?<=[.!?।])[ \t]+|(\n+)", body) if x]
+
+
+def passages(text):
+    """The document in pieces of about PASSAGE letters, cut between lines where possible."""
+    out, piece = [], ""
+    for line in (x for whole in text.splitlines() for x in (whole[i:i + PASSAGE] for i in range(0, len(whole), PASSAGE)) if x.strip()):
+        if piece and len(piece) + len(line) > PASSAGE:
+            out.append(piece)
+            piece = ""
+        piece = f"{piece}\n{line}".strip()
+    return out + [piece] if piece else out
 
 
 def made_up_numbers(text, source):
@@ -367,13 +388,29 @@ class Brain:
         return (tag[1].lower() if tag else "neutral"), clip(re.sub(r"\s+", " ", text), 700), diary
 
     # ------------------------------------------------------------- documents ---
+    def _part(self, document, question):
+        """What the AI reads to answer: the whole document or, if it's too long, its opening and the passages closest in meaning to the question."""
+        text, vectors = document["text"], getattr(self.ai, "vectors", None)
+        if len(text) <= DOCUMENT_CHARS or not vectors or WHOLE.search(question):
+            return text[:DOCUMENT_CHARS]
+        try:
+            if "passages" not in document:                 # once for each document
+                pieces = passages(text)
+                document["passages"] = pieces, np.array(vectors(pieces))
+            pieces, known = document["passages"]
+            close = known @ np.array(vectors([question[:1000]], question=True)[0])
+        except AIError as e:
+            print("AI problem:", e)
+            return text[:DOCUMENT_CHARS]
+        return "\n...\n".join(pieces[i] for i in sorted({0, *np.argsort(-close)[:PASSAGES].tolist()}))
+
     def about_document(self, document, question, lang):
         return clip(re.sub(r"\s+", " ", re.sub(r"[*#_`]+", "", self.ai.write("document", (
             f"{BASE}You are Baxi. The person shared this document and you have read it. Answer in {LANGUAGE_NAMES[lang]}, to be spoken aloud: "
             "at most three short sentences, no lists or symbols. Use only what is in the document; if the answer isn't there, say so in one sentence. "
             "Keep each fact exactly as the document has it: never carry a detail over from one event, team or person to another. "
             "Answer straight away and stop when you have answered: no greeting, offer or closing words.\n"
-            f"FILE: {document['name']}\nPAGE:\n{document['text'][:DOCUMENT_CHARS]}"), f"SAID: {question[:1000]}"))), 1200)
+            f"FILE: {document['name']}\nPAGE:\n{self._part(document, question)}"), f"SAID: {question[:1000]}"))), 1200)
 
     # ------------------------------------------------------------- a viva ---
     def viva(self, document, said, asked, lang, n=3):
@@ -506,16 +543,38 @@ class Brain:
         """Writes it, checks it for made-up details, and tries once more. Sentences that still have them are removed."""
         for extra in ("", " Your last draft added details the person never said. Leave them out."):
             mail = self._mail(self.ai.ask(job, self._system(prompt + extra, lang, calendar=False), user, obj(subject=S, body=S)))
-            if not invented(mail["subject"] + "\n" + mail["body"], source):
-                return mail
+            unsaid, honest = set(), not invented(mail["subject"] + "\n" + mail["body"], source)
+            if honest:
+                unsaid = self._unsaid(mail["body"], source)
+                if not unsaid:
+                    return mail
         mail["subject"] = re.sub(r"[\s:,-]*\[[^\]]*\]", "", mail["subject"]).strip()
         if not mail["subject"] or invented(mail["subject"], source):
             raise AIError("email: made-up details")
-        parts = re.split(r"(?<=[.!?।])[ \t]+|(\n+)", mail["body"])
-        body = re.sub(r"[ \t]*(\n+)[ \t]*", r"\1", " ".join(x for x in parts if x and not invented(x, source))).strip()
+        kept = [x for x in sentences(mail["body"]) if x not in unsaid and not invented(x, source)]
+        body = re.sub(r"[ \t]*(\n+)[ \t]*", r"\1", " ".join(kept)).strip()
         if len(body.split()) < 12:
+            if honest:                                     # only Prism doubted it, and the person still hears it all before a yes
+                return mail
             raise AIError("email: made-up details")
         return {**mail, "body": body}
+
+    def _unsaid(self, body, source):
+        """The sentences that Sarvam Prism is sure state something the person never said. The fixed rules in invented() can only see numbers,
+        days and "attached"; this also sees "I have been unwell". If Prism can't be asked, the rules still stand."""
+        decide, found = getattr(self.ai, "decide", None), [x for x in sentences(body) if len(x.split()) >= 4]
+        if not decide or not found:
+            return set()
+        try:
+            sure = decide({"SAID": source, "EMAIL": body}, {f"s{i}": {
+                "instructions": f"Does this sentence of the EMAIL claim something about the writer that is not in SAID? SENTENCE: {x}",
+                "criteria": {"true": "It states a reason, excuse, event, progress, plan or promise that SAID does not mention",
+                             "false": "It is in SAID, in any language, or it is only a greeting, a request, a question, thanks or a sign-off"}}
+                for i, x in enumerate(found)})
+        except AIError as e:
+            print("AI problem:", e)
+            return set()
+        return {x for i, x in enumerate(found) if sure.get(f"s{i}", 0) >= NOT_SAID}
 
     @staticmethod
     def _mail(r):

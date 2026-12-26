@@ -12,6 +12,9 @@
 | Speaks | Text to speech | `bulbul:v4-flash` | ₹2 per 1,000 characters |
 | Reads photos, PDFs and Word files | Document AI Parse | default | ₹0.50 a page |
 | Says Google Calendar's messages in Hindi or Kannada | Translate | default | ₹2 per 1,000 characters |
+| Writes down a note after "take a note" | Dictate, clip | default | ₹0.50 a minute |
+| Checks an email draft for things you never said | Decisions API | `sarvam-prism` | ₹4 per million tokens in |
+| Finds the part of a long document you asked about | Token Factory, embeddings | `embeddinggemma-2` | ₹2 per million tokens in |
 
 These are pay-as-you-go prices without GST. Check https://docs.sarvam.ai/api/getting-started/pricing.md before
 relying on them. In test runs, one spoken conversation about a task came to roughly ₹0.60 to ₹1.80 by Baxi's own estimate,

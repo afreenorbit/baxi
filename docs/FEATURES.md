@@ -59,8 +59,9 @@ After that it gently brings up **one** task: the nearest due date first. The sam
 
 **Emails.** Baxi reads the draft. Say what to change, or "send it". If it has no address, type one on the
 laptop page. The LCD then shows the name, the address, YES and NO. Only a clear yes sends. After 60 seconds
-with no answer, nothing is sent.
-**Code:** `_review`, `_ask_send`, `_send`, `mailer.py`.
+with no answer, nothing is sent. Before you hear a draft, Sarvam Prism checks each sentence for things you never said, such as an excuse. They are
+written again, or left out.
+**Code:** `Brain._unsaid`, `_review`, `_ask_send`, `_send`, `mailer.py`.
 
 **Bigger tasks.** Say yes and a 10-minute ring starts. Say "done" to finish early or "stop" to end it. When
 time is up, Baxi asks whether you finished. If not, it offers 5 more minutes.
@@ -95,8 +96,8 @@ If the Sarvam Voice Agent is set up, Baxi can also **call you** about it and tal
 
 Show Baxi a report or notes and it gives a short summary, then answers questions: "what does the document say about cost?"
 It answers only from the document. It remembers the words only until it restarts, and only for the person who shared it.
-"Forget this document" removes it at once.
-**Code:** `Assistant._document`, `Brain.about_document`.
+"Forget this document" removes it at once. In a very long one it first finds the parts your question is about, with Token Factory.
+**Code:** `Assistant._document`, `Brain.about_document`, `Brain._part`.
 
 ### Viva
 
@@ -128,6 +129,8 @@ calendar, so a reply that says it did is never spoken.
 
 - **Chat:** anything that isn't a task. If you sound low, it may suggest talking to a friend.
 - **Diary:** "I drank two glasses of water", "my mood is 4", "note down that...". Only what you really said is saved.
+- **Notes:** say only "take a note", then talk for up to two minutes. Dictate leaves out the "um"s and false starts, Baxi reads it back, and it is
+  on your weekly page. "Never mind" drops it. **Code:** `words.wants_note`, `Assistant._note`.
 - **Gentle reminders:** stretch, rest your eyes, water, mood, bedtime. Never two within 5 minutes, never during a task,
   never with company. `BAXI_NUDGES=off` turns them off.
 - **This week:** a private page with water, desk time, breaks and mood, opened from the laptop page.

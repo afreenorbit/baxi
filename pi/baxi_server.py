@@ -136,9 +136,12 @@ def create_app(settings, assistant, ai, display, robot=None):
         assistant.activity_seen(kind, still)
         return "", 204
 
-    def hear(wav):
+    def hear(wav, wake=False):
         me = assistant.person                  # their own names and task titles help Saaras hear them right
         mine = [*assistant.store.contact_names(me), *(t["title"] for t in assistant.store.open_tasks(me)[:20])] if me else []
+        if not wake and assistant.taking_note():
+            text, lang = ai.dictate(wav, [*assistant.people, *mine, *OFTEN_SAID])
+            return text, lang or assistant.ctx.get("lang")
         return ai.transcribe(wav, ["Baxi", *assistant.people, *mine, *OFTEN_SAID], assistant.lang())
 
     @app.post("/talk")
@@ -174,7 +177,7 @@ def create_app(settings, assistant, ai, display, robot=None):
             took.append(round(time.monotonic() - at - sum(took), 1))
         try:
             try:
-                text, lang = hear(wav)
+                text, lang = hear(wav, wake)
                 lap()
                 if wake:                                   # the mic was only listening for its name
                     text = calls_baxi(text)

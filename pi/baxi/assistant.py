@@ -1674,6 +1674,18 @@ class Assistant:
             self.said = (text, self.clock())
             return line
 
+    def taking_note(self):
+        """True if what they say next is a note, so Dictate should hear it instead of Saaras."""
+        with self.lock:
+            return self.mode == "noting" and self.alone()
+
+    def _note(self, text, lang):
+        self._idle()
+        if words.never_mind(text) and len(words.tokens(text)) <= 4:
+            return self._line("note_dropped", lang)
+        self.wellness.add(self.person, "journal", None, text)
+        return self._line("note_saved", lang, "happy", text=text if len(text) <= 300 else text[:300].rsplit(" ", 1)[0] + "...")
+
     def called(self, lang):
         """They said only "hello Baxi"."""
         with self.lock:
@@ -1702,6 +1714,11 @@ class Assistant:
 
     def _respond(self, text, lang):
         mode, c = self.mode, self.ctx
+        if mode == "noting":
+            return self._note(text, lang)
+        if mode in ("idle", "ticked") and words.wants_note(text):
+            self._set("noting", 240, lang=lang)            # long enough for two minutes of talking
+            return self._line("note_go", lang, "happy")
         if mode == "viva":
             want = timer.read(text)
             return self._timer(want, lang) if want and want["sure"] and want["do"] == "start" else self._viva_answer(text)

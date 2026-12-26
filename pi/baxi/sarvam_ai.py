@@ -8,6 +8,9 @@
   speak        Bulbul v4 Flash           text -> voice
   read_document  Document AI (Parse)     photo, PDF or Word file -> text
   translate    Translate                 the few fixed English sentences from Google Calendar
+  dictate      Dictate                   a spoken note -> tidy text, without the "um"s
+  decide       Sarvam Prism              yes-or-no questions, answered with how likely yes is
+  vectors      Token Factory, EmbeddingGemma 2   finds the parts of a long document that a question is about
 
 Every call costs money. Costs are estimated from the published pay-as-you-go prices and saved;
 Baxi stops calling when the daily limit is reached. Before changing a call, read
@@ -31,6 +34,8 @@ NAME_ALOUD = {"en-IN": "Backsy", "hi-IN": "बैक्सी", "kn-IN": "ಬ್
 VOICES = {"en-IN": "aparna_en_companion", "hi-IN": "suman_hi_companion", "kn-IN": "chaitra_kn_conversation"}
 STT_PER_MINUTE, TTS_PER_1000, PAGE = 0.49, 2.00, 0.50          # rupees
 CHAT_IN_PER_MILLION, CHAT_CACHED_PER_MILLION, CHAT_OUT_PER_MILLION, TRANSLATE_PER_1000 = 10, 0.25, 25, 2.00
+DECIDE_MODEL, SEARCH_MODEL, SEARCH_URL = "sarvam-prism", "embeddinggemma-2", "https://api.sarvam.ai/v2/embeddings"
+DICTATE_PER_MINUTE, DECIDE_PER_MILLION, SEARCH_PER_MILLION = 0.50, 4, 2
 FINISHED = {"completed", "partially_completed", "failed", "rejected"}
 PAGES_PER_JOB, MAX_PAGES = 20, 60                              # Document AI takes 20 pages at a time
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -40,7 +45,8 @@ DOCUMENTS = {"image/jpeg": "page.jpg", "image/png": "page.png", "application/pdf
 # What the laptop page shows while Sarvam works: product, what it did.
 SHOWN = {"saaras": ("Saaras v4", "heard you"), "bulbul": ("Bulbul v4", "spoke"), "document-ai": ("Document AI", "read your page"),
          "sarvam-105b": ("Sarvam 105B", "worked out what to do"), "105b-conversations": ("Sarvam 105B", "talked with you"),
-         "translate": ("Sarvam Translate", "translated a message")}
+         "translate": ("Sarvam Translate", "translated a message"), "dictate": ("Dictate", "wrote down your note"),
+         "prism": ("Sarvam Prism", "checked the email against your words"), "token-factory": ("Token Factory", "found the right part of your file")}
 DECISIONS = {"after_call", "understand", "calendar", "reason", "notice"}      # the same words should get the same answer
 
 
@@ -210,6 +216,19 @@ class SarvamAI:
                 langs.add(r.language_code)
         return " ".join(w for w in words if w), langs
 
+    def dictate(self, wav, keyterms=()):
+        """A spoken note as (tidy text, language): no "um"s, and "Tuesday, no, Wednesday" becomes Wednesday."""
+        wav = sound.louder(wav)
+        if wav is None:
+            return "", None
+        names, parts, lang = hint_words(keyterms), [], None
+        for clip in sound.split(wav):
+            r = self._call("dictate", sound.seconds(clip) / 60 * DICTATE_PER_MINUTE, lambda: self.client.dictate.transcribe(
+                file=("note.wav", clip, "audio/wav"), language_code="auto", mode="codemix", **({"vocabulary": [{"word": w} for w in names]} if names else {})))
+            parts.append((r.text or "").strip())
+            lang = lang or (r.language_code if r.language_code in VOICES else None)
+        return " ".join(p for p in parts if p), lang
+
     def speak(self, text, lang):
         """Returns WAV bytes. Short repeated phrases come from a cache on the Pi, for free."""
         return sound.join([self._say(piece, lang) for piece in sentences(text)] or [sound.pack(b"\0\0" * 2000, 22050)])
@@ -292,6 +311,34 @@ class SarvamAI:
             if text:
                 return text
         raise AIError(f"sarvam-105b: empty answer for {job}")
+
+    def decide(self, state, questions):
+        """{id: how likely yes is, 0 to 1} for yes-or-no questions about `state`. Prism writes no text, so there is nothing to misread."""
+        asked = {key: {"type": "noul", **q} for key, q in questions.items()}
+        size = len(json.dumps([state, asked], ensure_ascii=False))
+        r = self._call("prism", size / 2 * DECIDE_PER_MILLION / 1e6,
+                       lambda: self.client.decisions.create(model=DECIDE_MODEL, state=state, questions=asked))
+        return {key: r.answers[key].noul for key in questions if key in r.answers}
+
+    def vectors(self, texts, question=False):
+        """One list of numbers for each text: close in meaning is close in numbers. The openings are the ones the model was trained with."""
+        opening = "task: search result | query: " if question else "title: none | text: "
+        out = []
+        for i in range(0, len(texts), 32):
+            batch = [opening + t for t in texts[i:i + 32]]
+            r = self._call("token-factory", sum(map(len, batch)) / 2 * SEARCH_PER_MILLION / 1e6, lambda: self._search(batch))
+            out += [x["embedding"] for x in sorted(r["data"], key=lambda x: x["index"])]
+        return out
+
+    def _search(self, texts):
+        import httpx                                       # comes with the sarvamai package, which has no call for this yet
+        r = httpx.post(SEARCH_URL, json={"model": SEARCH_MODEL, "input": texts}, timeout=30,
+                       headers={"api-subscription-key": os.environ.get("SARVAM_API_KEY", "")})
+        if r.status_code != 200:
+            error = RuntimeError("embeddings refused")
+            error.status_code = r.status_code
+            raise error
+        return r.json()
 
     def chat(self, messages, max_tokens=400):
         """A quick spoken reply from the conversational model."""

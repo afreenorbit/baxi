@@ -596,6 +596,20 @@ def _number(token):
     return next((n for n, names in _COUNT.items() if token in names), None)
 
 
+_TAKE_NOTE = re.compile(
+    r"(?:(?:hey|hi|ok|okay|baxi|please|can you|could you|i want to|i want you to|i need to|let me|lets) )*"
+    r"(?:(?:take|make|write|start|record) (?:down )?(?:a |another |my )?(?:quick |voice )?notes?|dictate(?: a note| something)?|"
+    r"(?:note|write|take) (?:this|it|something) down|start dictation|"
+    r"(?:(?:ek|mera) )?note (?:likho|lo|likh lo|kar lo|likhiye)|(?:(?:एक|मेरा) )?(?:नोट|note) (?:लिखो|लो|लिख लो|कर लो|लिखिए|लीजिए)|"
+    r"(?:(?:ಒಂದು|ನನ್ನ) )?(?:ನೋಟ್|note) (?:ಬರೆ|ಬರೆದುಕೋ|ಬರೆದುಕೊ|ಬರೆದುಕೊಳ್ಳಿ|ಬರೆಯಿರಿ|ಮಾಡು|ಮಾಡಿ|ಮಾಡಿಕೋ|ಮಾಡಿಕೊಳ್ಳಿ))"
+    r"(?: (?:please|for me|now|baxi))*")
+
+
+def wants_note(text):
+    """"Take a note" and nothing else: what they say next is the note. "Take a note that I slept badly" already has it, so that isn't this."""
+    return bool(_TAKE_NOTE.fullmatch(" ".join(tokens(text))))
+
+
 def diary(text):
     """[(kind, number)] for water and mood they clearly stated, so it never depends on the AI remembering to note it."""
     t, out = tokens(text), []
@@ -910,6 +924,10 @@ PHRASES = {
     "viva_ask_add": ("Let's go over {title} again. Shall I put it on today's list?", "{title} एक बार और देख लेते हैं। आज की सूची में जोड़ दूँ?",
                      "{title} ಮತ್ತೊಮ್ಮೆ ನೋಡೋಣ. ಇಂದಿನ ಪಟ್ಟಿಗೆ ಸೇರಿಸಲೇ?"),
     "viva_added": ("Done. {title} is on today's list.", "जोड़ दिया। {title} आज की सूची में है।", "ಸೇರಿಸಿದೆ. {title} ಇಂದಿನ ಪಟ್ಟಿಯಲ್ಲಿದೆ."),
+    "note_go": ("Go ahead, I'm listening. I'll keep it in your notes.", "बोलिए, मैं सुन रही हूँ। मैं इसे आपके notes में रखूँगी।",
+                "ಹೇಳಿ, ಕೇಳುತ್ತಿದ್ದೇನೆ. ಅದನ್ನು ನಿಮ್ಮ notes ನಲ್ಲಿ ಇಡುತ್ತೇನೆ."),
+    "note_saved": ("It's in your notes: {text}", "आपके notes में रख दिया: {text}", "ನಿಮ್ಮ notes ನಲ್ಲಿ ಇಟ್ಟಿದ್ದೇನೆ: {text}"),
+    "note_dropped": ("Okay, I haven't kept a note.", "ठीक है, कोई note नहीं रखा।", "ಸರಿ, ಯಾವ note ಕೂಡ ಇಟ್ಟಿಲ್ಲ."),
     "viva_not_added": ("Okay, I haven't added it.", "ठीक है, नहीं जोड़ा।", "ಸರಿ, ಸೇರಿಸಿಲ್ಲ."),
     "viva_step": ("Read about {title} once more, then explain it aloud.", "{title} एक बार फिर पढ़िए, फिर ज़ोर से समझाइए।",
                   "{title} ಬಗ್ಗೆ ಮತ್ತೊಮ್ಮೆ ಓದಿ, ನಂತರ ಜೋರಾಗಿ ವಿವರಿಸಿ."),

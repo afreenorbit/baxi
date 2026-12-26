@@ -416,7 +416,7 @@ def test_a_line_nobody_heard_does_not_block_baxi(robot):
 
 def test_every_phrase_works_in_every_language():
     values = dict(name="A", title="B", step="C", minutes=5.0, due="D", to="E", when="F", done=1, total=2, tip="G",
-                  summary="H", n=3, pages=70, items="1: X, 2: Y", left=1, old="I", new="J", day="K", length="L", cost="1", limit="2")
+                  summary="H", n=3, pages=70, items="1: X, 2: Y", left=1, old="I", new="J", day="K", length="L", cost="1", limit="2", text="M")
     for table, fn in ((words.PHRASES, words.say), (words.SCREEN, words.label)):
         for key, versions in table.items():
             assert len(versions) == 3, key

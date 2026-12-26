@@ -1,7 +1,8 @@
 """Tests every Sarvam product Baxi uses, for real, with the key in .env. Costs about two rupees.
 
     python check_sarvam.py              all of them
-    python check_sarvam.py translate    only one: voice, understand, notice, chat, document, viva, translate, agent
+    python check_sarvam.py translate    only one: voice, understand, notice, chat, document, viva, translate, agent,
+                                        dictate, prism, search
 
 It uses the same code as Baxi, stops at 5 rupees, and never prints the key.
 """
@@ -96,11 +97,28 @@ def main(only=()):
             ok = bool(job.first_page and job.steps and job.times)
             return ok, f"{', '.join(did)}. {len(job.steps)} steps, suggests {', '.join(f'{t:%a %H:%M}' for t in job.times)}"
 
+        def dictate():
+            text, heard = ai.dictate(ai.speak("Um, let's meet on Tuesday, no sorry, Wednesday, about the DBMS viva.", EN), ["DBMS"])
+            return "Wednesday" in text and "Tuesday" not in text and "DBMS" in text, f"({heard}) {text}"
+
+        def prism():
+            said = "TO: Prof. Rao\nSAID: मुझे Prof. Rao से internship के बारे में पूछना है"
+            true, false = "Could you please tell me more about the internship?", "I have been unwell for the past two weeks."
+            found = brain._unsaid(f"Dear Prof. Rao,\n{true} {false}\nThank you,\nAsha", said)
+            return found == {false}, f"never said: {found or 'nothing'}"
+
+        def search():
+            pages = [f"Chapter {i}. Water boils at a lower temperature on a mountain, as experiment {i} showed again in some detail." for i in range(900)]
+            pages[880] = "The lab closes for the summer break, and the keys are kept by Mrs Fernandes in room 14."
+            answer = brain.about_document({"name": "manual.pdf", "text": "\n".join(pages)}, "Who has the keys when the laboratory is shut?", EN)
+            return "Fernandes" in answer, answer
+
         jobs = {"Bulbul + Saaras, English": ("voice", lambda: voice(EN)), "Bulbul + Saaras, Hindi": ("voice", lambda: voice(HI)),
                 "Bulbul + Saaras, Kannada": ("voice", lambda: voice(KN)), "Sarvam 105B, task and plan": ("understand", understand),
                 "Sarvam 105B, notice": ("notice", notice), "Sarvam 105B Conversations": ("chat", chat),
                 "Document AI": ("document", document), "Sarvam 105B, viva": ("viva", viva), "Translate": ("translate", translate),
-                "Sarvam agent": ("agent", agent)}
+                "Sarvam agent": ("agent", agent), "Dictate": ("dictate", dictate), "Sarvam Prism": ("prism", prism),
+                "Token Factory, a long document": ("search", search)}
         jobs = {name: job for name, (key, job) in jobs.items() if not only or key in only}
 
         def run(job):

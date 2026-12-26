@@ -20,7 +20,7 @@ class Wellness:
             num = max(1, min(5, round(float(num))))
         if kind == "water":
             num = max(.5, min(5, float(num or 1)))
-        self.store.add_wellness(self.now().timestamp(), person, kind, num, str(text).strip()[:1000])
+        self.store.add_wellness(self.now().timestamp(), person, kind, num, str(text).strip()[:4000])
 
     def got_up(self, person, sat_since):
         self.told.pop(person, None)

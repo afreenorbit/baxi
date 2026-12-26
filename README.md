@@ -37,6 +37,9 @@ them, adds and deletes calendar events by voice, keeps your list for the day, st
 | **Document AI** | Reads assignments, notices and forms |
 | **Bulbul v4** | Speaks, and always asks before anything is booked or sent |
 | **Voice Agents** | Calls you about a task you avoid, on the page or on your own phone |
+| **Dictate** | "Take a note": talk freely, and it keeps the tidy version, without the "um"s |
+| **Sarvam Prism** | Checks each sentence of an email against what you really said, before you hear it |
+| **Token Factory** (EmbeddingGemma 2) | Finds the right part of a long PDF when you ask about it |
 | **105B Conversations, Translate** | Friendly talk, and calendar messages in your language |
 
 The page shows each of them working, live. More in [docs/SARVAM.md](docs/SARVAM.md).
