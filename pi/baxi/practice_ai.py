@@ -140,6 +140,10 @@ class PracticeAI:
         return {"subject": "A quick question", "body": "Hello,\n\nI am writing about the matter we discussed. "
                 "Could you please let me know the next step?\n\nThank you."}
 
+    def _fill(self, said, user):
+        m = re.search(r"\b(?:is|it's)\s+(.+)$", said.strip(" ."), re.I)
+        return {"blank0": m[1] if m else "", "more": False}
+
     def _revise(self, said, user):
         body = user.split("BODY:\n", 1)[1].split("\nCHANGE:", 1)[0]
         return {"subject": "A quick question", "body": body + "\n\n(Practice change: " + said[:80] + ")"}

@@ -95,13 +95,21 @@ def echoes(text, prompt, run=6):
 DAY_NAMES = re.compile(r"\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(january|february|march|april|june|july|august|september|october|november|december"
                        r"|today|tomorrow|yesterday)\b", re.I)
 CLAIMS = re.compile(r"\b(attached|attaching|enclosed|(?:have|has|had|already) (?:already |just |now |not yet )?(?:been working|completed|finished|"
-                    r"started|submitted|done|collected|prepared|written|reviewed))\b", re.I)
+                    r"started|submitted|done|collected|prepared|written|reviewed)|(?:have|has) (?:[\w-]+ ){0,5}(?:ready|handy))\b", re.I)
+
+
+BLANK = re.compile(r"\[([^\]\n]+)\]")                       # "[your account number]"
+
+
+def blanks(draft):
+    """What still has to be filled in before an email can go."""
+    return list(dict.fromkeys(x.strip() for x in BLANK.findall(f"{draft.get('subject', '')}\n{draft.get('body', '')}")))
 
 
 def invented(text, source):
     """Details in an email that the person never said: numbers, days, and claims that something is done or attached."""
     digits = lambda t: {str(int(n)) for n in re.findall(r"\d+", t)}
-    if digits(text) - digits(source) or re.search(r"\[[^\]\n]+\]|\bX{2,}\b", text):     # "[your roll number]"
+    if digits(text) - digits(source) or re.search(r"\bX{2,}\b", text) or any(x not in source for x in BLANK.findall(text)):
         return True
     if DAY_NAMES.search(text) and not (DAY_NAMES.search(source) or dates.names_a_day(source)):
         return True
@@ -525,9 +533,20 @@ class Brain:
         except (TypeError, ValueError):
             return self.session_minutes
 
-    def email(self, task, person, lang):
+    @staticmethod
+    def mail_source(task):
+        """All that is known about an email: who it's for and what the person said."""
         due = f" (by {dt.date.fromisoformat(task['deadline']):%A, %d %B})" if task.get("deadline") else ""
-        source = f"TO: {task['recipient']}\nSAID: {task['about']}{due}"
+        return f"TO: {task['recipient']}\nSAID: {task['about']}{due}"
+
+    def check_mail(self, mail, source):
+        """The email writer's draft (mail_agent.py), without anything the person never said. Its blanks may stay."""
+        source += "\n" + " ".join(blanks(mail))
+        honest, unsaid = not invented(mail["subject"] + "\n" + mail["body"], source), self._unsaid(mail["body"], source)
+        return mail if honest and not unsaid else self._cut(mail, unsaid, honest, source)
+
+    def email(self, task, person, lang):
+        source = self.mail_source(task)
         return self._write_mail("email", (
             "Draft a short, polite email of 2 to 5 sentences from this person. SAID is ALL you know. Never add progress they made, dates, "
             "numbers, reasons, attachments, plans or problems they did not mention, and don't mention that they were avoiding it. No blanks or [brackets] to fill in. "
@@ -535,10 +554,34 @@ class Brain:
             "Write the email in the language they are likely to use with this reader: English for teachers and "
             f"offices unless they asked otherwise. Sign it as {person}."), source, source, lang)
 
+    def fill(self, draft, said, lang):
+        """Puts what they just said into the [blanks]. The AI only picks the values, and only words they really said go in, so the rest
+        of the email can't change. Returns (the draft, or None if nothing was filled, whether they asked for something else too)."""
+        empty, english, change = blanks(draft), scripts(draft["body"]) <= {"a"}, words.changes_mail(said)
+        if english and lang != "en-IN" and scripts(said) - {"a"} and hasattr(self.ai, "to_english"):
+            said = self.ai.to_english(said, lang) or said      # so a name goes into an English email in English letters
+        r = self.ai.ask("fill", (
+            "An email has blanks, and the writer was asked what goes there. SAID is their answer. It may be only the value itself. "
+            "For each blank: the exact words from SAID that belong there, without the words around them, or an empty string if SAID does not "
+            "answer it or they say they don't know. more: true only if SAID also asks to change something else in the email."),
+            "BLANKS:\n" + "\n".join(f"blank{i} = {x}" for i, x in enumerate(empty)) + f"\nEMAIL:\n{draft['body']}\nSAID: {said[:600]}",
+            obj(**{f"blank{i}": S for i in range(len(empty))}, more={"type": "boolean"}))
+        bare = lambda t: re.sub(r"[\W_]+", "", t).casefold()
+        new = {k: draft[k] for k in ("subject", "body")}
+        for i, blank in enumerate(empty):
+            value = clip(str(r.get(f"blank{i}") or "").replace("\n", " "), 80).strip(" .,।")
+            about = bare(re.sub(r"^(your|my|the)\s+", "", blank, flags=re.I))
+            if not bare(value) or bare(value) not in bare(said) or about in bare(value) or re.search(r"[\[\]]", value) \
+                    or words.changes_mail(value) or words.plain(value) or (bare(value) == bare(said) and len(value.split()) > 4):
+                continue
+            for k in new:
+                new[k] = re.sub(rf"\[\s*{re.escape(blank)}\s*\]", lambda _: value, new[k])
+        return (new if blanks(new) != empty else None), bool(r.get("more")) or change or words.changes_mail(said)
+
     def revise(self, draft, change, lang):
         text = f"SUBJECT: {draft['subject']}\nBODY:\n{draft['body']}\nCHANGE:\nSAID: {change[:600]}"
         return self._write_mail("revise", "Change this email exactly as asked and keep everything else the same. Never add facts, dates or "
-                                "numbers that are not in the email or the change.", text, text, lang)
+                                "numbers that are not in the email or the change. If the change gives what a [blank] asks for, put it there without the brackets.", text, text, lang)
 
     def _write_mail(self, job, prompt, user, source, lang):
         """Writes it, checks it for made-up details, and tries once more. Sentences that still have them are removed."""
@@ -549,6 +592,11 @@ class Brain:
                 unsaid = self._unsaid(mail["body"], source)
                 if not unsaid:
                     return mail
+        return self._cut(mail, unsaid, honest, source)
+
+    @staticmethod
+    def _cut(mail, unsaid, honest, source):
+        """Leaves out the sentences with details the person never said."""
         mail["subject"] = re.sub(r"[\s:,-]*\[[^\]]*\]", "", mail["subject"]).strip()
         if not mail["subject"] or invented(mail["subject"], source):
             raise AIError("email: made-up details")

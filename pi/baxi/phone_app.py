@@ -22,6 +22,14 @@ SMALL = {"hello", "hi", "hey", "baxi", "good", "morning", "afternoon", "evening"
          "नमस्ते", "हेलो", "हैलो", "बक्सी", "हाँ", "नहीं", "ನಮಸ್ತೆ", "ಹಲೋ", "ಬಾಕ್ಸಿ", "ಹೌದು", "ಇಲ್ಲ"}
 
 
+def letter(to, draft):
+    """An email draft as one chat message. The phone app and the website show it with Copy and "Open in my email app"."""
+    one = lambda x: " ".join(str(x).split())
+    end = [f"📮 {draft['found_to']}"] if draft.get("found_to") else []
+    end += [f"🔗 {s['url']} {one(s['title'])}" for s in draft.get("sources") or []]
+    return f"✉ {one(to)}\n{one(draft['subject'])}\n\n{draft['body'].strip()}" + ("\n\n" + "\n".join(end) if end else "")
+
+
 def is_master_key(key):
     """A key that opens everything must never be used here."""
     if key.startswith("sb_secret_"):

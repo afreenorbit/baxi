@@ -36,8 +36,11 @@ from dataclasses import dataclass, replace
 from . import calendar_voice, dates, timer, voice_agent, words
 from . import day as days
 from .agent import MINUTES, Job
+from .brain import blanks
+from .mail_agent import Allowance, MailJob
 from .config import give_colours
 from .mailer import valid_address
+from .phone_app import letter
 from .sarvam_ai import MAX_PAGES, NAME_ALOUD, SHOWN, AIError
 from .screens import can_draw, screen_language
 from .wellness import Wellness
@@ -49,7 +52,7 @@ CONFIRMS = ("confirm_send", "confirm_book", "confirm_slots", "confirm_date", "co
             "confirm_forget", "confirm_viva")
 # What the Sarvam agent did, for the laptop page. The next thing it's likely to do goes on Baxi's screen.
 DID = {"read_page": "read your assignment", "web_search": "searched the web", "save_first_page": "wrote your first page",
-       "save_steps": "made small steps", "get_free_times": "checked when you're free", "suggest_times": "picked times to suggest"}
+       "save_steps": "made small steps", "get_free_times": "checked when you're free", "suggest_times": "picked times to suggest", "save_email": "wrote your email"}
 NEXT = {"read_page": "web_search", "web_search": "save_first_page", "save_first_page": "save_steps", "save_steps": "suggest_times"}
 PHONE_A_DAY, PHONE_GAP = 5, 120        # phone calls to one person: at most this many a day, and this many seconds apart
 CALL_GAP = 3 * 3600                    # seconds before Baxi calls about the same task again by itself
@@ -68,6 +71,7 @@ class Line:
     person: str = ""
     expires: float = 0.0
     exact: str = ""               # the part that must stay word for word, such as an email draft
+    letter: str = ""              # the same draft for their chats, so the phone app can copy it or open it in an email app
 
 
 class Assistant:
@@ -107,6 +111,10 @@ class Assistant:
         self.booked = {}                                   # person -> (time, events Baxi just added), so "no, on the 26th" can move them
         self.sarvam = deque(maxlen=12)                     # (person, time, product, what it did): shown on the laptop page
         self.pages = {}                                    # task -> the page it came from, in memory only, for the agent
+        self.allowance = Allowance(settings.data_dir / "limits.db")      # agent emails used today. A website can share one
+        self.account = None                                # whose allowance it is, when not the person's name (public_demo.py)
+        self.signs = ""                                    # how emails are signed when Baxi doesn't know their real name
+        self.own_mail = False                              # the website: they send emails from their own email app, never from here
         self.running = {}                                  # person -> jobs being done for them now
         self.timers = {}                                   # person -> their own timer. It goes on when they walk away
         self.called_back = []                              # calls to repeat for someone who isn't back yet: (person, when, line)
@@ -1206,11 +1214,28 @@ class Assistant:
         self._set("reviewing", 300, task_id=task["id"], lang=lang)
         self._show({"kind": "greeting", "name": self.person, "title": task["title"], "due": ""})
         text = f"{d['subject']}.\n{d['body']}\n" if read else ""
-        line = self._line("review", lang, "neutral")
-        line.text, line.exact = text + (say("review_unsure", lang) + " " if d.get("unsure") else "") + line.text, text
+        line, missing = self._line("review_own" if self.own_mail else "review", lang, "neutral"), blanks(d)
+        if missing:
+            line = self._line("mail_blanks", lang, "neutral", items=", ".join(missing))
+        extra = [say("mail_limit", lang, n=self.s.emails_a_day)] if d.get("limit") and read else []
+        extra += [say("review_unsure", lang)] if d.get("unsure") else []
+        line.text, line.exact, line.letter = text + " ".join([*extra, line.text]), text, letter(task["recipient"], d) if read else ""
         return line
 
+    def _change_mail(self, task, text, lang):
+        """Changes the draft as they asked and reads it again."""
+        kept = {k: v for k, v in task["draft"].items() if k not in ("unsure", "limit")}
+        filled, more = self.brain.fill(kept, text, lang) if blanks(kept) else (None, True)
+        kept |= filled or {}
+        self.store.update(task["id"], draft=kept | (self.brain.revise(kept, text, lang) if more or not filled else {}))
+        return self._review(self.store.task(task["id"]), lang)
+
     def _ask_send(self, task, lang):
+        if blanks(task["draft"]):                          # never sent with "[your account number]" in it
+            return self._review(task, lang, read=False)
+        if self.own_mail:
+            self._idle()
+            return self._line("mail_ready", lang, "happy")
         address = self.store.contact(self.person, task["recipient"])
         if not address:
             self._set("need_address", 600, task_id=task["id"], lang=lang)
@@ -1227,7 +1252,7 @@ class Assistant:
         c, person = self.ctx, self.people[self.person]
         task = self.store.task(c["task_id"])
         same = (task["draft"].get("subject"), task["draft"].get("body")) == (c["subject"], c["body"])
-        if not self.alone() or task["person"] != self.person or not same or not self.store.claim_send(task["id"]):
+        if not self.alone() or task["person"] != self.person or not same or blanks(c) or not self.store.claim_send(task["id"]):
             self._idle()
             return self._line("not_sent", lang)
         result = self.mailer.send(person, c["to"], c["subject"], c["body"])
@@ -1799,7 +1824,11 @@ class Assistant:
 
     def _keep_line(self, line):
         if self.chat_app and self.alone():
-            self._keep("baxi", self.in_their_words(line))
+            text = self.in_their_words(line)
+            if line.letter:                                # the draft on its own, then what Baxi said about it
+                self._keep("baxi", line.letter)
+                text = text.replace(line.exact, "", 1)
+            self._keep("baxi", text)
 
     def _keep(self, who, text):
         """For their own phone app. Only while they are recognised and alone, like everything private."""
@@ -2045,13 +2074,14 @@ class Assistant:
                 if said == "no" and not words.mentions_sending(text):
                     return self._ask_send(task, lang)      # "no changes": still needs a clear yes to send
                 return self._put_off(task["id"], text, lang)
-            self.store.update(task["id"], draft=self.brain.revise(task["draft"], text, lang))
-            return self._review(self.store.task(task["id"]), lang)
+            return self._change_mail(task, text, lang)
         if mode == "offered":
             said = words.answer(text)
             task = self.store.task(c["task_id"])
             if said == "yes" or words.agrees(text):
                 return self._accept(lang)
+            if task["kind"] == "email" and task["draft"].get("body") and words.changes_mail(text):
+                return self._change_mail(task, text, lang)
             if said in ("no", "later") and (words.plain(text) or len(words.tokens(text)) <= 4):
                 return self._put_off(task["id"], text, lang)
             if words.reason(text) and len(words.tokens(text)) <= 6:
@@ -2063,6 +2093,10 @@ class Assistant:
                 if not rest or words.answer(rest) in ("no", "later") or not (words.orders(rest) or words.has_to(rest) or words.is_question(rest) or words.only_talking(rest)):
                     return line
                 text = rest
+        if mode == "idle" and words.changes_mail(text) and not self.documents.get(self.person):
+            mails = [t for t in self.store.open_tasks(self.person) if t["kind"] == "email" and t["prep"] == "ready" and t["draft"].get("body")]
+            if len(mails) == 1:                            # with two of them it isn't clear which one
+                return self._change_mail(mails[0], text, lang)
         if self.phone and (words.wants_phone(text) or words.by_phone(text)):
             why = self.phone_problem(lang)
             line = self._line("phoning" if not why and self.phone_me() else "no_phone", lang, "neutral" if why else "happy")
@@ -2229,9 +2263,10 @@ class Assistant:
         self.just_added = (self.person, task_id, self.clock())
         self.busy[self.person] = "making"
         self.jobs.put(("task", task_id))
+        mail = task["kind"] == "email" and task["recipient"]
         if task["deadline"]:
-            return self._line("saved_due", lang, "happy", title=task["title"], due=self.due(task, lang))
-        return self._line("saved", lang, "happy", title=task["title"])
+            return self._line("saved_mail_due" if mail else "saved_due", lang, "happy", title=task["title"], to=task["recipient"], due=self.due(task, lang))
+        return self._line("saved_mail" if mail else "saved", lang, "happy", title=task["title"], to=task["recipient"])
 
     def close_task(self, task_id):
         """'Mark as finished' on the laptop page, for example after checking the Sent folder."""
@@ -2320,7 +2355,7 @@ class Assistant:
         draft, steps, prep = dict(task["draft"]), [{"text": task["title"], "minutes": minutes}], "ready"
         try:
             if task["kind"] == "email":
-                draft.update(self.brain.email(task, task["person"], lang))
+                draft.update(self._write_email(task, lang))
             elif task["kind"] == "time":
                 slot = self._find_slot(task)
                 if slot:
@@ -2341,6 +2376,39 @@ class Assistant:
         self.store.set_steps(task_id, steps)
         self.store.update(task_id, draft=draft, prep=prep)
         self.store.log(task["person"], f"prepared:{prep}", task_id)
+
+    def _write_email(self, task, lang):
+        """The draft: from the Sarvam agent that can search the web, or a simpler one when there's no agent or today's are used up."""
+        run, person, most = getattr(self.brain.ai, "run_mail_agent", None), task["person"], self.s.emails_a_day
+        account, day = self.account or person, self.today().isoformat()
+        if not run or not most:
+            return self.brain.email(task, person, lang)
+        if not self.allowance.take(account, day, most):
+            return {**self.brain.email(task, person, lang), "limit": True}
+        job = MailJob(task, self.signs or person, lang, self.brain.mail_source(task))
+
+        def step(name, detail):
+            self._used("Sarvam agent", DID[name] + (f": {detail}" if detail else ""), person)
+            if self.busy.get(person) != "reading":
+                self.busy[person] = "web_search" if name == "web_search" else "save_email"
+        if self.busy.get(person) != "reading":
+            self.busy[person] = "save_email"
+        self._used("Sarvam agent", f"started on {task['title']}", person)
+        mail = None
+        try:
+            run(job, step)
+        except Exception as e:                             # keep the draft if it had already saved one
+            print("AI problem:", e if isinstance(e, AIError) else type(e).__name__)
+        if job.mail:
+            try:
+                mail = self.brain.check_mail(job.mail, job.source)
+            except AIError as e:
+                print("AI problem:", e)
+        if not mail:
+            self.allowance.give_back(account, day)
+            self._used("Sarvam agent", "stopped early, so Baxi wrote the email itself", person)
+            return self.brain.email(task, person, lang)
+        return {**mail, "sources": job.sources, "found_to": job.address or ""}
 
     def _agent(self, task, lang):
         """Hands an assignment, report or form to the Sarvam agent. Returns the Job with what it made, or None if there's no agent."""
@@ -2413,11 +2481,13 @@ class Assistant:
             out["today"] = {k: today[k] for k in ("water", "mood", "sitting", "breaks")}
             for t in self.store.open_tasks(self.person):
                 out["tasks"].append({"due": self.due(t, EN)}
+                                    | ({"missing": blanks(t["draft"])} if t["draft"].get("body") else {})
                                     | {k: t[k] for k in ("id", "title", "kind", "deadline", "prep", "recipient", "draft")}
                                     | {"steps": [{"text": s["text"], "done": bool(s["done_at"])}
                                                  for s in self.store.steps(t["id"])]})
             if self.mode == "need_address":
-                out["need_address"] = self.store.task(self.ctx["task_id"])["recipient"]
+                task = self.store.task(self.ctx["task_id"])
+                out["need_address"], out["found_to"] = task["recipient"], task["draft"].get("found_to", "")
             return out
 
     def report(self):

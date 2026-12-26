@@ -4,6 +4,7 @@
   ask          Sarvam 105B               plans, emails, dates: answers as checked JSON
   choose       Sarvam 105B tool calling  several requests in one sentence: which of Baxi's functions to use
   run_agent    Managed Agents on 105B    starts a whole task by itself, in several steps (agent.py)
+  run_mail_agent  the same               searches the web and writes an email. It can't send (mail_agent.py)
   chat         Sarvam 105B Conversations quick, friendly replies
   speak        Bulbul v4 Flash           text -> voice
   read_document  Document AI (Parse)     photo, PDF or Word file -> text
@@ -58,7 +59,7 @@ SHOWN = {"saaras": ("Saaras v4", "heard you"), "bulbul": ("Bulbul v4", "spoke"),
          "sarvam-105b": ("Sarvam 105B", "worked out what to do"), "105b-conversations": ("Sarvam 105B", "talked with you"),
          "translate": ("Sarvam Translate", "translated a message"), "dictate": ("Dictate", "wrote down your note"),
          "prism": ("Sarvam Prism", "checked the email against your words"), "token-factory": ("Token Factory", "found the right part of your file")}
-DECISIONS = {"after_call", "understand", "calendar", "reason", "notice"}      # the same words should get the same answer
+DECISIONS = {"after_call", "fill", "understand", "calendar", "reason", "notice"}      # the same words should get the same answer
 
 
 STEADY = {"document": 0, "viva_mark": 0, "viva": 0.6}           # facts and marks must not wander; viva questions should
@@ -173,7 +174,7 @@ class SarvamAI:
                 raise SystemExit("There is no SARVAM_API_KEY. Put it in baxi_codes/.env (see pi/baxi.env.example)")
             client = Client(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=60)
         self.client = client
-        self.agent = None
+        self.agent = self.mail_agent = None
         self.bad_hints = None                                  # hint words that Saaras refused
         self.on_use = lambda product: None                     # the assistant listens, to show Sarvam at work
 
@@ -307,12 +308,22 @@ class SarvamAI:
         if self.agent is None:
             from .agent import SarvamAgent
             self.agent = SarvamAgent(os.environ.get("SARVAM_API_KEY", ""))
+        self._run_agent(self.agent, job, on_step, 120)
 
+    def run_mail_agent(self, job, on_step):
+        """Lets the email writer make one draft."""
+        from . import mail_agent as m
+        if self.mail_agent is None:
+            from .agent import SarvamAgent
+            self.mail_agent = SarvamAgent(os.environ.get("SARVAM_API_KEY", ""), name=m.NAME, about=m.ABOUT, instructions=m.INSTRUCTIONS, settings=m.SETTINGS)
+        self._run_agent(self.mail_agent, job, on_step, m.SECONDS)
+
+    def _run_agent(self, agent, job, on_step, seconds):
         def cost(used):
             cached = used.get("cachedInputTokens") or 0
             return (((used.get("inputTokens") or 0) - cached) * CHAT_IN_PER_MILLION + cached * CHAT_CACHED_PER_MILLION
                     + (used.get("outputTokens") or 0) * CHAT_OUT_PER_MILLION) / 1e6
-        self._call("sarvam-agent", 1.0, lambda: self.agent.run(job, on_step), cost)
+        self._call("sarvam-agent", 1.0, lambda: agent.run(job, on_step, seconds), cost)
 
     def ask(self, job, system, user, schema, max_tokens=2500):
         """One JSON answer from Sarvam 105B that follows `schema`."""

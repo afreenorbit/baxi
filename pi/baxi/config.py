@@ -21,6 +21,7 @@ class Settings:
     ai: str = "practice"           # "practice" (free, simple rules) or "sarvam" (spends credits)
     chat_rupees: float = 20.0      # Baxi stops calling Sarvam after this much in one conversation. 0 = no limit
     daily_rupees: float = 60.0     # the same for a whole day. 0 = no limit
+    emails_a_day: int = 10         # emails for one account a day that the Sarvam agent writes, with web search. 0 = never
     send_email: bool = False       # False = practice: emails are saved to outbox/, never sent
     tz: ZoneInfo = ZoneInfo("Asia/Kolkata")
     session_minutes: float = 10    # one "start with me" session
@@ -60,6 +61,7 @@ def load(env=None) -> Settings:
         raise SystemExit("BAXI_AI must be 'practice' or 'sarvam'")
     s.chat_rupees = float(env.get("BAXI_CHAT_RUPEES", s.chat_rupees))
     s.daily_rupees = float(env.get("BAXI_DAILY_RUPEES", s.daily_rupees))
+    s.emails_a_day = int(env.get("BAXI_EMAILS_A_DAY", s.emails_a_day))
     s.send_email = env.get("BAXI_SEND_EMAIL", "off").strip().lower() == "on"
     s.tz = ZoneInfo(env.get("BAXI_TZ", "Asia/Kolkata"))
     s.session_minutes = float(env.get("BAXI_SESSION_MINUTES", s.session_minutes))

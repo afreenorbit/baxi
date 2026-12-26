@@ -189,6 +189,18 @@ def is_title(text):
     return bool(t) and t[0] not in _NO_TITLE
 
 
+_MAIL_CHANGE = re.compile(
+    r"\b(shorter|shorten|longer|politer|more polite|(?:more|less) (?:formal|polite|friendly|direct)|friendlier|simpler|rewrite|reword|rephrase)\b"
+    r"|\b(add|change|remove|replace|mention|fix)\b.*\b(e-?mail|mail|subject|draft|letter|greeting|sign-?off)\b"
+    r"|(छोटा|छोटी|लंबा|लंबी|विनम्र|औपचारिक|सरल).*(कर|बना|लिख)|(ईमेल|मेल|विषय).*(बदल|जोड़|हटा)"
+    r"|(ಚಿಕ್ಕ|ಉದ್ದ|ವಿನಯ|ವಿನಮ್ರ|ಔಪಚಾರಿಕ|ಸರಳ).*(ಮಾಡ|ಬರೆ)|(ಇಮೇಲ್|ಮೇಲ್|ವಿಷಯ).*(ಬದಲ|ಸೇರಿಸ|ತೆಗೆ)", re.I)
+
+
+def changes_mail(text):
+    """"Make it shorter" about an email that is written but not read out yet: they can already see it on the page."""
+    return len(tokens(text)) <= 14 and bool(_MAIL_CHANGE.search(text)) and not is_question(text)
+
+
 def is_read_again(text):
     return has(text, "again", "repeat", "read it", "phir se", "फिर से", "matte", "ಮತ್ತೆ", "ಮತ್ತೊಮ್ಮೆ")
 
@@ -791,14 +803,30 @@ PHRASES = {
     "saved": ("Got it: {title}. I'm making a start on it now.",
               "समझ गई: {title}। मैं अभी शुरुआत कर रही हूँ।",
               "ಸರಿ: {title}. ನಾನು ಈಗಲೇ ಶುರು ಮಾಡುತ್ತಿದ್ದೇನೆ."),
+    # "Got it: email to Rao" can turn into "I have sent Rao an email" when it is translated, so emails have their own words
+    "saved_mail": ("Okay. I'm writing a draft of the email for {to} now. I will not send it by myself.",
+                   "ठीक है। मैं अभी {to} के लिए ईमेल का मसौदा लिख रही हूँ। मैं इसे अपने आप नहीं भेजूँगी।",
+                   "ಸರಿ. {to} ಅವರಿಗೆ ಇಮೇಲ್ ಕರಡನ್ನು ಈಗ ಬರೆಯುತ್ತಿದ್ದೇನೆ. ನಾನಾಗಿಯೇ ಕಳುಹಿಸುವುದಿಲ್ಲ."),
+    "saved_mail_due": ("Okay. I'm writing a draft of the email for {to} now. It's due {due}. I will not send it by myself.",
+                       "ठीक है। मैं अभी {to} के लिए ईमेल का मसौदा लिख रही हूँ। यह {due} तक है। मैं इसे अपने आप नहीं भेजूँगी।",
+                       "ಸರಿ. {to} ಅವರಿಗೆ ಇಮೇಲ್ ಕರಡನ್ನು ಈಗ ಬರೆಯುತ್ತಿದ್ದೇನೆ. ಇದು {due} ಒಳಗೆ. ನಾನಾಗಿಯೇ ಕಳುಹಿಸುವುದಿಲ್ಲ."),
     "saved_due": ("Got it: {title}, due {due}. I'm making a start on it now.",
                   "समझ गई: {title}, {due} तक। मैं अभी शुरुआत कर रही हूँ।",
                   "ಸರಿ: {title}, {due} ಒಳಗೆ. ನಾನು ಈಗಲೇ ಶುರು ಮಾಡುತ್ತಿದ್ದೇನೆ."),
     "date_changed": ("Okay, {title} is now due {due}.", "ठीक है, {title} अब {due} तक है।", "ಸರಿ, {title} ಈಗ {due} ಒಳಗೆ."),
+    "mail_blanks": ("Something is still missing: {items}. Tell me, and I'll fill it in.", "अभी यह बाकी है: {items}। बताइए, मैं भर दूँगी।",
+                    "ಇನ್ನೂ ಇದು ಬೇಕು: {items}. ಹೇಳಿ, ನಾನು ತುಂಬುತ್ತೇನೆ."),
+    "mail_limit": ("You've used today's {n} emails with web search, so I wrote this one without it. They're back tomorrow.",
+                   "आज के वेब खोज वाले {n} ईमेल पूरे हो गए, इसलिए यह मैंने बिना खोज के लिखा है। कल फिर मिलेंगे।",
+                   "ಇಂದಿನ ವೆಬ್ ಹುಡುಕಾಟದ {n} ಇಮೇಲ್‌ಗಳು ಮುಗಿದಿವೆ, ಹಾಗಾಗಿ ಇದನ್ನು ಹುಡುಕದೆ ಬರೆದಿದ್ದೇನೆ. ನಾಳೆ ಮತ್ತೆ ಸಿಗುತ್ತವೆ."),
     "review_unsure": ("Please check this one well. Some of it may be something you never told me.", "इसे ध्यान से देखिए। इसमें शायद कुछ ऐसा है जो आपने मुझे नहीं बताया।",
                       "ಇದನ್ನು ಸರಿಯಾಗಿ ನೋಡಿ. ನೀವು ಹೇಳದ ವಿಷಯ ಇದರಲ್ಲಿ ಇರಬಹುದು."),
     "review": ("Do you want to change anything, or shall I send it?",
                "कुछ बदलना है, या भेज दूँ?", "ಏನಾದರೂ ಬದಲಿಸಬೇಕೇ, ಅಥವಾ ಕಳುಹಿಸಲೇ?"),
+    "review_own": ("Do you want to change anything, or is it ready?", "कुछ बदलना है, या यह ठीक है?", "ಏನಾದರೂ ಬದಲಿಸಬೇಕೇ, ಅಥವಾ ಇದು ಸರಿಯಾಗಿದೆಯೇ?"),
+    "mail_ready": ("It's ready. I can't send emails from here, so copy it or open it in your email app, and send it yourself.",
+                   "ईमेल तैयार है। मैं यहाँ से भेज नहीं सकती, इसलिए इसे कॉपी कीजिए या अपने ईमेल ऐप में खोलकर खुद भेजिए।",
+                   "ಇಮೇಲ್ ಸಿದ್ಧವಾಗಿದೆ. ನಾನು ಇಲ್ಲಿಂದ ಕಳುಹಿಸಲು ಆಗುವುದಿಲ್ಲ, ಹಾಗಾಗಿ ಕಾಪಿ ಮಾಡಿ ಅಥವಾ ನಿಮ್ಮ ಇಮೇಲ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ತೆರೆದು ನೀವೇ ಕಳುಹಿಸಿ."),
     "ask_send": ("Send this email to {to}?", "यह ईमेल {to} को भेजूँ?", "ಈ ಇಮೇಲ್ {to} ಅವರಿಗೆ ಕಳುಹಿಸಲೇ?"),
     "say_yes_no": ("Please say yes or no.", "कृपया हाँ या नहीं कहिए।", "ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಬೇಡ ಎಂದು ಹೇಳಿ."),
     "need_address": ("I don't have an email address for {to}. Please type it on the laptop page.",
@@ -1117,6 +1145,7 @@ SCREEN = {   # short words drawn on the LCD
     "work_on": ("Work on {title}", "काम: {title}", "ಕೆಲಸ: {title}"),
     "read_page": ("reading the assignment", "काम पढ़ रही हूँ", "ಕೆಲಸ ಓದುತ್ತಿದ್ದೇನೆ"),
     "web_search": ("looking for sources", "जानकारी खोज रही हूँ", "ಮಾಹಿತಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ"),
+    "save_email": ("writing your email", "ईमेल लिख रही हूँ", "ಇಮೇಲ್ ಬರೆಯುತ್ತಿದ್ದೇನೆ"),
     "save_first_page": ("writing the first page", "पहला पन्ना लिख रही हूँ", "ಮೊದಲ ಪುಟ ಬರೆಯುತ್ತಿದ್ದೇನೆ"),
     "save_steps": ("making small steps", "छोटे कदम बना रही हूँ", "ಸಣ್ಣ ಹೆಜ್ಜೆ ಮಾಡುತ್ತಿದ್ದೇನೆ"),
     "suggest_times": ("finding you a free time", "खाली समय ढूँढ रही हूँ", "ಬಿಡುವಿನ ಸಮಯ ಹುಡುಕುತ್ತಿದ್ದೇನೆ"),

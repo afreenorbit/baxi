@@ -11,7 +11,7 @@ def email_ready(robot):
     """Afreen asks for an email, and Baxi drafts it."""
     robot.sit("Afreen")
     robot.said()
-    assert "email to" in robot.say(EMAIL).lower()
+    assert "draft of the email for professor" in robot.say(EMAIL).lower()
     robot.work()
     robot.sit("Afreen")
     return robot.said()

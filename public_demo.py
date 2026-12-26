@@ -7,11 +7,13 @@
 It is the same program as the robot, with these differences:
   - "Guest" is always sitting there alone, because there is no camera to recognise anyone
   - the calendar is a pretend one, kept in memory. Emails are never sent, and there are no phone calls
+  - each account gets BAXI_EMAILS_A_DAY emails from the Sarvam agent (10), counted in BAXI_LIMITS_FILE
   - spending stops at BAXI_VISITOR_RUPEES for one visitor and BAXI_DEMO_RUPEES a day for everyone together
 
 It must run as one process, because the visitors are kept in its memory. See docs/PUBLIC_DEMO.md.
 """
 import datetime as dt
+import hashlib
 import logging
 import os
 import secrets
@@ -30,6 +32,7 @@ sys.path[:0] = [str(ROOT / "pi"), str(ROOT / "laptop")]
 from flask import Flask, Response, request  # noqa: E402
 
 from baxi.config import Person, Settings  # noqa: E402
+from baxi.mail_agent import Allowance  # noqa: E402
 from baxi.gcal import Calendar  # noqa: E402
 from baxi.store import Store  # noqa: E402
 from baxi_server import build, watch_calendar  # noqa: E402
@@ -114,16 +117,18 @@ class VisitorStore(Store):
 
 
 class Visitor:
-    def __init__(self, settings, purse):
+    def __init__(self, settings, purse, allowance=None, account=None):
         self.folder = Path(tempfile.mkdtemp(prefix="baxi-visitor-"))
         self.lock, self.drawn = threading.Lock(), 0.0
         mine = Settings(data_dir=self.folder, ai=settings.ai, session_minutes=2, settle=45, offer_gap=60, offer_wait=60, break_minutes=1,
-                        chat_rupees=settings.chat_rupees, daily_rupees=0)
+                        chat_rupees=settings.chat_rupees, daily_rupees=0, emails_a_day=settings.emails_a_day)
         store = VisitorStore(self.folder / "baxi.db")
         store.purse = purse
         pi, self.assistant, self.display, _ = build(mine, {"Guest": Person("Guest")}, store=store, calendars={"Guest": Calendar(PretendCalendar())}, start_worker=False)
         self.assistant.caller = self.assistant.phone = None                      # never a call, whatever the host's settings hold
         self.display.asleep = False
+        if allowance:                                                            # counted for the account, so a new Baxi doesn't get new ones
+            self.assistant.allowance, self.assistant.account = allowance, account
         self.seen_at, self.busy = time.monotonic(), 0
         self.page = create_app("", "", send=lambda method, url, **how: self._send(pi, method, url, how), hosts=None)
 
@@ -143,12 +148,14 @@ class Visitor:
         shutil.rmtree(self.folder, ignore_errors=True)
 
 
-def create_demo(settings, everyone=150.0, most=40, idle=20 * 60, each_hour=12, clock=time.monotonic, start=True):
+def create_demo(settings, everyone=150.0, most=40, idle=20 * 60, each_hour=12, clock=time.monotonic, start=True, limits=None):
+    """limits: the file that counts each account's agent emails. Keep it on a disk that survives a restart."""
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
     purse, visitors, opened, lock = Purse(everyone), {}, {}, threading.Lock()
     workers = ThreadPoolExecutor(8, thread_name_prefix="work")
     app.visitors, app.purse = visitors, purse
+    allowance = Allowance(limits) if limits else None
 
     def newcomer(address):
         """A new Baxi, or None when there are too many. Call this holding the lock."""
@@ -158,7 +165,7 @@ def create_demo(settings, everyone=150.0, most=40, idle=20 * 60, each_hour=12, c
             return None, None
         opened[address].append(now)
         key = secrets.token_urlsafe(24)
-        visitors[key] = Visitor(settings, purse)
+        visitors[key] = Visitor(settings, purse, allowance, hashlib.sha256(address.encode()).hexdigest())     # no sign-in here: one connection is one account
         return key, visitors[key]
 
     def tick():
@@ -235,11 +242,13 @@ def main():
         raise SystemExit("BAXI_AI must be 'practice' or 'sarvam'")
     if ai == "sarvam" and not os.environ.get("SARVAM_API_KEY"):
         raise SystemExit("SARVAM_API_KEY is missing. Add it to the host's secrets, never to a file here")
-    settings = Settings(data_dir=Path("."), ai=ai, chat_rupees=float(os.environ.get("BAXI_VISITOR_RUPEES", 8)))
+    settings = Settings(data_dir=Path("."), ai=ai, chat_rupees=float(os.environ.get("BAXI_VISITOR_RUPEES", 8)),
+                        emails_a_day=int(os.environ.get("BAXI_EMAILS_A_DAY", 10)))
+    limits = os.environ.get("BAXI_LIMITS_FILE") or str(Path(tempfile.gettempdir()) / "baxi-limits.db")
     everyone, port = float(os.environ.get("BAXI_DEMO_RUPEES", 150)), int(os.environ.get("PORT", 7860))
     print(f"Baxi for everyone on port {port} | AI: {ai} | at most ₹{settings.chat_rupees:g} a visitor, ₹{everyone:g} a day", flush=True)
     from waitress import serve
-    serve(create_demo(settings, everyone), host="0.0.0.0", port=port, threads=96, channel_timeout=130)
+    serve(create_demo(settings, everyone, limits=limits), host="0.0.0.0", port=port, threads=96, channel_timeout=130)
 
 
 if __name__ == "__main__":

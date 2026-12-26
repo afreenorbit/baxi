@@ -235,3 +235,19 @@ def test_baxi_speaks_the_language_picked_in_the_app(desk):
         desk.app_link.read_at = -1e9
         desk.app_link.step()
     assert picked == [("Afreen", "ta-IN")]
+
+
+def test_an_email_draft_is_its_own_message_that_the_app_can_open(desk):
+    desk.app_link.step()
+    desk.sit("Afreen")
+    desk.say("hello Baxi, how are you today")
+    task = desk.store.add_task("Afreen", "Email Rao", "email", "ask for the marks", "Rao")
+    desk.store.set_steps(task, [{"text": "Email Rao", "minutes": 5}])
+    draft = {"subject": "Marks", "body": "Dear Rao,\n\nMay I see my marks?\n\nAfreen", "found_to": "rao@college.edu", "sources": [{"url": "https://college.edu/a", "title": "Staff page"}]}
+    desk.store.update(task, prep="ready", draft=draft)
+    line = desk.a._review(desk.store.task(task), "en-IN")
+    desk.a._keep_line(line)
+    desk.app_link.step()
+    mail, after = [body for who, role, body in desk.online.lines()][-2:]
+    assert mail == "✉ Rao\nMarks\n\nDear Rao,\n\nMay I see my marks?\n\nAfreen\n\n📮 rao@college.edu\n🔗 https://college.edu/a Staff page"
+    assert after == "Do you want to change anything, or shall I send it?" and "Dear Rao" in line.text
