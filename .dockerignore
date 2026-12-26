@@ -14,3 +14,6 @@
 **/people.json
 **/*.db
 **/__pycache__
+!website
+website/README.md
+website/put_online.py

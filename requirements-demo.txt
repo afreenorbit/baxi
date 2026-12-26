@@ -1,4 +1,4 @@
-# For public_demo.py only
+# For the website (website/server.py) and for public_demo.py
 flask
 requests
 numpy
@@ -8,3 +8,7 @@ httpx
 pypdf
 tzdata
 waitress
+cryptography
+google-api-python-client
+google-auth
+google-auth-httplib2

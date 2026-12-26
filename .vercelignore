@@ -1,0 +1,22 @@
+# Only what Dockerfile.vercel needs goes to Vercel, and never a secret
+/*
+!/pi
+!/laptop
+/laptop/*
+!/laptop/talk_app.py
+!/laptop/link.py
+!/laptop/ui
+!/public_demo.py
+!/website
+!/requirements-demo.txt
+!/Dockerfile.vercel
+!/.dockerignore
+!/vercel.json
+.env
+*.env
+key.txt
+*token*.json
+*client*.json
+people.json
+*.db
+__pycache__
