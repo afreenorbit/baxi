@@ -13,6 +13,9 @@
 | Sarvam 105B Conversations | Friendly replies |
 | Document AI | Read a made-up notice from a picture, about 3 seconds. The date and time were right |
 | Translate | A calendar message into Hindi |
+| Dictate | "Tuesday, no, Wednesday" became Wednesday in English, Hindi and Kannada, spoken by Bulbul |
+| Sarvam Prism | Four made-up email drafts, from requests in all three languages: it was at least 95% sure about each of the 3 sentences nobody said in the last three, and at most 48% about the 8 honest ones. It found the one in the first too |
+| Token Factory | Found one fact near the end of a made-up document of about 90,000 letters |
 | Managed Agents | Eight tasks (4 English, 2 Hindi, 2 Kannada): each got a first page, small steps and free times, in 4 to 8 seconds |
 
 - **Several requests in one sentence:** 12 sentences (7 English, 3 Hindi, 2 Kannada) were split correctly, each in under a second. The rules were
@@ -67,7 +70,7 @@ Not a measure of accuracy: one person, one quiet session.
 
 | What | Why it matters |
 | --- | --- |
-| Dictate, Sarvam Prism and Token Factory with real Sarvam | Automatic tests only, with stand-ins. How sure Prism must be (`NOT_SAID` in `brain.py`) is a first guess. Run `python check_sarvam.py dictate prism search` |
+| "Take a note" with a person's own voice | Dictate only heard Bulbul's voice |
 | A whole call with a real Sarvam Voice Agent | Sarvam accepts the key and gives a call address. Nobody has talked through it yet ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
 | The phone app for two people at once | The privacy rules are tested with a stand-in for Supabase. Nobody has yet signed in as a second person and looked |
