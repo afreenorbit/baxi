@@ -55,6 +55,10 @@ def create_app(pi, key, send=link.send, camera=None, look_again=None):
     def voice_agents():                        # Sarvam's own page program for calls, copied here so nothing loads from elsewhere
         return send_from_directory(link.HERE / "ui", "voice_agents.js")
 
+    @app.get("/baxi_font.woff2")
+    def font():                                # Shantell Sans, open licence beside it. Copied here for the same reason
+        return send_from_directory(link.HERE / "ui", "baxi_font.woff2", mimetype="font/woff2")
+
     @app.post("/page")
     def newest_page():
         """The newest page is the only one that speaks, so two open pages can't talk over each other. Old answers are dropped."""

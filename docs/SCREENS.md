@@ -31,7 +31,8 @@
 ![Afreen, Abhishek and Akshay](screens/each_person.png)
 
 Baxi recognises who sat down, and everything follows them: their name, their own tasks, their language and
-their colour. The eyes, the ring, the icons and a strip along the bottom use the colour. So does the laptop page.
+their colour. The eyes, the ring, the icons and a strip along the bottom use the colour. So do the
+buttons, your own words and your name on the laptop page. The page itself always stays Baxi's orange.
 
 - Baxi picks the colours in `people.json` order: blue, pink, yellow, violet, turquoise. After five people they repeat.
   To choose one, add `"colour": "#50b4ff"` to that person.

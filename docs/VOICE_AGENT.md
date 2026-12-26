@@ -150,6 +150,7 @@ Baxi rings -> you press Answer -> the page asks Baxi for a one-time address -> B
 - For a phone call you asked for, it also gets today's list, with calendar events, because it reads that to you.
 - Sarvam keeps call records and recordings in your Voice Agents account. Delete them there.
 - `laptop/ui/voice_agents.js` is Sarvam's own page program (`@sarvam/voice-agents-sdk` 0.0.42, MIT licence), bundled so nothing loads from another site.
+  The page's lettering, `baxi_font.woff2`, is Shantell Sans, kept there for the same reason. Its open licence is beside it.
 
 ## Your own phone
 

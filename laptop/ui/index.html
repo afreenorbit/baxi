@@ -4,80 +4,133 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Baxi</title>
 <style>
- :root{color-scheme:dark;--mine:#ffa840;--bg:#171412;--card:#26211d;--raise:#3a322c;--line:#4a4038;--text:#f2eee9;--muted:#bdb2a8}
+ /* Drawn like Baxi's poster: orange desk, ink outlines, cream paper. --mine is the colour of whoever is sitting there; it is always bright, so words on it are ink. */
+ @font-face{font-family:"Shantell Sans";src:url(/baxi_font.woff2) format("woff2");font-weight:400 800;font-display:swap}
+ :root{color-scheme:light;--mine:#ffa840;--desk:#ffa840;--shade:#d6872a;--ink:#17120c;--paper:#fffdf7;--yellow:#f6d776;--coral:#ff6256;--green:#23874a;--red:#cf3a32;--muted:#6a5d52;--faint:#d9cfc6;
+  --wobble:18px 26px 16px 28px/26px 16px 28px 18px;--wobble2:26px 16px 28px 18px/18px 28px 16px 26px}
  *{box-sizing:border-box}
- body{margin:0 auto;padding:18px 22px;max-width:1200px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Nirmala UI",sans-serif}
- header{display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap}
- h1{color:var(--mine);margin:0;font-size:24px} h2{font-size:18px;margin:0 0 6px}
- #mode{color:var(--muted);font-size:14px;flex:1;min-width:200px}
- .app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:14px;align-items:start}
- @media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}}
- #screen{width:100%;max-width:400px;margin:0 auto;border-radius:20px;background:#000;aspect-ratio:4/3;display:block}
- .faces{display:flex;gap:12px;align-items:flex-start} .faces>*{flex:1;min-width:0} @media(max-width:480px){.faces{flex-direction:column}.faces>*{width:100%}}
- #you{margin:0} #webcam{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px;background:#000;display:block} figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
- #again{padding:0;font-size:13px}
- #status{text-align:center;color:var(--muted);min-height:24px;margin:10px 0 0} #status.on{color:var(--mine)}
- button,.button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--raise);color:inherit;text-decoration:none}
+ body{margin:0 auto;padding:20px 24px 40px;max-width:1280px;background:var(--desk);color:var(--ink);font:500 16px/1.5 "Shantell Sans","Nirmala UI",system-ui,sans-serif}
+ h1{margin:0;line-height:0} h1 svg{width:min(72%,300px);height:auto} h2{font-size:19px;font-weight:800;line-height:1.3;margin:0 0 8px}
+ .app{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:32px;align-items:start}
+ .desk{position:sticky;top:20px}
+ .robot{position:relative;width:min(100%,62vh);min-width:min(100%,340px);margin:10px auto 0} .robot svg{display:block;width:100%;height:auto;overflow:visible}
+ #screen{position:absolute;left:23.7%;top:16.2%;width:59.6%;aspect-ratio:4/3;background:#000;transform:rotate(-2deg);display:block}
+ .below{display:flex;gap:16px;align-items:center;margin-top:16px} #mode{flex:1;font-size:15px;line-height:1.45;font-weight:600}
+ #you{margin:0;flex:none;width:176px;padding:8px 8px 6px;background:var(--paper);border:3px solid var(--ink);border-radius:6px;transform:rotate(-2deg);box-shadow:4px 5px 0 var(--shade)}
+ #webcam{width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;display:block} figcaption{font-size:12px;line-height:1.35;margin-top:5px;text-align:center}
+ #again{padding:0;font-size:12px}
+ .sheet{background:var(--paper);border:5px solid var(--ink);border-radius:26px 34px 24px 38px/34px 24px 38px 26px;box-shadow:9px 11px 0 var(--shade);padding:20px 24px 26px}
+ header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px} #hi{font-size:27px;margin:0;overflow-wrap:anywhere}
+ .ink,#hi,#work b,#dayList time{background:linear-gradient(transparent 62%,var(--mine) 62%,var(--mine) 92%,transparent 92%)}
+ button,.button{font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:var(--wobble);padding:8px 16px;cursor:pointer;background:var(--paper);color:var(--ink);text-decoration:none;display:inline-block;transition:transform .1s,box-shadow .1s}
+ button:hover:not(:disabled),.button:hover{transform:translate(-1px,-2px);box-shadow:3px 4px 0 var(--ink)} button:active:not(:disabled),.button:active{transform:none;box-shadow:none}
  button:disabled{opacity:.5;cursor:default}
- :focus-visible{outline:3px solid var(--mine);outline-offset:2px}
- .main{background:var(--mine);color:#1d1204} .quiet{background:none;padding:6px 0;color:var(--muted);font-weight:400;text-decoration:underline}
+ :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+ .main{background:var(--mine)} .quiet,.quiet:hover:not(:disabled){background:none;border:0;box-shadow:none;transform:none;padding:6px 0;font-weight:600;text-decoration:underline;text-underline-offset:3px}
  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
- #talk{display:flex;gap:10px;margin-top:12px} #mic{min-width:120px} #mic.on{background:#e2574c;color:#fff}
- #typed{flex:1;display:flex;min-width:0}
- input[type=text],input[type=email]{font:inherit;width:100%;min-width:0;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#1e1a17;color:inherit}
- #answers{margin-top:12px} #answers button{flex:1;padding:14px} #yes{background:#1f8a49;color:#fff} #no{background:#c83c37;color:#fff}
- #chat{margin-top:14px;display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto}
- .msg{max-width:88%;padding:9px 14px;border-radius:14px;overflow-wrap:anywhere;white-space:pre-wrap;background:var(--card)}
- .msg.me{align-self:flex-end;background:var(--raise)}
- .side{display:flex;flex-direction:column;gap:14px} .card{background:var(--card);border-radius:16px;padding:16px 18px} .card p{margin:0 0 10px;color:var(--muted)}
- #viva{border:2px solid var(--mine)} #viva #vivaQuestion{color:var(--text);font-size:19px} #session{display:flex;gap:18px;align-items:center;border:2px solid var(--mine)} #left{font-size:38px;font-weight:700;color:var(--mine);font-variant-numeric:tabular-nums}
- #drop{border:2px dashed var(--line)} #drop.over{border-color:var(--mine)} #drop small{display:block;margin-top:10px;color:var(--muted)}
- details{border-top:1px solid var(--line);padding:10px 0} details:first-child{border:0} summary{cursor:pointer;font-weight:600}
- pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;margin:6px 0 10px} .done{opacity:.6;text-decoration:line-through} ul,ol{margin:6px 0 10px;padding-left:22px}
- #day h2,#viva h2{display:flex;justify-content:space-between} #day h2 span,#viva h2 span{color:var(--muted);font-weight:400;font-size:15px} #dayList{list-style:none;padding:0;margin:0}
- #dayList li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)} #dayList li:first-child{border:0}
- #dayList time{color:var(--mine);min-width:64px;font-variant-numeric:tabular-nums} #dayList .tick{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid var(--mine);background:none;flex:none;color:var(--mine)}
- #dayList .done .tick{background:var(--mine);color:#1d1204;opacity:1} #now{margin:8px 0 0}
- #work{list-style:none;padding:0;margin:0;font-size:15px} #work li{padding:5px 0;border-top:1px solid var(--line);overflow-wrap:anywhere} #work li:first-child{border:0}
- #work b{color:var(--mine);font-weight:600} #work .old{color:var(--muted)}
- #call{text-align:center;padding:26px 34px;min-width:min(340px,90vw)} #call h2{font-size:24px;color:var(--mine)} #call .row{justify-content:center;margin-top:16px} #callSaid{min-height:48px;max-width:420px;margin:12px auto 0}
- #answer{background:#1f8a49;color:#fff} #hangup{background:#c83c37;color:#fff}
- #error{color:#ffb4a8;margin:8px 0 0} dialog{background:var(--card);color:inherit;border:0;border-radius:18px;max-width:min(760px,94vw)}
- dialog::backdrop{background:#000b} video{width:100%;border-radius:12px;display:block;margin-bottom:12px} [hidden]{display:none!important}
+ #chat{display:flex;flex-direction:column;gap:12px;max-height:300px;overflow-y:auto;padding:4px 8px 4px 16px;scrollbar-color:var(--ink) transparent}
+ #chat:empty{height:auto;padding:0} #chat:empty::before{content:"Tell Baxi something you keep putting off.";display:block;background:var(--yellow);border:4px solid var(--ink);border-radius:var(--wobble2);padding:22px;text-align:center;font-size:21px;font-weight:700}
+ .msg{position:relative;max-width:86%;padding:9px 16px;border:3px solid var(--ink);border-radius:var(--wobble);overflow-wrap:anywhere;white-space:pre-wrap;background:var(--yellow);align-self:flex-start;flex:none}
+ .msg.baxi::before{content:"";position:absolute;left:-18px;bottom:10px;width:19px;height:20px;background:center/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 20'%3E%3Cpath d='M19 3L3 17l16-3' fill='%23f6d776' stroke='%2317120c' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E")}
+ .msg.baxi:last-child{font-size:20px;line-height:1.4;font-weight:700;padding:13px 20px}
+ .msg.me{align-self:flex-end;background:color-mix(in srgb,var(--mine) 38%,var(--paper));border-radius:var(--wobble2)}
+ #talk{display:flex;gap:18px;align-items:center;margin-top:16px} .talking{flex:1;min-width:0}
+ #mic{flex:none;width:92px;height:92px;padding:0;border-width:4px;border-radius:50% 47% 51% 48%/48% 51% 47% 50%;background:var(--coral);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:800;line-height:1.1}
+ #mic::before{content:"";width:40px;height:42px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 42' fill='none' stroke='%2317120c' stroke-width='3.4' stroke-linecap='round'%3E%3Crect x='13' y='3' width='14' height='22' rx='7' fill='%23fffdf7'/%3E%3Cpath d='M6 18c0 19 28 19 28 0M20 32v6m-6 1l13-1'/%3E%3C/svg%3E")}
+ #mic.on{animation:hear 1.4s ease-out infinite} @keyframes hear{from{box-shadow:0 0 0 0 var(--coral)}to{box-shadow:0 0 0 18px transparent}}
+ #status{margin:0;min-height:24px;font-weight:700;line-height:1.35} #wave{display:block;width:100%;max-width:300px;height:26px;margin:4px 0 8px;stroke:var(--faint);stroke-width:3.4;stroke-linecap:round;transform:scaleY(.5)}
+ #mic.on~.talking #wave{stroke:var(--coral);transform:scaleY(var(--loud,.6));transition:transform .08s}
+ input[type=text],input[type=email]{font:inherit;width:100%;min-width:0;padding:9px 14px;border-radius:var(--wobble2);border:3px solid var(--ink);background:#fff;color:inherit} ::placeholder{color:var(--muted);opacity:1}
+ #answers{margin-top:16px} #answers button{flex:1;padding:12px;font-size:22px;font-weight:800;text-transform:uppercase} #yes,#answer{background:var(--green);color:#fff} #no,#hangup{background:var(--red);color:#fff}
+ #error{color:#a3211a;font-weight:700;margin:10px 0 0} #error:empty{display:none}
+ .side{margin-top:22px} .side,.cards>div{display:flex;flex-direction:column;gap:18px} .cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+ .card{background:var(--paper);border:3.5px solid var(--ink);border-radius:var(--wobble);padding:14px 18px 16px} .card:nth-child(even){border-radius:var(--wobble2)} .card p{margin:0 0 10px;white-space:pre-line;overflow-wrap:anywhere}
+ #session,#viva{background:color-mix(in srgb,var(--mine) 30%,var(--paper))} #viva #vivaQuestion{font-size:21px;font-weight:700} #session{display:flex;gap:20px;align-items:center}
+ #left{font-size:40px;line-height:1;font-weight:800;color:var(--mine);background:#000;border-radius:14px 18px 12px 16px;padding:18px 16px;font-variant-numeric:tabular-nums}
+ #contact{background:var(--yellow)}
+ #drop{border-style:dashed} #drop.over{background:var(--yellow)} #drop small{display:block;margin-top:12px;color:var(--muted);font-size:13px;line-height:1.4}
+ details{border-top:2px solid var(--faint);padding:10px 0} details:first-child{border:0;padding-top:0} summary{cursor:pointer;font-weight:700;overflow-wrap:anywhere}
+ pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;margin:6px 0 10px} .done{color:var(--muted);text-decoration:line-through} ul,ol{margin:6px 0 10px;padding-left:24px}
+ #day h2,#viva h2{display:flex;justify-content:space-between;gap:10px} #day h2 span,#viva h2 span{color:var(--muted);font-weight:500;font-size:15px} #dayList{list-style:none;padding:0;margin:0}
+ #dayList li{display:flex;gap:12px;align-items:center;padding:7px 0;border-top:2px solid var(--faint)} #dayList li:first-child{border:0}
+ #dayList time{min-width:64px;font-weight:700;font-variant-numeric:tabular-nums} #dayList .tick{width:28px;height:28px;padding:0;border-radius:50% 46% 52% 47%;flex:none;line-height:1}
+ #dayList .done .tick{background:var(--green);color:#fff;opacity:1} #now{margin:8px 0 12px}
+ #work{list-style:none;padding:0;margin:0;font-size:15px} #work li{padding:5px 0;border-top:2px solid var(--faint);overflow-wrap:anywhere} #work li:first-child{border:0}
+ #work b{font-weight:700} #work .old{color:var(--muted)}
+ dialog{background:var(--paper);color:inherit;border:5px solid var(--ink);border-radius:26px 34px 24px 38px/34px 24px 38px 26px;max-width:min(760px,94vw);padding:22px} dialog::backdrop{background:#3a1f00a8}
+ #call{text-align:center;padding:26px 34px;min-width:min(340px,90vw);background:var(--yellow)} #call h2{font-size:27px} #call .row{justify-content:center;margin-top:16px} #callSaid{min-height:48px;max-width:420px;margin:12px auto 0}
+ video{width:100%;border:3px solid var(--ink);border-radius:12px;display:block;margin-bottom:14px} [hidden]{display:none!important}
+ @media(max-width:980px){.app{grid-template-columns:minmax(0,1fr)}.desk{position:static}.robot{width:min(100%,400px)}}
+ @media(max-width:640px){body{padding:14px 12px 30px}.sheet{padding:16px 14px 20px;box-shadow:5px 6px 0 var(--shade)}.cards{grid-template-columns:minmax(0,1fr)}#session{flex-wrap:wrap}}
+ @media(max-width:480px){#talk{gap:12px}#mic{width:78px;height:78px}}
+ @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>Baxi</h1><span id="mode">connecting…</span><button class="quiet" id="fresh">New chat</button></header>
 <div class="app">
-  <main>
-    <div class="faces"><img id="screen" alt="Live copy of Baxi's screen">
-      <figure id="you" hidden><img id="webcam" alt="Your webcam"><figcaption>What Baxi sees. Stays on this laptop. <button class="quiet" id="again" title="Someone else sat down? Baxi looks again.">Change face</button></figcaption></figure></div>
-    <p id="status" role="status"></p>
-    <div id="talk"><button class="main" id="mic">Talk</button>
-      <form id="typed"><input type="text" id="text" aria-label="Type to Baxi" placeholder="or type and press Enter" autocomplete="off"></form></div>
-    <div class="row" id="answers" hidden><button id="yes">Yes</button><button id="no">No</button></div>
-    <p id="error" role="alert"></p>
-    <div id="chat" aria-live="polite"></div>
-  </main>
-  <section class="side" aria-label="Your work">
-    <div class="card" id="session" hidden><div id="left"></div><div><p id="step"></p><div class="row"><button class="main" data-say="done">I finished it</button><button data-say="stop">Stop</button></div></div></div>
-    <div class="card" id="viva" hidden><h2>Viva <span id="vivaCount"></span></h2><p id="vivaQuestion"></p>
-      <div class="row"><button data-say="I don't know">I don't know</button><button data-say="Repeat the question">Repeat</button><button class="quiet" data-say="Stop the viva">Stop</button></div></div>
-    <div class="card" id="sarvam" hidden><h2>Sarvam at work</h2><ul id="work" aria-live="polite"></ul></div>
-    <div class="card" id="contact" hidden><h2 id="contactTitle"></h2>
-      <form class="row"><input type="text" id="cname" aria-label="Name" placeholder="Name, like Prof. Rao" required>
-      <input type="email" id="cmail" aria-label="Email address" placeholder="Email address" required><button class="main">Save</button></form></div>
-    <div class="card" id="day" hidden><h2>Today <span id="dayCount"></span></h2><ul id="dayList"></ul><p id="now"></p><div class="row"><button id="cell" hidden>Call my cell phone</button></div></div>
-    <div class="card"><h2>Your tasks</h2><div id="tasks"></div></div>
-    <div class="card" id="doc" hidden><h2 id="docName"></h2><p id="docInfo"></p><ul id="docPoints"></ul>
-      <div class="row" id="docButtons"><button class="main" data-say="Take my viva">Take my viva</button><button data-say="Summarise this document">Sum it up</button><button class="quiet" data-say="Forget this document">Forget it</button></div></div>
-    <div class="card" id="drop"><h2>Show Baxi a page</h2><p>A notice, form, assignment or report. PDF, Word or a photo.</p>
-      <div class="row"><button class="main" id="camera">Use camera</button><button id="pick">Choose a file</button></div>
-      <small>Sarvam reads it and may keep it for up to 8 days. Baxi remembers the words only until it restarts.</small>
-      <input type="file" id="file" accept="image/jpeg,image/png,application/pdf,.docx" hidden></div>
-    <div class="card" id="todayCard" hidden><h2>Today</h2><p id="today"></p><a class="button" href="/api/report" target="_blank" rel="noopener">This week</a></div>
-    <button class="quiet" id="addContact">Add an email address</button>
-  </section>
+  <div class="desk">
+    <h1><svg viewBox="0 0 508 190" role="img" aria-label="Baxi" fill="#17120c" fill-rule="evenodd"><path d="M8 9 100 5q37 5 35 40-1 27-19 40 27 13 25 48-3 45-43 48L5 185zM53 48l1 27 27-3q10-13 1-26zM54 108l1 39 29-4q11-19 0-36z"/><path d="M144 183 192 6l54-3 46 175-49 5-9-33-38 3-6 32zM204 115l25-3-12-57z"/><path d="M287 11l53-6 24 49 20-47 46-4-38 90 46 85-54 5-24-51-25 49-50 4 45-91z"/><path d="M448 5l52-4 4 177-52 5z"/></svg></h1>
+    <div class="robot">
+      <svg viewBox="10 0 540 660" aria-hidden="true" stroke="#17120c" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="#fffdf7">
+        <ellipse cx="312" cy="632" rx="236" ry="25" fill="#d6872a" stroke="none"/>
+        <g>
+          <path d="M172 440C92 462 52 530 45 588c-4 34 28 50 75 56 100 12 230 11 320-2 56-9 80-24 76-62-8-60-46-124-124-142z"/>
+          <path d="M176 446c-62 26-100 86-98 146 1 26 12 40 32 50" fill="none" stroke-width="5"/>
+          <path d="M64 548l34 22M58 566l54 34M58 586l70 44M80 616l22 16M118 602l46 32M156 612l34 24M196 622l24 15M232 628l14 9" stroke="#d9cfc6" stroke-width="4"/>
+          <path d="M206 380h142v40H206z" fill="#17120c"/>
+          <path d="M168 406q112 22 226-3l1 36q-112 26-227 4z" fill="#f6d776"/>
+          <path d="M197 46l4-34q42-11 87-3l7 34z" fill="#ff6256"/><path d="M178 48l124-9 2 12-126 9z"/>
+          <path d="M30 220C30 110 90 62 190 52c90-8 180-12 240 4 80 22 112 84 110 169-2 85-50 143-140 159-90 14-200 12-260-4C60 356 30 300 30 220z"/>
+          <path d="M150 58C84 92 64 160 67 230c3 80 40 130 98 154" fill="none" stroke-width="5"/>
+          <path d="M50 262l30 20M48 282l54 34M56 306l70 46M78 338l50 32M140 354l36 26M186 362l32 22M228 366l28 19M272 366l24 17M316 366l20 13M356 364l14 9" stroke="#d9cfc6" stroke-width="4"/>
+          <circle cx="104" cy="152" r="7" stroke-width="5"/><circle cx="106" cy="292" r="7" stroke-width="5"/>
+          <ellipse cx="350" cy="70" rx="9" ry="10" fill="#17120c"/><circle cx="354" cy="66" r="3.4" stroke="none"/>
+          <g fill="none" stroke-width="13"><path d="M352 500h.1m20 0h.1m20 0h.1m20 0h.1M332 520h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1M332 540h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1M332 560h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1M332 580h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1M352 600h.1m20 0h.1m20 0h.1m20 0h.1"/></g>
+        </g>
+        <path transform="rotate(-2 299 228)" d="M135 105l327-2 2 248-331 2z" fill="#000" stroke-width="12"/>
+      </svg>
+      <img id="screen" alt="Live copy of Baxi's screen">
+    </div>
+    <div class="below"><figure id="you" hidden><img id="webcam" alt="Your webcam"><figcaption>What Baxi sees. Stays on this laptop. <button class="quiet" id="again" title="Someone else sat down? Baxi looks again.">Change face</button></figcaption></figure>
+      <span id="mode">connecting…</span></div>
+  </div>
+  <div class="sheet">
+    <main>
+      <header><h2 id="hi">Hello</h2><button id="fresh">New chat</button></header>
+      <div id="chat" aria-live="polite"></div>
+      <div class="row" id="answers" hidden><button id="yes">Yes</button><button id="no">No</button></div>
+      <p id="error" role="alert"></p>
+      <div id="talk"><button id="mic">Talk</button>
+        <div class="talking"><p id="status" role="status"></p>
+          <svg id="wave" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M4 14v12m13-16v20m13-14v8m13-17v26m13-31v36m13-28v20m13-26v32m13-37v40m13-33v26m13-20v14m13-24v34m13-29v24m13-31v38m13-27v16m13-21v26m13-32v38m13-29v20m13-15v10m13-19v28m13-23v18m13-13v8m13-14v20m13-15v10"/></svg>
+          <form id="typed"><input type="text" id="text" aria-label="Type to Baxi" placeholder="or type and press Enter" autocomplete="off"></form></div></div>
+    </main>
+    <section class="side" aria-label="Your work">
+      <div class="card" id="session" hidden><div id="left"></div><div><p id="step"></p><div class="row"><button class="main" data-say="done">I finished it</button><button data-say="stop">Stop</button></div></div></div>
+      <div class="card" id="viva" hidden><h2>Viva <span id="vivaCount"></span></h2><p id="vivaQuestion"></p>
+        <div class="row"><button data-say="I don't know">I don't know</button><button data-say="Repeat the question">Repeat</button><button class="quiet" data-say="Stop the viva">Stop</button></div></div>
+      <div class="card" id="contact" hidden><h2 id="contactTitle"></h2>
+        <form class="row"><input type="text" id="cname" aria-label="Name" placeholder="Name, like Prof. Rao" required>
+        <input type="email" id="cmail" aria-label="Email address" placeholder="Email address" required><button class="main">Save</button></form></div>
+      <div class="cards">
+        <div>
+          <div class="card"><h2>Your tasks</h2><div id="tasks"></div></div>
+          <div class="card" id="sarvam" hidden><h2>Sarvam at work</h2><ul id="work" aria-live="polite"></ul></div>
+        </div>
+        <div>
+          <div class="card" id="day" hidden><h2>Today <span id="dayCount"></span></h2><ul id="dayList"></ul><p id="now"></p><div class="row"><button id="cell" hidden>Call my cell phone</button></div></div>
+          <div class="card" id="doc" hidden><h2 id="docName"></h2><p id="docInfo"></p><ul id="docPoints"></ul>
+            <div class="row" id="docButtons"><button class="main" data-say="Take my viva">Take my viva</button><button data-say="Summarise this document">Sum it up</button><button class="quiet" data-say="Forget this document">Forget it</button></div></div>
+          <div class="card" id="drop"><h2>Show Baxi a page</h2><p>A notice, form, assignment or report. PDF, Word or a photo.</p>
+            <div class="row"><button class="main" id="camera">Use camera</button><button id="pick">Choose a file</button></div>
+            <small>Sarvam reads it and may keep it for up to 8 days. Baxi remembers the words only until it restarts.</small>
+            <input type="file" id="file" accept="image/jpeg,image/png,application/pdf,.docx" hidden></div>
+          <div class="card" id="todayCard" hidden><h2>How you're doing</h2><p id="today"></p><a class="button" href="/api/report" target="_blank" rel="noopener">This week</a></div>
+          <button class="quiet" id="addContact">Add an email address</button>
+        </div>
+      </div>
+    </section>
+  </div>
 </div>
 <dialog id="call" aria-labelledby="callTitle"><h2 id="callTitle">Baxi is calling</h2><p id="callAbout"></p><p id="callSaid" aria-live="polite" hidden></p>
   <div class="row"><button id="answer">Answer</button><button id="hangup">Not now</button></div></dialog>
@@ -162,7 +215,7 @@ async function micOn(){
     const src=r.ctx.createMediaStreamSource(r.stream),node=r.ctx.createScriptProcessor(1024,1,1);
     r.watch=new SilenceWatch(performance.now());
     node.onaudioprocess=ev=>{if(rec!==r)return;const d=new Float32Array(ev.inputBuffer.getChannelData(0));r.chunks.push(d);
-      let sum=0;for(const x of d)sum+=x*x;
+      let sum=0;for(const x of d)sum+=x*x;$('wave').style.setProperty('--loud',Math.min(1,.2+Math.sqrt(sum/d.length)*10));
       const result=r.watch.hear(Math.sqrt(sum/d.length),performance.now());
       if(result==='finished')micOff();else if(result==='nothing')micOff(false);
       else status(r.watch.spoke&&r.watch.quiet>2000?`Listening… sending in ${Math.ceil((SILENCE-r.watch.quiet)/1000)}`:'Listening…',true)};
@@ -279,7 +332,7 @@ function drawWork(list){list=(list||[]).slice(-7);$('sarvam').hidden=!list.lengt
   $('work').replaceChildren();for(const x of list){const li=add($('work'),'li','',x.ago>60?'old':'');add(li,'b',x.product);li.append(' '+x.did)}}
 async function refresh(){try{const r=await fetch('/api/status');if(!r.ok)throw 0;const s=await r.json(),now=s.mode==='private'?'':s.person||'';
     $('mode').textContent=[!s.person?'Baxi sees nobody it knows':s.company?'Someone else is here too':s.mode==='private'?'Baxi is checking who is here':'Baxi sees '+s.person,s.ai==='practice'?'practice mode':'Sarvam on, about ₹'+(s.spent_chat??0)+' this chat, ₹'+s.spent_today+' today',s.sends_email?'emails are REAL':'emails are not really sent'].join(' · ');
-    practice=s.ai==='practice';document.documentElement.style.setProperty('--mine',s.colour||'#ffa840');
+    $('hi').textContent=now?'Hi '+now:'Hello';practice=s.ai==='practice';document.documentElement.style.setProperty('--mine',s.colour||'#ffa840');
     if(owner&&now!==owner){                       // someone else is here: remove the last person's words and stop reading them aloud
       if(playing)playing.pause();$('chat').replaceChildren();for(const id of ['text','cname','cmail'])$(id).value='';$('contact').hidden=true}
     if(now!==owner)lastTasks='';owner=now;

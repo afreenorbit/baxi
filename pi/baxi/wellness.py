@@ -93,10 +93,12 @@ class Wellness:
                         for d in days for ts, text in d["notes"]) or "<li>Nothing noted this week."
         return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(person)}'s week</title><style>
-body{{font:16px/1.5 system-ui,"Nirmala UI",sans-serif;background:#171412;color:#f2eee9;max-width:900px;margin:auto;padding:20px}}
-h1{{color:#ffa840}} .cards{{display:flex;gap:12px;flex-wrap:wrap}} .cards p{{background:#26211d;border-radius:14px;padding:14px 18px;flex:1;min-width:150px;margin:0}}
-.cards strong{{display:block;font-size:22px}} table{{width:100%;border-collapse:collapse;margin:20px 0}} td,th{{padding:9px;text-align:left;border-bottom:1px solid #4a4038;font-size:14px}}
-i{{display:block;background:#4a4038;border-radius:4px;height:8px;margin-bottom:4px}} i b{{display:block;height:8px;border-radius:4px;background:#ffa840}}
+@font-face{{font-family:"Shantell Sans";src:url(/baxi_font.woff2) format("woff2");font-weight:400 800}}
+body{{font:500 16px/1.5 "Shantell Sans","Nirmala UI",system-ui,sans-serif;background:#ffa840;color:#17120c;max-width:940px;margin:auto;padding:24px}}
+h1{{font-size:36px;margin:0 0 16px}} .cards{{display:flex;gap:14px;flex-wrap:wrap}} .cards p,table,ul{{background:#fffdf7;border:4px solid #17120c;border-radius:18px 26px 16px 28px/26px 16px 28px 18px}}
+.cards p{{background:#f6d776;padding:14px 18px;flex:1;min-width:150px;margin:0}} .cards strong{{display:block;font-size:24px}}
+table{{width:100%;border-spacing:0;margin:20px 0;padding:6px 12px}} td,th{{padding:9px;text-align:left;font-size:15px}} td{{border-top:2px solid #d9cfc6}} ul{{margin:0 0 16px;padding:14px 18px 14px 38px}}
+i{{display:block;background:#fff;border:2px solid #17120c;border-radius:7px;height:14px;margin-bottom:4px;overflow:hidden}} i b{{display:block;height:100%;background:#ff6256}}
 </style><h1>{escape(person)}'s week</h1><div class="cards">{''.join(f'<p>{a}<strong>{b}</strong></p>' for a, b in cards)}</div>
 <table><tr><th>Day<th>Water<th>Desk time<th>Breaks<th>Mood{rows}</table><h2>Notes</h2><ul>{notes}</ul>
 <p>Kept only on Baxi. Baxi is a companion, not a medical device.</p></html>"""

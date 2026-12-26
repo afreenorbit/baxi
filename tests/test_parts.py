@@ -676,6 +676,19 @@ def test_webcam_picture_is_a_plain_mirror_and_stays_here():
     assert create_app("http://pi", "k").test_client().get("/camera.jpg", **local).status_code == 204
 
 
+def test_the_page_has_its_font_and_every_part_its_program_uses():
+    import re
+
+    from talk_app import PORT, create_app
+    web = create_app("http://pi", "k").test_client()
+    page = web.get("/", headers={"Host": f"localhost:{PORT}"}).get_data(as_text=True)
+    ids = re.findall(r'\bid="(\w+)"', page)
+    assert len(ids) == len(set(ids))
+    assert set(re.findall(r"\$\('(\w+)'\)", page)) <= set(ids)
+    font = web.get("/baxi_font.woff2", headers={"Host": f"localhost:{PORT}"})
+    assert font.data[:4] == b"wOF2" and not re.search(r"(src|href)=\"https?:|url\(\"?https?:", page)     # nothing loads from elsewhere
+
+
 def test_window_opens_when_baxi_sees_someone():
     from types import SimpleNamespace as NS
 
