@@ -153,10 +153,12 @@ class SarvamAI:
         self.on_use = lambda product: None                     # the assistant listens, to show Sarvam at work
 
     def _call(self, product, estimate, fn, cost=None):
-        """Checks the daily limit, makes the call, then records what it cost. The package retries busy errors twice."""
+        """Checks the limits, makes the call, then records what it cost. The package retries busy errors twice."""
         day = self.today().isoformat()
-        if self.store.spent(day) + estimate > self.settings.daily_rupees:
-            raise OverBudget(f"daily limit of ₹{self.settings.daily_rupees:g} reached", "limit")
+        over = self.store.over_limit(day, estimate, self.settings, 0 if product.startswith("bulbul") else min(1.0, self.settings.chat_rupees * .05))
+        if over:
+            which, rupees = ("this conversation's", self.settings.chat_rupees) if over == "chat_limit" else ("daily", self.settings.daily_rupees)
+            raise OverBudget(f"{which} limit of ₹{rupees:g} reached", over)
         try:
             result = fn()
         except AIError:

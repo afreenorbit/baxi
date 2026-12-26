@@ -17,7 +17,8 @@ class Settings:
     data_dir: Path
     key: str = ""                  # shared secret between the laptop and the Pi
     ai: str = "practice"           # "practice" (free, simple rules) or "sarvam" (spends credits)
-    daily_rupees: float = 20.0     # Baxi stops calling Sarvam after this much in one day
+    chat_rupees: float = 20.0      # Baxi stops calling Sarvam after this much in one conversation. 0 = no limit
+    daily_rupees: float = 60.0     # the same for a whole day. 0 = no limit
     send_email: bool = False       # False = practice: emails are saved to outbox/, never sent
     tz: ZoneInfo = ZoneInfo("Asia/Kolkata")
     session_minutes: float = 10    # one "start with me" session
@@ -55,6 +56,7 @@ def load(env=None) -> Settings:
     s.ai = env.get("BAXI_AI", "practice").strip().lower()
     if s.ai not in ("practice", "sarvam"):
         raise SystemExit("BAXI_AI must be 'practice' or 'sarvam'")
+    s.chat_rupees = float(env.get("BAXI_CHAT_RUPEES", s.chat_rupees))
     s.daily_rupees = float(env.get("BAXI_DAILY_RUPEES", s.daily_rupees))
     s.send_email = env.get("BAXI_SEND_EMAIL", "off").strip().lower() == "on"
     s.tz = ZoneInfo(env.get("BAXI_TZ", "Asia/Kolkata"))

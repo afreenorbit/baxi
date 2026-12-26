@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS contacts(
 CREATE TABLE IF NOT EXISTS log(ts REAL NOT NULL, person TEXT, what TEXT NOT NULL, task_id INTEGER);
 CREATE TABLE IF NOT EXISTS wellness(ts REAL NOT NULL, person TEXT NOT NULL, kind TEXT NOT NULL, num REAL, text TEXT);
 CREATE TABLE IF NOT EXISTS claimed(key TEXT PRIMARY KEY);   -- reminders already given, kept across restarts
+CREATE TABLE IF NOT EXISTS to_app(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL);   -- chat lines on their way to the phone app
 CREATE TABLE IF NOT EXISTS spend(day TEXT NOT NULL, product TEXT NOT NULL, rupees REAL NOT NULL);
 """
 TASK_FIELDS = {"title", "kind", "about", "recipient", "deadline", "status", "prep", "draft",
@@ -41,6 +42,7 @@ class Store:
     def __init__(self, path, clock=time.time):
         self.clock = clock
         self.lock = threading.RLock()
+        self.chat_spent = 0.0                  # rupees since this conversation began
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         with self.lock, self.db:
@@ -158,6 +160,17 @@ class Store:
     def claimed(self, key):
         return bool(self._all("SELECT 1 AS x FROM claimed WHERE key=?", (key,)))
 
+    # ---- chat lines waiting for the phone app; removed as soon as Supabase has them ----
+    def queue_for_app(self, line):
+        self._run("INSERT INTO to_app(body) VALUES(?)", (json.dumps(line, ensure_ascii=False),))
+
+    def next_for_app(self):
+        rows = self._all("SELECT * FROM to_app ORDER BY id LIMIT 1")
+        return rows[0] if rows else None
+
+    def sent_to_app(self, line_id):
+        self._run("DELETE FROM to_app WHERE id=?", (line_id,))
+
     # ---- history and money ----
     def log(self, person, what, task_id=None):
         self._run("INSERT INTO log VALUES(?,?,?,?)", (self.clock(), person, what, task_id))
@@ -167,6 +180,18 @@ class Store:
 
     def add_spend(self, day, product, rupees):
         self._run("INSERT INTO spend VALUES(?,?,?)", (day, product, rupees))
+        with self.lock:
+            self.chat_spent = max(0.0, self.chat_spent + rupees)
+
+    def new_conversation(self):
+        with self.lock:
+            self.chat_spent = 0.0
+
+    def over_limit(self, day, more, settings, keep=0.0):
+        """Which limit spending this much more would pass: "chat_limit", "limit" (the day's) or "". keep: left over for saying so aloud."""
+        if settings.chat_rupees and self.chat_spent + more > settings.chat_rupees - keep:
+            return "chat_limit"
+        return "limit" if settings.daily_rupees and self.spent(day) + more > settings.daily_rupees else ""
 
     def spent(self, day):
         return self._all("SELECT COALESCE(SUM(rupees),0) AS r FROM spend WHERE day=?", (day,))[0]["r"]
