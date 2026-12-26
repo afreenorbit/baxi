@@ -97,6 +97,14 @@ def test_signing_in_asks_google_only_who_you_are(web):
     assert c.asked["scope"] == ["openid email profile"] and "code_challenge" in c.asked
 
 
+def test_online_google_sends_people_back_over_https_even_if_the_header_is_lost(web):
+    app = web()
+    for host, start in (("heybaxi.vercel.app", "https://heybaxi.vercel.app"), ("localhost:7870", "http://localhost:7870")):
+        r = app.test_client().get("/sign-in", base_url=f"http://{host}")
+        assert parse_qs(urlparse(r.location).query)["redirect_uri"] == [start + "/google/back"]
+        assert ("Secure" in r.headers["Set-Cookie"]) == (host != "localhost:7870")
+
+
 @pytest.mark.parametrize("state", ["wrong", ""])
 def test_a_sign_in_someone_else_began_is_refused(web, state):
     app = web()
@@ -178,6 +186,7 @@ def test_what_you_put_off_all_year_survives_sleep_and_a_sent_email_counts(web):
     d = two.test_client()
     d.set_cookie("baxi_me", c.get_cookie("baxi_me").value)
     assert len(d.get("/api/status").json["year"]["items"]) == 2
+    assert any(m["body"].startswith("📋 Not into 2027 (0/2)\n⬜ ") for x in d.get("/my/chats").json for m in d.get("/my/chats/" + x["id"]).json)      # in their chats too
     reply = say(d, "I sent it")                 # from their own email app
     assert "dentist" in reply.lower() and [i["done"] for i in d.get("/api/status").json["year"]["items"]].count(True) == 1
 

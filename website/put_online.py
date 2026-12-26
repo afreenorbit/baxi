@@ -60,7 +60,11 @@ def main():
             raise SystemExit("You aren't signed in to Vercel. Run this again.")
     print("Opening the project on Vercel...", flush=True)
     quietly("project", "add", args.name)           # it may be there already
-    if not quietly("link", "--project", args.name, "--yes"):
+    ignore = ROOT / ".gitignore"
+    ours = ignore.read_bytes()
+    linked = quietly("link", "--project", args.name, "--yes")
+    ignore.write_bytes(ours)                                # Vercel's program adds lines that are there already, and that would stop a push
+    if not linked:
         raise SystemExit(f"Vercel couldn't open a project called {args.name}. Try --name with another name.")
     quietly("project", "update", args.name, "--framework", "container", "--yes")      # Dockerfile.vercel usually says this by itself
 

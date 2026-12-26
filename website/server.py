@@ -178,7 +178,8 @@ def create_site(site, start=True):
         return (c["me"], c.get("guest", False)) if c and c.get("what") == "me" else (None, False)
 
     def secure():
-        return request.headers.get("X-Forwarded-Proto") == "https"
+        """Online it is always https, even if the header that says so is lost on the way. On your own computer it is http."""
+        return request.headers.get("X-Forwarded-Proto") == "https" or request.host.split(":")[0] not in ("localhost", "127.0.0.1")
 
     def remember(answer, me, guest=False):
         answer.set_cookie(COOKIE, site.lock.shut({"what": "me", "me": me, "guest": guest}), max_age=86400 if guest else DAYS * 86400, httponly=True, secure=secure(), samesite="Lax")
@@ -525,7 +526,8 @@ def main():
         signal.signal(getattr(signal, name), stop)
     print(f"Baxi's website on port {port} | AI: {site.ai} | Google: {'on' if site.google else 'not set up'} | at most ₹{site.person_rupees:g} a person and ₹{site.purse.limit:g} together a day", flush=True)
     from waitress import serve
-    serve(app, host="0.0.0.0", port=port, threads=128, channel_timeout=130, send_bytes=1)
+    serve(app, host="0.0.0.0", port=port, threads=128, channel_timeout=130, send_bytes=1,
+          clear_untrusted_proxy_headers=False)     # Vercel's headers say who is asking, for the guest limit. Nothing else can reach this port there
 
 
 if __name__ == "__main__":
