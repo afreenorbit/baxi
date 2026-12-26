@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baxi guide: use it, run it, build it</title><meta name="description" content="How to use Baxi on the web, run it on your own computer, or build the robot.">
+<link rel="icon" href="/ui/icon.png"><link rel="stylesheet" href="/ui/site.css">
+<style>
+ .guide{display:grid;grid-template-columns:200px minmax(0,1fr);gap:36px;align-items:start;padding-top:8px}.guide nav{position:sticky;top:20px;display:flex;flex-direction:column;gap:2px}.guide nav a{padding:7px 0;text-decoration:none}.guide nav a:hover{text-decoration:underline}
+ article{border-top:3px solid var(--faint);padding:30px 0 14px}article:first-of-type{border:0;padding-top:16px}article h2{font-size:28px;margin-bottom:12px}h3{margin:24px 0 8px}ol,ul{padding-left:26px;margin:0 0 16px}li{margin-bottom:8px}
+ table{border-collapse:collapse;width:100%;font-size:16px;margin:8px 0 18px}td,th{text-align:left;padding:9px 14px 9px 0;border-bottom:2px solid var(--faint);vertical-align:top}.scroll{overflow-x:auto}
+ .copy{position:absolute;right:8px;top:8px;min-height:32px;padding:2px 10px;font-size:13px;border-width:2px;font-family:"Shantell Sans",sans-serif}.pics{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+ @media(max-width:900px){.guide{grid-template-columns:minmax(0,1fr);gap:14px}.guide nav{position:static;flex-direction:row;flex-wrap:wrap;gap:2px 18px}.pics{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="desk">
+<header class="top wide"><a class="logo" href="/"><img src="/ui/logo.svg" alt="Baxi"></a><span class="space"></span><a class="plain" href="https://github.com/afreenorbit/baxi">GitHub</a><a class="button" href="/baxi" id="open">Open Baxi</a></header>
+<main class="wide guide">
+<nav aria-label="On this page"><a href="#web">Use the website</a><a href="#say">What to say</a><a href="#computer">On your computer</a><a href="#robot">Build the robot</a><a href="#settings">All settings</a><a href="#app">Phone app</a><a href="#stuck">If you're stuck</a></nav>
+<div class="sheet on-paper">
+<h1 style="font-size:40px">Guide</h1>
+
+<article id="web"><h2>Use the website</h2>
+<ol>
+<li><b>Sign in with Google</b> on the <a href="/">first page</a>. There is no password to make. To try Baxi without an account, press <b>Look around first</b>.</li>
+<li><b>Choose your name and one of 23 languages.</b> Baxi's screen shows you how it will look.</li>
+<li><b>Connect your Google Calendar.</b> If Google says it hasn't checked this app yet, press <b>Advanced</b>, then <b>Go to Baxi</b>. Tick both boxes. You can skip this and use a pretend calendar.</li>
+<li><b>Add your mobile number</b> if you want calls. Baxi rings only when you ask, twice a day at most.</li>
+<li><b>Try your microphone</b>, then press <b>Start with Baxi</b>.</li>
+<li><b>Press Talk and say what you keep putting off.</b> Baxi sends it when you stop speaking. You can type too.</li>
+</ol>
+<p>Keep the page open while a timer runs or you're waiting for a call: Baxi sleeps when nobody is there. Your tasks and chats are still there when you come back.</p>
+<h3>What works here</h3>
+<ul><li>Talking, typing, Baxi's voice and its live screen</li><li>Tasks that Baxi starts for you, timers, reminders and your day</li><li>Reading PDFs, Word files and photos up to 4 MB, and taking your viva from them</li><li>Your Google Calendar, only after your yes</li><li>Calls on the page and on your phone</li><li>Past chats, under <b>Chats</b></li></ul>
+<p>Only the robot recognises faces and has a touchscreen. Emails are written for you to copy. The website never sends them.</p></article>
+
+<article id="say"><h2>What to say</h2>
+<div class="scroll"><table><tbody>
+<tr><th>Hand over a task</th><td>"My DBMS assignment is due Friday, I keep avoiding it"</td></tr>
+<tr><th>Your day</th><td>"What's on my calendar today?"</td></tr>
+<tr><th>Add an event</th><td>"Add project review tomorrow at 5 pm", then "yes"</td></tr>
+<tr><th>Start</th><td>"Let's start", "start a timer for 10 minutes"</td></tr>
+<tr><th>Not now</th><td>"Later", "I'm tired", "it's too big"</td></tr>
+<tr><th>Get called</th><td>"Call my phone in 5 minutes"</td></tr>
+<tr><th>Study</th><td>Show it a PDF, then "take my viva"</td></tr>
+<tr><th>Notes</th><td>"Take a note", then talk freely</td></tr>
+<tr><th>Change language</th><td>"Speak in Tamil"</td></tr>
+</tbody></table></div>
+<p>All of these work in your own language. Speech is still weak in Santali, Manipuri and Bodo, so type there or use the buttons.</p></article>
+
+<article id="computer"><h2>Run it on your computer</h2>
+<p>You need <a href="https://www.python.org/downloads/">Python 3.11 or newer</a> and <a href="https://git-scm.com/downloads">Git</a>. These commands are for PowerShell on Windows.</p>
+<h3>1. Get the code</h3><pre><code>git clone https://github.com/afreenorbit/baxi
+cd baxi
+python -m venv .venv
+.\.venv\Scripts\pip install -r pi\requirements.txt -r laptop\requirements.txt</code></pre>
+<h3>2. Try it for free</h3><pre><code>.\.venv\Scripts\python run_on_laptop.py</code></pre><p>This is practice mode: simple English rules, no key, no cost.</p>
+<h3>3. Use real Sarvam</h3><p>Make a key at <a href="https://dashboard.sarvam.ai">dashboard.sarvam.ai</a>. Copy the settings file, and put your key after <code>SARVAM_API_KEY=</code>.</p>
+<pre><code>copy .env.example .env
+notepad .env
+.\.venv\Scripts\python run_on_laptop.py --real</code></pre><p>It stops at about ₹5. Add <code>--rupees 20</code> to allow more, <code>--language ta-IN</code> to start in Tamil, <code>--face</code> to use your webcam and <code>--calendar</code> for your Google Calendar.</p>
+<h3>4. Run this website yourself</h3><pre><code>.\.venv\Scripts\pip install -r requirements-demo.txt
+.\.venv\Scripts\python website\server.py</code></pre><p>It opens at <code>http://localhost:7870</code>. How to put your own copy on Vercel is in <a href="https://github.com/afreenorbit/baxi/blob/main/website/README.md">website/README.md</a>.</p></article>
+
+<article id="robot"><h2>Build the robot</h2>
+<div class="pics"><img class="shot" src="/ui/pictures/on_the_desk.jpg" alt="Presence sensor, LCD touchscreen and Raspberry Pi 5 on a desk" loading="lazy"><img class="shot" src="/ui/pictures/body.jpg" alt="Baxi's body as a 3D model" loading="lazy"></div>
+<p>You need a Raspberry Pi 5, a 2.8 inch LCD touchscreen, an LD2410 presence sensor and a laptop with a webcam. The 3D-printed body is optional, and ours is still printing.</p>
+<ol><li>Wire the screen: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/WIRING_LCD.md">WIRING_LCD.md</a></li>
+<li>Copy Baxi to the Pi and run two commands: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/SETUP_PI.md">SETUP_PI.md</a><pre><code>bash ~/baxi2/setup_pi.sh
+bash ~/baxi2/start_pi.sh</code></pre></li>
+<li>Connect the laptop, which sees faces and lends its microphone: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/SETUP_LAPTOP.md">SETUP_LAPTOP.md</a></li>
+<li>Teach it your face: <a href="https://github.com/afreenorbit/baxi/tree/main/face_training">face_training</a></li></ol></article>
+
+<article id="settings"><h2>All settings</h2><p>They live in <code>.env</code> on your computer. Only the first one is needed. Never share this file.</p>
+<div class="scroll"><table><tbody>
+<tr><th><code>SARVAM_API_KEY</code></th><td>Everything Sarvam does, except calls</td></tr>
+<tr><th><code>SARVAM_VOICE_KEY</code>, <code>_ORG</code>, <code>_WORKSPACE</code>, <code>_AGENT</code>, <code>_VERSION</code></th><td>Calls. How to make the agent: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/VOICE_AGENT.md">VOICE_AGENT.md</a></td></tr>
+<tr><th><code>SARVAM_PHONE_CONNECTION</code>, <code>SARVAM_PHONE_NUMBER</code></th><td>The rented number that rings your real phone</td></tr>
+<tr><th><code>BAXI_PHONE_YOURNAME</code></th><td>Your own mobile, like +919876543210</td></tr>
+<tr><th>Google Calendar</th><td>A sign-in file for each person: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/GOOGLE_CALENDAR.md">GOOGLE_CALENDAR.md</a></td></tr>
+</tbody></table></div></article>
+
+<article id="app"><h2>Phone app</h2><p>The Android app shows what you said to the robot at your desk, and has the same look as this website. For now it has three accounts, for the three of us. To set up your own: <a href="https://github.com/afreenorbit/baxi/tree/main/phone_app">phone_app</a>. On your phone, this website works in the browser too.</p></article>
+
+<article id="stuck"><h2>If you're stuck</h2>
+<div class="scroll"><table><tbody>
+<tr><th>Baxi can't hear me</th><td>Allow the microphone: press the icon beside the address, then reload. Try it on the Profile page</td></tr>
+<tr><th>I can't hear Baxi</th><td>Click the page once. Browsers block sound until you do</td></tr>
+<tr><th>Google says the app isn't verified</th><td>Press Advanced, then Go to Baxi. It's a student project, and Google's check takes days</td></tr>
+<tr><th>My calendar stopped working</th><td>Profile, Disconnect, then connect it again</td></tr>
+<tr><th>My phone doesn't ring</th><td>You've had two calls today, or the number isn't an Indian mobile. "Stop calling me", said in a call, blocks that number for good</td></tr>
+<tr><th>Baxi says today's limit is reached</th><td>Each person gets a fixed amount of Sarvam a day. It starts again at midnight</td></tr>
+</tbody></table></div>
+<p>Something else? <a href="https://github.com/afreenorbit/baxi/issues">Tell us on GitHub</a>.</p></article>
+</div></main>
+<footer class="wide"><div class="row" style="justify-content:center"><a href="/">Home</a><a href="https://github.com/afreenorbit/baxi">Code on GitHub</a><a href="/privacy">Privacy</a></div></footer>
+<script src="/ui/site.js"></script>
+<script>
+for(const p of document.querySelectorAll('pre')){const text=p.innerText,b=make('button','Copy','copy');b.onclick=async()=>{await navigator.clipboard.writeText(text);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)};p.append(b)}
+ask('/me').then(r=>{if(!r.data?.signed_in){$('open').href='/';$('open').textContent='Try Baxi'}});
+</script>
+</body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your chats with Baxi</title><link rel="icon" href="/ui/icon.png"><link rel="stylesheet" href="/ui/site.css">
+<style>
+ main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:28px;align-items:start;padding-bottom:50px}
+ h2{font-size:18px;margin:20px 0 8px}#list h2:first-child{margin-top:0}
+ .chat{width:100%;justify-content:space-between;background:#fff;margin-bottom:10px;padding:10px 16px;font-weight:500;text-align:left}.chat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chat time{font-size:14px;color:var(--muted);flex:none}.chat[aria-current]{background:var(--yellow)}
+ #one{min-height:340px}#one h1{font-size:25px;margin:0;overflow-wrap:anywhere}.head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;margin-bottom:18px}#none{text-align:center;padding:40px 10px}
+ .eyes.small-eyes{position:static;width:112px;height:66px;border-radius:12px;margin:0 auto 18px;transform:rotate(-2deg)}
+ @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}body.open #left{display:none}body:not(.open) #one{display:none}}
+ @media(min-width:861px){#backToList{display:none}#left{max-height:calc(100vh - 130px);overflow-y:auto}}
+</style>
+</head>
+<body class="in">
+<header class="top wide"><a class="logo" href="/"><img src="/ui/logo.svg" alt="Baxi"></a><nav class="tabs" data-words><a href="/baxi" data-same>Baxi</a><a href="/chats" aria-current="page">Chats</a><a href="/start">Profile</a><a href="/guide" data-same>Guide</a></nav></header>
+<main class="wide">
+  <div class="sheet" id="left"><div id="list" aria-busy="true"></div><div id="allBox" hidden><button class="quiet danger" id="all"></button> <button class="quiet danger" id="allSure" hidden></button></div></div>
+  <div class="sheet" id="one"><button class="quiet" id="backToList">‹ <span id="backWord">Chats</span></button><div class="head"><h1 id="title"></h1><button class="quiet danger" id="delete" hidden></button></div><div class="talk" id="talk"></div>
+    <div id="none"><div class="eyes small-eyes" id="eyes"><i></i><i></i></div><p id="noneText"></p><a class="button main" href="/baxi" id="go">Baxi</a></div></div>
+</main>
+<script src="/ui/site.js"></script>
+<script>
+let open=null,sure=false;
+const clock=d=>new Date(d).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),midnight=d=>new Date(new Date(d).setHours(0,0,0,0)),ago=d=>Math.round((midnight(Date.now())-midnight(d))/864e5);
+const group=d=>ago(d)<1?'Today':ago(d)===1?'Yesterday':'Earlier',when=d=>ago(d)<2?clock(d):new Date(d).toLocaleDateString([],{day:'numeric',month:'short'});
+async function list(){const r=await ask('/my/chats');const box=$('list');box.replaceChildren();box.removeAttribute('aria-busy');if(!r.ok){box.append(make('p',T(r.why),'problem'));return[]}
+  let last='';for(const c of r.data){const g=group(c.last_at);if(g!==last){box.append(make('h2',T(last=g)))}const b=make('button','','chat');b.append(make('span',c.title),make('time',when(c.last_at)));b.dataset.id=c.id;b.onclick=()=>show(c);if(open===c.id)b.setAttribute('aria-current','true');box.append(b)}
+  $('allBox').hidden=!r.data.length;if(!r.data.length){box.append(make('p',T('No chats yet')));none('Tell Baxi something you keep putting off.')}return r.data}
+function none(words){open=null;document.body.classList.remove('open');$('none').hidden=false;$('noneText').textContent=T(words);$('talk').replaceChildren();$('title').textContent='';$('delete').hidden=true}
+async function show(c){open=c.id;sure=false;document.body.classList.add('open');for(const b of document.querySelectorAll('.chat'))b.toggleAttribute('aria-current',b.dataset.id===c.id);$('none').hidden=true;$('title').textContent=c.title;$('delete').hidden=false;$('delete').textContent=T('Delete');
+  const r=await ask('/my/chats/'+c.id);if(open!==c.id)return;$('talk').replaceChildren(...(r.ok?r.data.map(m=>{const b=make('div',m.body,'msg '+m.role);b.append(make('time',clock(m.said_at)));return b}):[make('p',T(r.why),'problem')]))}
+$('delete').onclick=async()=>{if(!sure){sure=true;$('delete').textContent=T('Delete this chat?');return}const r=await ask('/my/chats/'+open,{method:'DELETE'});if(r.ok){const left=await list();if(left.length)innerWidth>860?show(left[0]):none('Tell Baxi something you keep putting off.')}};
+$('all').onclick=()=>{$('allSure').hidden=false};$('allSure').onclick=async()=>{await ask('/my/chats',{method:'DELETE'});$('allSure').hidden=true;list()};
+$('backToList').onclick=()=>document.body.classList.remove('open');
+(async()=>{const r=await ask('/me');if(r.ok&&!r.data.signed_in){location.href='/';return}await wear(r.data?.language);$('all').textContent=T('Delete all my chats');$('allSure').textContent=T('Delete all');$('backWord').textContent=T('Chats');const c=await list();if(c.length&&innerWidth>860)show(c[0]);else if(c.length)$('none').hidden=true})();
+</script>
+</body></html>
