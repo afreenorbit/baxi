@@ -1,6 +1,6 @@
 // Run:  node tests/test_silence.js     Tests the page's own silence detector.
 const fs = require("fs"), path = require("path"), assert = require("assert");
-const html = fs.readFileSync(path.join(__dirname, "../laptop/ui/index.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "../laptop/ui/index.html"), "utf8").replace(/\r\n/g, "\n");   // Windows checkouts use other line endings
 const constants = html.match(/const SILENCE[^]*?const NO_SPEECH[^\n]*/)[0];
 const SilenceWatch = new Function(constants + "\n" + html.match(/class SilenceWatch \{[^]*?\n\}\n/)[0] + "return SilenceWatch;")();
 
