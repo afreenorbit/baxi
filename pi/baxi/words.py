@@ -144,6 +144,49 @@ def is_finished(text):
         "complete", "completed", "kar liya", "khatam", "कर लिया", "कर दिया", "पूरा हो गया", "ख़त्म", "ಮುಗಿಸಿದೆ", "ಮುಗೀತು", "ಮುಗಿದಿದೆ")
 
 
+_SAYS_DONE = re.compile(r"\b(?:done with|(?:ive|have|i|already|just) (?:\w+ )?(?:finished|completed)|mark(?:et)?\b.*\b(?:done|complete[d]?|finished))\b|(?:हो गया|कर लिया|कर दिया|पूरा हो)|(?:ಮುಗಿಸಿದೆ|ಮುಗಿದಿದೆ|ಆಯ್ತು)", re.I)
+_NOT_DONE = re.compile(r"\b(?:not|never|havent|hasnt|isnt|didnt|yet)\b|नहीं|ಇಲ್ಲ", re.I)
+_NO_TITLE = _words("i im ive ill id you we it its so yeah yes no okay ok actually because and but that this can could would please hmm um uh well baxi maxy")
+
+
+def says_done(text):
+    """"I'm done with that", "mark it as completed": it belongs under finished, not deleted."""
+    joined = " ".join(tokens(text))
+    return bool(_SAYS_DONE.search(joined)) and not _NOT_DONE.search(joined)
+
+
+def done_with(text, titles):
+    """Which of these they say is finished, by its whole name. Work they still have to do in the same breath doesn't count."""
+    if not says_done(text):
+        return None
+    joined = f" {' '.join(tokens(text))} "
+    for i, title in enumerate(titles):
+        name = f" {' '.join(tokens(title))} "
+        if name.strip() and name in joined and not has_to(joined.replace(name, " ")):
+            return i
+    return None
+
+
+def title_from(text):
+    """A short name for something they have to do, from their own words, or "". "I was thinking I want to take a walk" is "take a walk"."""
+    text = re.split(r"[.!?;,।]", text or "")
+    for part in text:
+        last = None
+        for last in re.finditer(r"\b(?:have|need|want|got|ought) to\b|\b(?:must|should|wanna|gotta)\b", part, re.I):
+            pass
+        part = part[last.end():] if last else part
+        t = tokens(part)
+        if t and t[0] not in _NO_TITLE:
+            return " ".join(part.split()[:6])
+    return ""
+
+
+def is_title(text):
+    """"DBMS assignment" is a name for a task. "I was thinking I want to" isn't."""
+    t = tokens(text)
+    return bool(t) and t[0] not in _NO_TITLE
+
+
 def is_read_again(text):
     return has(text, "again", "repeat", "read it", "phir se", "फिर से", "matte", "ಮತ್ತೆ", "ಮತ್ತೊಮ್ಮೆ")
 
@@ -179,8 +222,9 @@ _VIVA = re.compile(r" (?:take|start|begin|practi[sc]e|give me) (?:\w+ ){0,3}(?:v
                    r"| (?:viva|vaiva|वाइवा|वायवा|वाईवा|वैवा|ವೈವಾ|ವೈವ)(?: \S+){0,2} (?:start|lo|le|lijiye|loge|logi|shuru|tago|tagolli|लो|ले|लीजिए|लीजिये|लोगे|लोगी|शुरू|ತಗೋ|ತಗೊಳ್ಳಿ|ತೆಗೆದುಕೋ|ತೆಗೆದುಕೊಳ್ಳಿ|ಶುರು) "
                    r"| (?:mujhse|mujh se|मुझसे|मुझ से)(?: \S+){0,4} (?:puch\w*|pooch\w*|पूछ\S*) | (?:nanage|nanna|ನನಗೆ|ನನ್ನ)(?: \S+){0,3} (?:prashne|ಪ್ರಶ್ನೆ\S*)(?: \S+){0,2} (?:kelu|keli|ಕೇಳು|ಕೇಳಿ) ")
 _VIVA_NEWS = re.compile(r"^ (?:when|what|which|how|is|are|did|was) | (?:liya|hua|लिया|हुआ|over|went) ")
+_VIVA_WISH = re.compile(r" (?:want|like|love|ready|going|gonna) (?:you )?(?:to )?(?:take|do|start|begin|give|practi[sc]e|have) (?:\w+ ){0,3}(?:viva|quiz) ")
 # Its name as speech to text may write it, and the greetings that wake it.
-_BAXI = _words("baxi baksi bakshi backsy boxy baxy bexi baxie buxi boxi bagsy बैक्सी बक्सी बाक्सी बॉक्सी बैक्सि ಬ್ಯಾಕ್ಸಿ ಬಕ್ಸಿ ಬಾಕ್ಸಿ")
+_BAXI = _words("baxi maxy maxi baksi bakshi backsy boxy baxy bexi baxie buxi boxi bagsy बैक्सी बक्सी बाक्सी बॉक्सी बैक्सि ಬ್ಯಾಕ್ಸಿ ಬಕ್ಸಿ ಬಾಕ್ಸಿ")
 _HELLO = _words("hello helo hallo hi hey namaste namaskar namaskara हेलो हैलो हाय हे नमस्ते नमस्कार ಹಲೋ ಹಾಯ್ ನಮಸ್ಕಾರ ನಮಸ್ತೆ")
 
 
@@ -209,7 +253,7 @@ _AROUND_STOP = _words("the this my viva quiz test questions more no lets i want 
 def wants_viva(text):
     """"Take my viva", "quiz me", "मेरा viva लो". Not "I have to prepare for my viva" or "when does the viva start?"."""
     said = f" {' '.join(tokens(text))} "
-    return bool(_VIVA.search(said)) and not _VIVA_NEWS.search(said) and not has_to(text)
+    return bool(_VIVA.search(said)) and not _VIVA_NEWS.search(said) and (bool(_VIVA_WISH.search(said)) or not has_to(text))
 
 
 _ASKED_FOR = re.compile(r"^(questions?|vivas?|sawal\w*|prashn\w*|सवाल\S*|प्रश्न\S*|वाइवा|ಪ್ರಶ್ನೆ\S*|ವೈವಾ)$")
@@ -306,8 +350,8 @@ def asks(text):
 
 
 _LOW = re.compile(r"\b(tired|exhausted|drained|sad|unhappy|upset|crying|stressed|anxious|depressed|lonely|overwhelmed|burnt? out|unwell|sick|heartbroken|hopeless|"
-                  r"not (?:feeling )?(?:good|well|okay|ok|great)|(?:bad|rough|hard|tough|long|terrible) day|thak\w*|udaas|dukhi|pareshan|susthu|besara)\b"
-                  r"|थक|उदास|दुखी|परेशान|तनाव|अकेल|रोना|ಸುಸ್ತು|ಬೇಸರ|ದುಃಖ|ದಣಿ|ಒಂಟಿ", re.I)
+                  r"tiring|exhausting|not (?:feeling )?(?:good|well|okay|ok|great)|(?:bad|rough|hard|tough|long|terrible) day|thak\w*|udaas|dukhi|pareshan|susthu|besara)\b"
+                  r"|थक|उदास|दुखी|परेशान|तनाव|अकेल|रोना|ಸುಸ್ತ|ಬೇಸರ|ದುಃಖ|ದಣಿ|ಒಂಟಿ", re.I)
 
 
 def feels_low(text):
@@ -426,8 +470,96 @@ def wants_phone(text):
     return bool(_MY_PHONE.search(text)) and not no_calls(text) and len(tokens(text)) <= 12
 
 
+_PHONE = r"(?:(?:cell|mobile|real|own|actual) )*(?:phone|mobile|cell|number)\b"
+_ON_PHONE = re.compile(r"\b(?:call|ring|phone|dial)(?: me)?(?: back)?(?: on| to| at)? (?:my|the) " + _PHONE + r"|\bgive (?:me )?(?:a|my) (?:\w+ )?(?:call|ring)\b|\breminder call\b|"
+                       r"\b(?:mere|mera) (?:phone|mobile) (?:par|pe) call|मेरे (?:फ़ोन|फोन|मोबाइल) (?:पर|पे)|ನನ್ನ (?:ಫೋನ್|ಮೊಬೈಲ್)", re.I)
+_CALL_THEN_PHONE = re.compile(r"\b(?:call|ring) me\b.{1,60}\b(?:on|to|at) (?:my|the) " + _PHONE, re.I)      # "call me in a minute on my cell phone"
+_DID_CALL = re.compile(r"^\W*(?:did|have|had) you (?:just |really |already |ever )?(?:call|ring|rung|phone|dial)", re.I)
+
+
+def by_phone(text):
+    """They want their real phone to ring, now or in a while. Not "I have to call my phone company"."""
+    text = _plain_letters(text)
+    return bool(_ON_PHONE.search(text) or _CALL_THEN_PHONE.search(text)) and not no_calls(text) and not _DID_CALL.search(text) and not re.search(
+        r"\bi (?:have|need|want|got) to (?:call|ring|give)\b|\bphone (?:company|shop|bill|store)\b", text, re.I)
+
+
+_CALLS_ME = re.compile(r"\b(?:call|ring|phone) me\b|\bgive me (?:a|my) (?:\w+ )?(?:call|ring)\b|\b(?:mujhe|muje) (?:call|phone)\b|मुझे (?:कॉल|फ़ोन|फोन|call)|(?:ನನಗೆ|ನಂಗೆ) (?:ಕಾಲ್|ಕರೆ|ಫೋನ್|call)", re.I)
+_JUST_HERE = re.compile(r"\b(?:not|dont|no need to)\b.{0,20}\b(?:phone|cell|mobile)\b|\b(?:just|only) (?:tell me |call me )?here\b|\bon the (?:laptop|screen|desk)\b", re.I)
+_WHEN_OVER = re.compile(r"\b(?:when|once|after|as soon as)\b.*\b(?:over|up|done|finish\w*|ends?|zero|0+|complete\w*)\b", re.I)
+
+
+def calls_me(text):
+    """"Call me in one minute": with a time, and their number known, that means their phone."""
+    return bool(_CALLS_ME.search(_plain_letters(text))) and not no_calls(text) and not only_here(text)
+
+
+def only_here(text):
+    """"Not on my phone, just here"."""
+    return bool(_JUST_HERE.search(_plain_letters(text)))
+
+
+def when_over(text):
+    """"...when the time is up"."""
+    return bool(_WHEN_OVER.search(_plain_letters(text)))
+
+
+def asks_if_called(text):
+    """"Did you call my phone?": Baxi knows, so it must not guess."""
+    return bool(_DID_CALL.search(text or ""))
+
+
 def starts_now(text):
     return bool(_START_NOW.search(text)) and answer(text) not in ("no", "later")
+
+
+_REST = re.compile(r"\b(?:want|need|going|gonna|let me|ill|i will|id like|have) (?:to |a |an |some |just |really |go |out |and |take |get |have |lie |sit |little |quick |short |long )*"
+                   r"(?:stretch|walk|break|rest|nap|relax|breather|sleep|down|movies?|chill|fresh air)\b|\b(?:aaram|araam) kar|(?:आराम|ब्रेक) (?:कर|चाह|ले)|(?:ವಿಶ್ರಾಂತಿ|ಬ್ರೇಕ್) (?:ಬೇಕು|ತಗೋ|ತೆಗೆದು)", re.I)
+_ORDER = re.compile(r"(?:^|[.,;!?।]|\b(?:and|but|so|then|also)\b)\W*(?:(?:please|baxi|can you|could you|will you|just|now|okay|ok|yes|no)\W+)*(?:add|remind|put|save|note|book|schedule|cancel|"
+                    r"delete|remove|move|change|show|read|tell|start|set|send|write|email|find|call|ask|take my|quiz|open|help|give)\b"
+                    r"|जोड़|डाल|याद दिला|बुक|हटा|भेज|लिख|बताओ|दिखाओ|ಸೇರಿಸ|ನೆನಪಿಸ|ಬುಕ್|ತೆಗೆದುಹಾಕ|ಕಳಿಸ|ಬರೆ|ಹೇಳಿ|ತೋರಿಸ", re.I)
+_STUDY = re.compile(r"\b(learn|study|revise|practi[sc]e)\b", re.I)
+_GOT_WRONG = re.compile(r"\b(?:i was|im|i am) (?:just|only) (?:telling|saying|sharing|talking|kidding|joking)\b|\b(?:didnt|did not|never) (?:ask|tell|say|want|mean)\b|\bnot (?:a|my) task\b|"
+                        r"\bnot what i (?:said|meant|asked|wanted)\b|\b(?:got (?:me|it|that) wrong|misunderst\w*|telling me something (?:different|else))\b|\bwhy did you (?:add|save|make|put)\b|"
+                        r"मैं तो (?:बस|सिर्फ़|सिर्फ) बता|गलत समझ|नहीं कहा था|ತಪ್ಪಾಗಿ ಅರ್ಥ|ಸುಮ್ಮನೆ ಹೇಳ", re.I)
+_STARTS_WORK = re.compile(r"\b(start\w*|begin|ready|go|shuru|chalo)\b|\blets\b|शुरू|शुरु|चलो|तैयार|ಶುರು|ಆರಂಭ|ಸಿದ್ಧ|ರೆಡಿ", re.I)
+_LEADING_NO = re.compile(r"^\W*(?:(?:no|nope|nah|not now|nahi|nahin|नहीं|नही|ಬೇಡ|ಇಲ್ಲ)[\s,.!-]+)+", re.I)
+
+
+def _plain_letters(text):
+    return re.sub("['\u2019\u200c\u200d]", "", unicodedata.normalize("NFC", text or ""))
+
+
+def wants_rest(text):
+    """"I just want to stretch out a bit": good for them, and never a task."""
+    return bool(_REST.search(_plain_letters(text))) and not _STUDY.search(text) and not is_due(text)
+
+
+def orders(text):
+    """They are asking Baxi to do something, not only telling how they are."""
+    return bool(_ORDER.search(_plain_letters(text)))
+
+
+def only_talking(text):
+    """They are tired or want to rest, and asked for nothing. It mustn't become a task, even when some work is mentioned."""
+    return (feels_low(text) or wants_rest(text)) and not orders(text) and not is_due(text) and not is_question(text) and not _STUDY.search(text)
+
+
+def got_wrong(text):
+    """"I was just telling you how I felt": Baxi misunderstood."""
+    return bool(_GOT_WRONG.search(_plain_letters(text)))
+
+
+def starts_work(text):
+    """They really mean beginning, so a task may be offered."""
+    return bool(_STARTS_WORK.search(_plain_letters(text)))
+
+
+def after_no(text):
+    """What follows "No, ..." or None if it doesn't begin like that."""
+    text = unicodedata.normalize("NFC", text or "")
+    m = _LEADING_NO.match(text)
+    return text[m.end():].strip() if m and tokens(text[m.end():]) else None
 
 
 def wants_break(text):
@@ -612,6 +744,25 @@ PHRASES = {
     "phone_missed": ("You didn't pick up, {name}. I'm here when you're ready.", "आपने phone नहीं उठाया, {name}। जब मन हो, मैं यहीं हूँ।",
                      "ನೀವು ಫೋನ್ ತೆಗೆಯಲಿಲ್ಲ, {name}. ನೀವು ಸಿದ್ಧವಾದಾಗ ನಾನು ಇಲ್ಲೇ ಇರುತ್ತೇನೆ."),
     "no_phone": ("I can't call your phone right now.", "अभी आपके phone पर call नहीं कर सकती।", "ಈಗ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ."),
+    "phone_busy": ("Baxi can't call your phone right now.", "अभी आपके phone पर call नहीं कर सकती।", "ಈಗ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ."),
+    "phone_no_number": ("I can't call, because I don't have your phone number. Please add it to my settings on the Pi, starting with plus 91.",
+                        "call नहीं कर सकती, मेरे पास आपका phone number नहीं है। Pi की settings में +91 के साथ जोड़ दीजिए।",
+                        "ಕರೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ, ನಿಮ್ಮ ಫೋನ್ ನಂಬರ್ ನನ್ನ ಬಳಿ ಇಲ್ಲ. Pi settings ನಲ್ಲಿ +91 ಜೊತೆ ಸೇರಿಸಿ."),
+    "phone_stopped": ("You asked Baxi to stop calling today.", "आपने आज call न करने को कहा था।", "ಇವತ್ತು ಕರೆ ಮಾಡಬೇಡ ಎಂದು ನೀವು ಹೇಳಿದ್ದಿರಿ."),
+    "phone_max": ("Baxi has called your phone {n} times today. That's the most it will.", "आज {n} बार call कर चुकी हूँ। इससे ज़्यादा नहीं करूँगी।",
+                  "ಇವತ್ತು {n} ಬಾರಿ ಕರೆ ಮಾಡಿದ್ದೇನೆ. ಇದಕ್ಕಿಂತ ಹೆಚ್ಚು ಮಾಡಲ್ಲ."),
+    "phone_soon": ("Baxi called you a moment ago. Try again in two minutes.", "अभी-अभी call किया था। दो मिनट बाद फिर कहिए।", "ಈಗಷ್ಟೇ ಕರೆ ಮಾಡಿದ್ದೆ. ಎರಡು ನಿಮಿಷ ಬಿಟ್ಟು ಹೇಳಿ."),
+    "phone_chat_limit": ("A call could cost ₹{cost}, which is more than what's left of this chat's ₹{limit} limit. Press New chat and ask again.",
+                         "एक call में ₹{cost} तक लग सकते हैं, जो इस बातचीत की ₹{limit} की सीमा से ज़्यादा है। New chat दबाकर फिर कहिए।",
+                         "ಒಂದು ಕರೆಗೆ ₹{cost} ವರೆಗೆ ಆಗಬಹುದು, ಅದು ಈ ಮಾತುಕತೆಯ ₹{limit} ಮಿತಿಗಿಂತ ಹೆಚ್ಚು. New chat ಒತ್ತಿ ಮತ್ತೆ ಹೇಳಿ."),
+    "phone_day_limit": ("A call could cost ₹{cost}, which is more than what's left of today's ₹{limit} limit.",
+                        "एक call में ₹{cost} तक लग सकते हैं, जो आज की ₹{limit} की सीमा से ज़्यादा है।", "ಒಂದು ಕರೆಗೆ ₹{cost} ವರೆಗೆ ಆಗಬಹುದು, ಅದು ಇಂದಿನ ₹{limit} ಮಿತಿಗಿಂತ ಹೆಚ್ಚು."),
+    "timer_phone": ("{length}, starting now. I'll ring your cell phone when it's over.", "{length}, अभी से। समय पूरा होते ही आपके phone पर call करूँगी।",
+                    "{length}, ಈಗಿನಿಂದ. ಸಮಯ ಮುಗಿದಾಗ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ."),
+    "phone_timer_hi": ("Hi {name}, it's Baxi. Time's up! That was {length}, as you asked. Let's head back to the screen!", "नमस्ते {name}, मैं बैक्सी। आपके {length} पूरे हो गए। चलिए, screen पर वापस चलते हैं!",
+                       "ಹಾಯ್ {name}, ನಾನು ಬ್ಯಾಕ್ಸಿ. ನೀವು ಹೇಳಿದ {length} ಮುಗಿಯಿತು. ಸ್ಕ್ರೀನ್‌ಗೆ ಹಿಂತಿರುಗೋಣ!"),
+    "phone_did": ("Yes, I rang your phone a little while ago.", "हाँ, थोड़ी देर पहले आपके phone पर call किया था।", "ಹೌದು, ಸ್ವಲ್ಪ ಹೊತ್ತಿನ ಹಿಂದೆ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಿದ್ದೆ."),
+    "phone_didnt": ("No, I haven't rung your phone.", "नहीं, मैंने आपके phone पर call नहीं किया।", "ಇಲ್ಲ, ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡಿಲ್ಲ."),
     "ringing": ("I'm calling you about {title}.", "{title} के लिए आपको call कर रही हूँ।", "{title} ಬಗ್ಗೆ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಿದ್ದೇನೆ."),
     "no_calls": ("Okay, no more calls today. {title} stays on your list.", "ठीक है, आज और call नहीं करूँगी। {title} लिस्ट में रहेगा।",
                  "ಸರಿ, ಇವತ್ತು ಇನ್ನು ಕರೆ ಮಾಡಲ್ಲ. {title} ಪಟ್ಟಿಯಲ್ಲಿ ಇರುತ್ತದೆ."),
@@ -641,6 +792,23 @@ PHRASES = {
     "more": ("That's fine, you started. {minutes} more minutes?",
              "कोई बात नहीं, शुरुआत हो गई। {minutes} मिनट और?",
              "ಪರವಾಗಿಲ್ಲ, ಶುರು ಮಾಡಿದಿರಿ. ಇನ್ನೂ {minutes} ನಿಮಿಷ?"),
+    "timer_on": ("{length}, starting now. I'll tell you here when it's over.", "{length}, अभी से। समय पूरा होते ही मैं यहीं से बुलाऊँगी।",
+                 "{length}, ಈಗಿನಿಂದ. ಸಮಯ ಮುಗಿದಾಗ ನಾನು ಕರೆಯುತ್ತೇನೆ."),
+    "timer_rest": ("Yes, go! You've earned it. {length}, starting now. I'll call out from here when it's over.", "हाँ, ज़रूर जाइए! {length}, अभी से। समय पूरा होते ही मैं यहीं से बुलाऊँगी।",
+                   "ಖಂಡಿತ, ಹೋಗಿ ಬನ್ನಿ! {length}, ಈಗಿನಿಂದ. ಸಮಯ ಮುಗಿದಾಗ ನಾನು ಕರೆಯುತ್ತೇನೆ."),
+    "timer_more": ("Okay, {length} left now.", "ठीक है, अब {length} बाकी हैं।", "ಸರಿ, ಈಗ {length} ಬಾಕಿ."),
+    "timer_left": ("{length} left.", "{length} बाकी हैं।", "{length} ಬಾಕಿ."),
+    "timer_none": ("No timer is running right now.", "अभी कोई टाइमर नहीं चल रहा।", "ಈಗ ಯಾವ ಟೈಮರ್ ಕೂಡ ಓಡುತ್ತಿಲ್ಲ."),
+    "timer_ask": ("Sure. For how many minutes?", "ज़रूर। कितने मिनट के लिए?", "ಸರಿ. ಎಷ್ಟು ನಿಮಿಷ?"),
+    "timer_ask_again": ("Sorry, I mean: how long should I wait? You can say 30 seconds, or 2 minutes.", "माफ़ कीजिए, मतलब कितनी देर बाद? जैसे 30 सेकंड, या 2 मिनट।",
+                        "ಕ್ಷಮಿಸಿ, ಎಷ್ಟು ಹೊತ್ತು ಕಾಯಲಿ? 30 ಸೆಕೆಂಡ್ ಅಥವಾ 2 ನಿಮಿಷ ಎಂದು ಹೇಳಿ."),
+    "timer_to_phone": ("Okay, I'll ring your cell phone when it's over. {length} left.", "ठीक है, समय पूरा होने पर आपके phone पर call करूँगी। {length} बाकी हैं।",
+                       "ಸರಿ, ಸಮಯ ಮುಗಿದಾಗ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ. {length} ಬಾಕಿ."),
+    "timer_to_here": ("Okay, I'll tell you here, not on your phone. {length} left.", "ठीक है, phone पर नहीं, यहीं बताऊँगी। {length} बाकी हैं।",
+                      "ಸರಿ, ಫೋನ್‌ನಲ್ಲಿ ಅಲ್ಲ, ಇಲ್ಲೇ ಹೇಳುತ್ತೇನೆ. {length} ಬಾಕಿ."),
+    "timer_up": ("{name}, time's up! That was {length}.", "{name}, समय पूरा हुआ! {length} हो गए।", "{name}, ಸಮಯ ಮುಗಿಯಿತು! {length} ಆಯ್ತು."),
+    "misheard": ("I'm sorry, I got you wrong. Shall I take {title} off your list?", "माफ़ कीजिए, मैंने गलत समझा। क्या मैं {title} को सूची से हटा दूँ?",
+                 "ಕ್ಷಮಿಸಿ, ನಾನು ತಪ್ಪಾಗಿ ಅರ್ಥಮಾಡಿಕೊಂಡೆ. {title} ಅನ್ನು ಪಟ್ಟಿಯಿಂದ ತೆಗೆಯಲೇ?"),
     "stopped": ("Okay, I stopped the timer.", "ठीक है, टाइमर रोक दिया।", "ಸರಿ, ಟೈಮರ್ ನಿಲ್ಲಿಸಿದೆ."),
     "who": ("I can't tell who's talking. Please look at the laptop camera and say it again.",
             "मैं पहचान नहीं पाई। कृपया लैपटॉप कैमरे की ओर देखकर फिर कहिए।",
@@ -791,6 +959,9 @@ PHRASES = {
     "err_busy": ("I'm a bit busy. Please try again in a minute.", "अभी थोड़ी व्यस्त हूँ। एक मिनट बाद फिर बोलिए।", "ಸ್ವಲ್ಪ ಬ್ಯುಸಿ ಇದ್ದೇನೆ. ಒಂದು ನಿಮಿಷ ಬಿಟ್ಟು ಹೇಳಿ."),
     "err_offline": ("I can't reach the internet. Please check the Wi-Fi.", "इंटरनेट नहीं मिल रहा। कृपया Wi-Fi देखिए।", "ಇಂಟರ್ನೆಟ್ ಸಿಗುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು Wi-Fi ನೋಡಿ."),
     "err_limit": ("I've reached today's spending limit.", "आज की ख़र्च की सीमा पूरी हो गई है।", "ಇಂದಿನ ಖರ್ಚಿನ ಮಿತಿ ಮುಗಿದಿದೆ."),
+    "err_chat_limit": ("This chat has reached its spending limit. Press New chat on the laptop, and we can go on.",
+                       "इस बातचीत की ख़र्च की सीमा पूरी हो गई है। laptop पर New chat दबाइए, फिर आगे बात करते हैं।",
+                       "ಈ ಮಾತುಕತೆಯ ಖರ್ಚಿನ ಮಿತಿ ಮುಗಿದಿದೆ. laptop ನಲ್ಲಿ New chat ಒತ್ತಿ, ಆಮೇಲೆ ಮುಂದುವರಿಸೋಣ."),
     "err_locked": ("That file has a password. Please send one without a password.", "इस फ़ाइल पर password है। बिना password वाली भेजिए।",
                    "ಆ ಫೈಲ್‌ಗೆ password ಇದೆ. password ಇಲ್ಲದ ಫೈಲ್ ಕಳುಹಿಸಿ."),
 }
