@@ -17,3 +17,4 @@
 !website
 website/README.md
 website/put_online.py
+.env*

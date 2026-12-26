@@ -12,7 +12,7 @@
 !/Dockerfile.vercel
 !/.dockerignore
 !/vercel.json
-.env
+.env*
 *.env
 key.txt
 *token*.json
