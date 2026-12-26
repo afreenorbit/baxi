@@ -37,6 +37,10 @@ Real email is off until `BAXI_SEND_EMAIL=on`.
 - **Notices, speech and drafts** go to Sarvam when `BAXI_AI=sarvam`. Tell people that.
 - **Shared files** go to Sarvam, which may keep them for up to 8 days. Baxi keeps only the words, in memory, until it restarts.
 - **The diary** (water, mood, notes) stays on the Pi, and only its owner can open it.
+- **The phone app** is off unless the `BAXI_APP_` settings are filled in. Then what you and Baxi say to each other is saved online, in Supabase, for your
+  own login. That includes anything you tell it about your mood, health or documents. It's saved only while you are recognised and alone. Files, photos and sound are
+  never uploaded. In the app you can delete chats or turn saving off. Whoever owns the Supabase project can open everyone's chats there, so tell people before they use it.
+  What you write in your profile is given to Sarvam with your chats.
 - **Tasks and drafts** are stored on the Pi without encryption. Anyone with the SD card can read them.
 - **The laptop-to-Pi link is not encrypted.** Use your own Wi-Fi, not a public one.
 

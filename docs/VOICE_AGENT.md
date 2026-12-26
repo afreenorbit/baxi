@@ -31,7 +31,11 @@ Sarvam 105B reads the call and suggests which of these it was. Fixed rules in `b
 
 ## Call my cell phone
 
-Press the button under **Today**, or say "call my cell phone". Baxi never calls your phone by itself.
+Press the button under **Today**, or say "call my cell phone". Baxi never calls your phone unless you ask.
+
+You can ask in advance: "call my cell phone in 10 minutes", "start a timer for 5 minutes and give me a call", or only
+"call me in one minute". It then rings even if you've walked away, and only
+says that the time is up. If it can't ring, it says why and calls out at the desk instead.
 
 1. Your phone rings. Baxi says hello and reads out what's left of today: events from your calendar and things on your list.
 2. It suggests going back to the screen to start, and hangs up.
@@ -45,7 +49,7 @@ answer is free. Setting it up: [Your own phone](#your-own-phone).
 ## Set it up, once
 
 You need a Sarvam account with Voice Agents. It costs ₹3.50 for each started minute, without GST. Baxi hangs up after 3 minutes and stops
-calling when `BAXI_DAILY_RUPEES` (or `--rupees`) could be passed.
+calling when `BAXI_CHAT_RUPEES` or `BAXI_DAILY_RUPEES` (or `--rupees`) could be passed.
 
 1. Sign in to [Voice Agents](https://indus.sarvam.ai/samvaad/home). Skip "Get a phone number" and "Upgrade your plan": calls on the page use neither.
 2. Open [Agents](https://indus.sarvam.ai/samvaad/build/my-agents) and press **Create from scratch**. The name needs at least 8 characters, so call
@@ -192,6 +196,7 @@ Only put in someone's number if they agreed to be called. Never commit `.env`.
 
 | Problem | What to do |
 | --- | --- |
+| Baxi can't call | It says why: no number, a spending limit, or too many calls. When it starts, the Pi also shows whose numbers it can use |
 | There's no button | Check that all the values above are filled in, that your number starts with +91, and that Baxi sees you alone |
 | "A call could cost ₹11.7..." | Start Baxi with a higher `--rupees` |
 | "Baxi called you a moment ago" | Wait 2 minutes |

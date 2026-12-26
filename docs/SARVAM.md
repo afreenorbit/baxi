@@ -51,7 +51,8 @@ product (about ₹1.50), or `python run_on_laptop.py --real` to use Baxi. Don't 
 
 ## Spending limit
 
-Baxi stops calling Sarvam once its estimate for the day reaches `BAXI_DAILY_RUPEES` (20 by default). The
+Baxi stops calling Sarvam once its estimate for one conversation reaches `BAXI_CHAT_RUPEES` (20 by default). Pressing **New chat**, or coming
+back after leaving, starts a new one. `BAXI_DAILY_RUPEES` limits the whole day too (60 by default; 0 means no daily limit). The
 estimate for chat assumes a long answer, so it usually overstates. It is Baxi's own count, not Sarvam's bill.
 Short repeated phrases are kept on the Pi and cost nothing the second time.
 
@@ -72,5 +73,5 @@ https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/voices
 
 ## When something goes wrong
 
-Baxi says which problem it is: a wrong key, no credits left, too busy, no internet, a locked file, or today's limit reached.
+Baxi says which problem it is: a wrong key, no credits left, too busy, no internet, a locked file, or a spending limit reached.
 Tasks are kept. PDFs over 20 pages are sent in parts, up to 60 pages. Silence is never sent.

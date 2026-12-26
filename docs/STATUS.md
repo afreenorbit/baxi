@@ -37,6 +37,9 @@ also the ones it was checked on (30 of 30 at the end). Real voices, accents and 
 
 With a Raspberry Pi 5 (2 GB), a USB microphone, real Sarvam, and the laptop as camera, page and speaker:
 
+- **Timers:** Akshay asked for 2 minutes in ordinary words and Baxi started them, instead of offering revision as it had the evening before.
+- **A phone call asked for in advance:** Akshay said to call in about a minute. Baxi waited, then rang a real phone. "Call my cell phone" from the page works too.
+- **Saving chats for the phone app:** real Supabase, the Android app on a real phone, and chats from the robot showing up in it, for one person.
 - **A spoken viva in English:** Baxi recognised Akshay, asked three questions from a PDF about cricket, and heard every answer through the Pi's microphone,
   hands-free.
 - **Touch** was set up with the four crosses, and **the presence sensor** answered on GPIO 24. Wiring: [WIRING_LCD.md](WIRING_LCD.md).
@@ -66,6 +69,8 @@ Not a measure of accuracy: one person, one quiet session.
 | --- | --- |
 | A whole call with a real Sarvam Voice Agent | Sarvam accepts the key and gives a call address. Nobody has talked through it yet ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
+| The phone app for two people at once | The privacy rules are tested with a stand-in for Supabase. Nobody has yet signed in as a second person and looked |
+| Timers and phone calls in Hindi and Kannada | Automatic tests only |
 | Talking through the page with a real microphone | Sarvam heard recorded voices, and the silence detector passed its tests, but not together with a person |
 | Viva in Hindi and Kannada, and how fair the marks are | Only one English viva so far |
 | The YES, NO and reason buttons on the LCD during real use | The crosses worked; the buttons have automatic tests only |

@@ -181,3 +181,13 @@ It works from fixed lists of programs and words, so it will sometimes guess wron
 
 In `pi/baxi.env.example`: session length, time between offers, daily spending limit, real or practice email.
 Other timings are in `pi/baxi/config.py`.
+
+## Timers and rest
+
+Say "start a timer for 2 minutes", "I want to stretch for 5 minutes" or "call me back in 10 minutes", in English, Hindi or Kannada. The countdown is on
+Baxi's screen, and it calls you when it's over, up to three times if you've walked away. "Two more minutes", "how much time is left?" and "stop the timer" work too.
+
+- No tasks or reminders come up while it runs, or for 20 minutes after it.
+- "No" and "later" also stop all offers for 20 minutes, unless you ask.
+- Telling Baxi that you're tired is only talk. It becomes a task only if you ask for that or name a deadline.
+- "I was just telling you" makes Baxi offer to take off what it has just added.
