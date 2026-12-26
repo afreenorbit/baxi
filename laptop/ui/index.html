@@ -324,7 +324,9 @@ function draw(tasks){const key=JSON.stringify(tasks);if(key===lastTasks)return;l
     const state={new:'getting ready',ready:'ready',failed:'',sending:'sending',unknown:'check your Sent folder'}[t.prep]||'';
     add(d,'summary',[t.title,t.due&&(t.due==='overdue'?T('overdue'):T('Due')+': '+t.due),state&&T(state)].filter(Boolean).join(' · '));
     const made=t.draft.body||t.draft.first_bit;
-    if(t.draft.body)add(d,'p',T('To')+': '+t.recipient+'\n'+T('Subject')+': '+t.draft.subject);
+    if(t.draft.body)add(d,'p',T('Recipient')+': '+t.recipient+'\n'+T('Subject')+': '+t.draft.subject);
+    if(t.missing?.length)add(d,'p',T('Still blank')+': '+t.missing.join(', ')+'. '+T('Tell Baxi what goes there.'));
+    if(t.draft.found_to)add(d,'p',T('Address Baxi found')+': '+t.draft.found_to+'. '+T('Check it before you use it.'));
     if(t.draft.needs?.length)add(d,'p',T('It needs')+': '+t.draft.needs.join(', '));
     if(made){if(!t.draft.body)add(d,'strong',T('Baxi started this for you'));add(d,'pre',made)}
     if(t.draft.sources?.length){const p=add(d,'p',T('Sources Baxi found')+': ');t.draft.sources.forEach((x,i)=>{if(!/^https?:\/\//.test(x.url))return;if(i)p.append(', ');const a=add(p,'a',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.style.color='inherit'})}
@@ -333,6 +335,7 @@ function draw(tasks){const key=JSON.stringify(tasks);if(key===lastTasks)return;l
     if(t.prep==='ready')add(row,'button',T('Start'),'main').onclick=()=>say("let's start");
     if(calls&&t.steps.length)add(row,'button',T('Call me about it')).onclick=async()=>{const r=await fetch('/api/call/'+t.id,{method:'POST',headers:H});if(!r.ok)fail("Baxi can't call about that right now.");refresh()};
     if(made)add(row,'button',T('Copy')).onclick=async e=>{await navigator.clipboard.writeText(made);e.target.textContent=T('Copied')};
+    if(t.draft.body)add(row,'button',T('Open in my email app')).onclick=()=>{location.href='mailto:'+encodeURIComponent(t.draft.found_to||'').replace('%40','@')+'?subject='+encodeURIComponent(t.draft.subject)+'&body='+encodeURIComponent(t.draft.body.replace(/\r?\n/g,'\r\n'))};
     add(row,'button',T('Mark as finished')).onclick=()=>post('close/'+t.id,'')})}
 const DOING={code:'coding',write:'writing',read:'reading',learn:'learning',meeting:'in a meeting',fun:'taking it easy',other:'something else'};
 function drawDay(day,activity){$('day').hidden=!day;if(!day)return;const key=JSON.stringify([day,activity]);if(key===lastDay)return;lastDay=key;
@@ -362,7 +365,7 @@ async function refresh(){if(napping)return;try{const r=await fetch('/api/status'
     const d=s.document;$('doc').hidden=!d;
     if(d){$('docName').textContent=d.name;$('docInfo').textContent=(d.pages?T('Pages')+': '+d.pages+'. ':'')+T('Ask about it in your own words.');$('docPoints').replaceChildren();d.points.forEach(p=>add($('docPoints'),'li',p))}
     const t=s.today;$('todayCard').hidden=!t;if(t)$('today').textContent=[T('Glasses of water')+': '+t.water,T('Minutes at the desk')+': '+t.sitting,T('Breaks')+': '+t.breaks,T('Mood')+': '+(t.mood?t.mood+'/5':'–')].join(' · ');
-    if(s.need_address&&s.need_address!==waitingName){$('contactTitle').textContent=T('What is the email address?')+' ('+s.need_address+')';$('contact').hidden=false;$('cname').value=s.need_address;$('cmail').focus()}
+    if(s.need_address&&s.need_address!==waitingName){$('contactTitle').textContent=T('What is the email address?')+' ('+s.need_address+')';$('contact').hidden=false;$('cname').value=s.need_address;$('cmail').value=s.found_to||'';$('cmail').focus()}
     waitingName=s.need_address||'';
   }catch{$('mode').textContent=T("Can't reach Baxi")}}
 /* ---------- on the website: Baxi's screen comes as one long answer, big photos are made smaller, and an empty page lets Baxi sleep ---------- */
