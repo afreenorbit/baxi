@@ -1,6 +1,8 @@
 """The Sarvam agent: what it may do, what it is told, and what happens to what it makes. No internet."""
 import datetime as dt
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -155,6 +157,20 @@ def test_the_agent_runs_on_sarvams_own_model_and_is_made_once():
     before = len(cloud.calls)
     cloud.agent().run(make())
     assert [p for m, p, b in cloud.calls[before:] if p == "/v2/agents/a1/deploy"] and len(cloud.agents) == 1
+
+
+def test_two_tasks_at_once_set_the_agent_up_once_and_a_conflict_is_no_problem():
+    """Sarvam answers 409 when there is nothing new to save, because another copy of Baxi has just saved it."""
+    class Busy(Cloud):
+        def __call__(self, request):
+            answer = super().__call__(request)
+            time.sleep(0.01)
+            return httpx.Response(409, json={}) if request.url.path.endswith("/versions") else answer
+    cloud = Busy([DONE] * 4, [{"id": "a1", "name": NAME, "deployState": "live", "description": "Setup old"}])
+    agent = cloud.agent()
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _: agent.run(make()), range(4)))
+    assert [p for m, p, b in cloud.calls].count("/v2/agents/a1/deploy") == 1 and not cloud.turns
 
 
 @pytest.mark.parametrize("turn, kind", [(401, "key"), (429, "busy"), (503, "busy"), ([{"type": "error", "errorText": "x"}], "busy")])

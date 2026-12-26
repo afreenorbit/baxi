@@ -5,7 +5,7 @@ from conftest import START, Robot
 from test_agent import DONE, Cloud, asks
 
 from baxi.agent import URL, SarvamAgent
-from baxi.brain import blanks, invented
+from baxi.brain import Brain, blanks, invented
 from baxi.config import Settings
 from baxi.mail_agent import ABOUT, FUNCTIONS, INSTRUCTIONS, NAME, SETTINGS, Allowance, MailJob
 from baxi.practice_ai import PracticeAI
@@ -178,7 +178,7 @@ def test_zero_turns_the_agent_off(baxi):
 def test_claims_only_prism_can_see_are_cut_from_its_draft(baxi):
     claim = "I have restarted the router many times."
     baxi.ai.body = f"Dear Professor,\n\nI would like to ask about the internship. {claim} Could we talk when you have time?\n\nThank you,\nAfreen"
-    baxi.ai.decide = lambda about, questions: {k: float(claim in q["instructions"]) for k, q in questions.items()}
+    baxi.ai.decide = lambda about, questions: {k: float(k == "topic" or claim in q["instructions"]) for k, q in questions.items()}
     body = ask(baxi)["draft"]["body"]
     assert "router" not in body and "ask about the internship" in body
 
@@ -213,6 +213,51 @@ def test_ordinary_talk_is_not_a_change_to_an_email():
     for text in ("I have to email my professor about the internship", "make the first step smaller", "add milk to my list", "is there a shorter way?",
                  "मुझे प्रोफेसर को ईमेल लिखना है", "ನಾನು ಇಮೇಲ್ ಬರೆಯಬೇಕು"):
         assert not words.changes_mail(text), text
+
+
+def test_read_it_reads_the_email_that_is_ready(baxi):
+    from baxi import words
+    for text in ("read it", "Read the email out", "okay, read it to me", "let me hear it", "show me the email", "पढ़ो", "ईमेल पढ़कर सुनाओ", "\u092a\u095d\u094b", "ಓದಿ", "ಇಮೇಲ್ ಓದಿ"):
+        assert words.reads_mail(text), text
+    for text in ("read a book", "I have to read it by Friday", "read my notes", "did you read it?", "read chapter 3", "show me the calendar", "yes"):
+        assert not words.reads_mail(text), text
+    body = ask(baxi)["draft"]["body"]
+    baxi.a._idle()
+    assert body.splitlines()[2] in baxi.say("read it") and baxi.a.mode == "reviewing" and not baxi.mailer.sent
+
+
+def test_with_no_topic_it_asks_instead_of_making_one_up(baxi):
+    baxi.ai.decide = lambda about, questions: {k: 0.0 for k in questions}          # it never sees a topic, not even in the answer
+    ask(baxi)
+    baxi.sit("Afreen", seconds=30)
+    said = baxi.said()
+    assert "What do you want to say" in said and "[" not in said and "ready" not in said and baxi.ai.runs == 0        # none of today's emails used
+    assert "What do you want to say" in baxi.say("yes")
+    assert "One moment" in baxi.say("ask for my internship letter")
+    baxi.work()
+    task = baxi.store.open_tasks("Afreen")[-1]
+    assert task["about"].endswith("ask for my internship letter") and baxi.ai.runs == 1
+    baxi.sit("Afreen", seconds=3)
+    assert "your email is ready" in baxi.said() and not baxi.mailer.sent
+
+
+def test_a_topic_the_writer_guessed_around_its_own_blank_is_dropped():
+    j = job()
+    save(j, "Dear Professor,\n\nI am writing about the recent assignment. I need help with [what you want to say].\n\nThank you,\nAfreen")
+    assert "assignment" not in str(j.mail) and j.mail["body"].startswith("Dear Professor,") and blanks(j.mail) == ["what you want to say"]
+
+
+def test_the_prompts_labels_never_end_up_in_an_email():
+    assert Brain._mail({"subject": "Hi", "body": "Dear Rao,\nHello.\nAfreen\nSAID: shorter\nPAGE: {"})["body"] == "Dear Rao,\nHello.\nAfreen"
+
+
+def test_a_visitor_without_a_name_never_signs_as_guest(baxi):
+    j = MailJob(TASK, "[your name]", "en-IN", SOURCE)
+    assert not save(j, GOOD.replace("Afreen", "[your name]\n[your name]"))[1] and j.mail["body"].count("[your name]") == 1
+    baxi.a.signs, baxi.ai.fail, signed = "[your name]", True, []
+    write = baxi.a.brain.email
+    baxi.a.brain.email = lambda task, person, lang: signed.append(person) or write(task, person, lang)
+    assert ask(baxi)["draft"]["body"] and signed == ["[your name]"]                 # when the agent fails too
 
 
 def test_it_never_says_they_have_something_ready():

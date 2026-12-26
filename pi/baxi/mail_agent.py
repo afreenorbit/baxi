@@ -11,7 +11,7 @@ import re
 import sqlite3
 
 from .agent import SETTINGS as WORKER, function, many, tidy
-from .brain import BLANK, LANGUAGE_NAMES, clip, invented, scripts
+from .brain import BLANK, LANGUAGE_NAMES, TOPIC, Brain, clip, invented, scripts
 from .mailer import ADDRESS
 
 NAME, ABOUT = "Baxi email writer", "Writes the emails people avoid"
@@ -29,6 +29,7 @@ The email:
 - Short and polite: 2 to 6 sentences, under 120 words. Say early what the person wants.
 - SAID is all you know about the person. Never add progress, reasons, dates, numbers, names, attachments, promises or links to a group they did not mention.
 - If the reader can't act without a detail that is missing, such as an account number, leave a blank in [square brackets]. At most 3, and none if it reads well without them.
+- If SAID doesn't tell you what the email is about, never guess a topic. Write one sentence for it with the blank [what you want to say].
 - Don't mention that they were avoiding it, and don't mention the web search.
 - To a teacher, manager, office or company, write the whole email in English, even when SAID is in Hindi, Kannada or a mix. Use another language only when \
 SAID asks for it or the reader is family or a friend. Never mix two languages, and never write Hindi in English letters.
@@ -76,10 +77,16 @@ class MailJob:
         last = self.tries > 2                              # it can get stuck repeating itself: brain.py cuts out what's wrong
         body = re.sub(r"[ \t]*\[cite:[^\]]*\]|[*#`]+", "", str(body or "").replace("\\n", "\n")).strip()[:2300]
         body = re.sub(r"\bSIGN AS\b\s*:?\s*", "", body)        # it copies the label now and then
+        body = re.sub(r"(\[[^\]\n]+\])(?:\s*\n\s*\1)+", r"\1", body)      # "[your name]" twice in a row
         subject = tidy(subject, 150)
         if not subject or len(body.split()) < 5:
             return "The subject or the body is empty.", True
         blanks = BLANK.findall(subject + "\n" + body)
+        if TOPIC in blanks:                                # around that blank it still hints at a topic it made up: keep only the greeting
+            hello = body.split("\n")[0].strip()
+            hello = hello if len(hello.split()) <= 6 and hello.endswith(",") else "Hello,"
+            self.mail = Brain.empty_mail(self.person, hello)
+            return "Saved.", False
         problem = ("Use at most 3 blanks." if len(blanks) > 3 else "Make it shorter, under 120 words." if len(body.split()) > 150 else
                    "It has a number, a date, or a claim that something is done or attached, that is not in SAID. Leave it out."
                    if invented(f"{subject}\n{body}", self.source + "\n" + " ".join(blanks)) else

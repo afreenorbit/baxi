@@ -22,6 +22,11 @@ SMALL = {"hello", "hi", "hey", "baxi", "good", "morning", "afternoon", "evening"
          "नमस्ते", "हेलो", "हैलो", "बक्सी", "हाँ", "नहीं", "ನಮಸ್ತೆ", "ಹಲೋ", "ಬಾಕ್ಸಿ", "ಹೌದು", "ಇಲ್ಲ"}
 
 
+def checklist(heading, tasks):
+    """The "don't carry it into 2027" list as one chat message. Plain words, so every version of the phone app can show it."""
+    return "\n".join([f"📋 {heading} ({sum(t['status'] != 'open' for t in tasks)}/{len(tasks)})", *(f"{'⬜' if t['status'] == 'open' else '✅'} {t['title']}" for t in tasks)])
+
+
 def letter(to, draft):
     """An email draft as one chat message. The phone app and the website show it with Copy and "Open in my email app"."""
     one = lambda x: " ".join(str(x).split())

@@ -209,6 +209,18 @@ def changes_mail(text):
     return len(tokens(text)) <= 14 and bool(_MAIL_CHANGE.search(text)) and not is_question(text)
 
 
+_READ_MAIL = re.compile(
+    r"^(?:(?:ok|okay|yes|yeah|please|baxi|can you|could you|now|just)\W+)*(?:read|hear|show|see|open|let me (?:hear|see)|i want to (?:hear|see))\b(?: me)?(?: out)?"
+    r"(?: (?:it|that|this|(?:the|my|this|that) (?:e-?mail|mail|draft|letter)))(?: (?:out|aloud|loud|again|to me|now|please|baxi))*\W*$"
+    r"|^(?:(?:हाँ|हां|ठीक है|इसे|उसे|ईमेल|मेल|ड्राफ़्ट|ड्राफ्ट|मुझे|ज़रा|को)\W+)*(?:पढ़ो|पढ़िए|पढ़कर|पढ़ के|सुनाओ|सुनाइए|दिखाओ|दिखाइए)(?:\W+(?:सुनाओ|सुनाइए|दो|दीजिए))*\W*$"
+    r"|^(?:(?:ಹೌದು|ಸರಿ|ಅದನ್ನು|ಇದನ್ನು|ಇಮೇಲ್|ಮೇಲ್|ನನಗೆ)\W+)*(?:ಓದು|ಓದಿ|ಓದಿ ಹೇಳಿ|ಓದಿ ಹೇಳು|ತೋರಿಸಿ|ತೋರಿಸು)\W*$", re.I)
+
+
+def reads_mail(text):
+    """"Read it" about an email that is ready. "Read my notes" or "read a book" isn't."""
+    return bool(_READ_MAIL.search((text or "").strip().replace("\u095d", "\u0922\u093c")))
+
+
 def is_read_again(text):
     return has(text, "again", "repeat", "read it", "phir se", "फिर से", "matte", "ಮತ್ತೆ", "ಮತ್ತೊಮ್ಮೆ")
 
@@ -845,6 +857,8 @@ PHRASES = {
                   "{title}: ಮುಗಿಯಿತು, ಇದು {next} ಕ್ಕೆ ಬರುವುದಿಲ್ಲ! ಪಟ್ಟಿಯಲ್ಲಿ ಉಳಿದಿದೆ: {left}."),
     "year_all": ("{title}: done, and that was the last one. Nothing on your list is coming into {next}!", "{title}: हो गया, और यही आखिरी था। आपकी सूची का कुछ भी {next} में नहीं जाएगा!",
                  "{title}: ಮುಗಿಯಿತು, ಇದೇ ಕೊನೆಯದು. ನಿಮ್ಮ ಪಟ್ಟಿಯ ಏನೂ {next} ಕ್ಕೆ ಬರುವುದಿಲ್ಲ!"),
+    "mail_topic": ("What do you want to say in this email? One sentence is enough, and I'll write the rest.", "इस ईमेल में आप क्या कहना चाहते हैं? एक वाक्य काफ़ी है, बाकी मैं लिख दूँगी।",
+                   "ಈ ಇಮೇಲ್‌ನಲ್ಲಿ ಏನು ಹೇಳಬೇಕು? ಒಂದು ವಾಕ್ಯ ಸಾಕು, ಉಳಿದದ್ದನ್ನು ನಾನು ಬರೆಯುತ್ತೇನೆ."),
     "mail_blanks": ("Something is still missing: {items}. Tell me, and I'll fill it in.", "अभी यह बाकी है: {items}। बताइए, मैं भर दूँगी।",
                     "ಇನ್ನೂ ಇದು ಬೇಕು: {items}. ಹೇಳಿ, ನಾನು ತುಂಬುತ್ತೇನೆ."),
     "mail_limit": ("You've used today's {n} emails with web search, so I wrote this one without it. They're back tomorrow.",

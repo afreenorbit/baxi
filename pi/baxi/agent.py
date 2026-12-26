@@ -12,6 +12,7 @@ import datetime as dt
 import hashlib
 import json
 import re
+import threading
 import time
 import uuid
 
@@ -197,7 +198,7 @@ class SarvamAgent:
         import httpx                                       # comes with the sarvamai package
         self.http = client or httpx.Client(base_url=URL, timeout=httpx.Timeout(70, connect=10))
         self.headers = {"Authorization": f"Bearer {key}", "X-Panja-Origin": "managed_agents"}
-        self.id = None
+        self.id, self.setting_up = None, threading.Lock()
 
     def _send(self, method, path, body=None):
         r = self.http.request(method, path, json=body, headers=self.headers)
@@ -213,8 +214,10 @@ class SarvamAgent:
             raise error
 
     def agent_id(self):
-        if self.id:
-            return self.id
+        with self.setting_up:                              # two tasks at once must not both update it
+            return self.id or self._set_up()
+
+    def _set_up(self):
         setup = hashlib.sha256((self.instructions + json.dumps(self.settings, sort_keys=True)).encode()).hexdigest()[:12]
         about = f"{self.about}. Setup {setup}"
         mine = next((a for a in self._send("GET", "/v2/agents").get("data", []) if a.get("name") == self.name), None)
@@ -226,7 +229,11 @@ class SarvamAgent:
             self._send("PATCH", f"/v1/agents/{mine['id']}/settings", self.settings)
         else:
             mine = self._send("POST", "/v2/agents", {"name": self.name, "instructions": self.instructions, "settings": self.settings})
-        self._send("POST", f"/v2/agents/{mine['id']}/versions", {"note": f"Setup {setup}"})
+        try:
+            self._send("POST", f"/v2/agents/{mine['id']}/versions", {"note": f"Setup {setup}"})
+        except AIError as e:
+            if getattr(e, "status_code", 0) != 409:                       # 409: nothing new to save, because another Baxi has just done it
+                raise
         self._send("POST", f"/v2/agents/{mine['id']}/deploy", {})
         self._send("PATCH", f"/v2/agents/{mine['id']}", {"description": about})      # last, so a half-finished update is done again
         self.id = mine["id"]

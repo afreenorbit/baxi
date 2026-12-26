@@ -36,11 +36,11 @@ from dataclasses import dataclass, replace
 from . import calendar_voice, dates, timer, voice_agent, words
 from . import day as days
 from .agent import MINUTES, Job
-from .brain import EASIEST, blanks
+from .brain import EASIEST, TOPIC, blanks
 from .mail_agent import Allowance, MailJob
 from .config import give_colours
 from .mailer import valid_address
-from .phone_app import letter
+from .phone_app import checklist, letter
 from .sarvam_ai import MAX_PAGES, NAME_ALOUD, SHOWN, AIError
 from .screens import can_draw, screen_language
 from .wellness import Wellness
@@ -114,7 +114,7 @@ class Assistant:
         self.allowance = Allowance(settings.data_dir / "limits.db")      # agent emails used today. A website can share one
         self.account = None                                # whose allowance it is, when not the person's name (public_demo.py)
         self.signs = ""                                    # how emails are signed when Baxi doesn't know their real name
-        self.year_first = None                             # (person, task): the next thing on the year's list, brought up as soon as it's ready
+        self.year_first = None                             # (person, task): something they are waiting for, such as the next thing on the year's list. Brought up as soon as it's ready
         self.own_mail = False                              # the website: they send emails from their own email app, never from here
         self.running = {}                                  # person -> jobs being done for them now
         self.timers = {}                                   # person -> their own timer. It goes on when they walk away
@@ -610,6 +610,8 @@ class Assistant:
         on_screen = screen_language(lang)
         self._set("offered", self.s.offer_wait, task_id=task["id"], lang=lang)
         self._show({"kind": "greeting", "name": name, "title": task["title"], "due": self.due(task, on_screen)})
+        if task["kind"] == "email" and TOPIC in blanks(draft):
+            return self._review(task, lang)                # it isn't ready: Baxi has to ask something first
         if task["kind"] == "email" and draft.get("body"):
             return self._line("offer_email", lang, "happy", name=name)
         if draft.get("slot"):
@@ -1233,6 +1235,11 @@ class Assistant:
         self._show({"kind": "year", "next": self._year() + 1, "look": "plain" if self._year_open() else "done",
                     "items": [("", t["title"], "open" if t["status"] == "open" else "done") for t in sorted(items, key=lambda t: t["status"] != "open")]}, seconds)
 
+    def _with_list(self, line, lang):
+        """Their chats get the whole list too, for the phone app and the website's Chats page."""
+        line.letter = line.letter or checklist(words.label("not_into", lang, n=self._year() + 1), self.store.year_tasks(self.person, self._year()))
+        return line
+
     def _old_year(self, asked, lang):
         """"Clear my 2026 list": asks what they put off, or goes on with what's left."""
         if asked == "clear" and self._year_open():
@@ -1279,13 +1286,13 @@ class Assistant:
             self._show_year()
             line = self._line("year_wait", lang, "happy")
             line.text = f"{before} {line.text}" if wait else before
-            return line
+            return self._with_list(line, lang)
         self.year_first = None
         self.store.update(task["id"], offered_at=self.clock())
         self.last_offer = self.clock()
         line = self._offer_line(task, lang)
         line.text = f"{before} {line.text}"
-        return line
+        return self._with_list(line, lang)
 
     def _bring_year(self):
         """The thing Baxi was preparing is ready: bring it up at once, because they're waiting for it."""
@@ -1301,7 +1308,7 @@ class Assistant:
         left, title = self._year_open(), task["title"]
         if not left:
             self._show_year(20)
-            return self._line("year_all", lang, "love", title=title, next=self._year() + 1)
+            return self._with_list(self._line("year_all", lang, "love", title=title, next=self._year() + 1), lang)
         before = say("year_done", lang, title=title, next=self._year() + 1, left=", ".join(t["title"] for t in left))
         if offer:
             return self._year_next(lang, before, wait=False)
@@ -1309,11 +1316,14 @@ class Assistant:
         self._show_year()
         line = self._line("year_wait", lang, "happy")
         line.text = before
-        return line
+        return self._with_list(line, lang)
 
     # ------------------------------------------------------------- emails ---
     def _review(self, task, lang, read=True):
         d = task["draft"]
+        if TOPIC in blanks(d):                             # nothing to read yet: ask what it's about
+            self._set("reviewing", 180, task_id=task["id"], lang=lang)
+            return self._line("mail_topic", lang)
         self._set("reviewing", 300, task_id=task["id"], lang=lang)
         self._show({"kind": "greeting", "name": self.person, "title": task["title"], "due": ""})
         text = f"{d['subject']}.\n{d['body']}\n" if read else ""
@@ -1328,6 +1338,14 @@ class Assistant:
     def _change_mail(self, task, text, lang):
         """Changes the draft as they asked and reads it again."""
         kept = {k: v for k, v in task["draft"].items() if k not in ("unsure", "limit")}
+        if TOPIC in blanks(kept):                          # they said what it's about: now it can be written
+            if words.is_question(text) or words.answer(text) and words.plain(text):
+                return self._review(task, lang)
+            self.store.update(task["id"], about=text, draft={"told": True}, prep="new")
+            self._idle()
+            self.busy[self.person], self.year_first = "making", (self.person, task["id"])
+            self.jobs.put(("task", task["id"]))
+            return self._line("year_wait", lang, "happy")
         filled, more = self.brain.fill(kept, text, lang) if blanks(kept) else (None, True)
         kept |= filled or {}
         self.store.update(task["id"], draft=kept | (self.brain.revise(kept, text, lang) if more or not filled else {}))
@@ -2195,6 +2213,8 @@ class Assistant:
             task = self.store.task(c["task_id"])
             if said == "yes" or words.agrees(text):
                 return self._accept(lang)
+            if task["kind"] == "email" and task["draft"].get("body") and words.reads_mail(text):
+                return self._review(task, lang)
             if task["kind"] == "email" and task["draft"].get("body") and words.changes_mail(text):
                 return self._change_mail(task, text, lang)
             if said in ("no", "later") and (words.plain(text) or len(words.tokens(text)) <= 4):
@@ -2208,10 +2228,10 @@ class Assistant:
                 if not rest or words.answer(rest) in ("no", "later") or not (words.orders(rest) or words.has_to(rest) or words.is_question(rest) or words.only_talking(rest)):
                     return line
                 text = rest
-        if mode == "idle" and words.changes_mail(text) and not self.documents.get(self.person):
+        if mode == "idle" and (words.changes_mail(text) or words.reads_mail(text)) and not self.documents.get(self.person):
             mails = [t for t in self.store.open_tasks(self.person) if t["kind"] == "email" and t["prep"] == "ready" and t["draft"].get("body")]
             if len(mails) == 1:                            # with two of them it isn't clear which one
-                return self._change_mail(mails[0], text, lang)
+                return self._review(mails[0], lang) if words.reads_mail(text) else self._change_mail(mails[0], text, lang)
         if self.phone and (words.wants_phone(text) or words.by_phone(text)):
             why = self.phone_problem(lang)
             line = self._line("phoning" if not why and self.phone_me() else "no_phone", lang, "neutral" if why else "happy")
@@ -2501,11 +2521,15 @@ class Assistant:
         """The draft: from the Sarvam agent that can search the web, or a simpler one when there's no agent or today's are used up."""
         run, person, most = getattr(self.brain.ai, "run_mail_agent", None), task["person"], self.s.emails_a_day
         account, day = self.account or person, self.today().isoformat()
+        signed = self.signs or person
+        told = task["draft"].get("told")                   # they were asked, so don't ask again
+        if not told and not self.brain.has_topic(task):
+            return self.brain.empty_mail(signed)
         if not run or not most:
-            return self.brain.email(task, person, lang)
+            return self.brain.email(task, signed, lang)
         if not self.allowance.take(account, day, most):
-            return {**self.brain.email(task, person, lang), "limit": True}
-        job = MailJob(task, self.signs or person, lang, self.brain.mail_source(task))
+            return {**self.brain.email(task, signed, lang), "limit": True}
+        job = MailJob(task, signed, lang, self.brain.mail_source(task))
 
         def step(name, detail):
             self._used("Sarvam agent", DID[name] + (f": {detail}" if detail else ""), person)
@@ -2519,7 +2543,7 @@ class Assistant:
             run(job, step)
         except Exception as e:                             # keep the draft if it had already saved one
             print("AI problem:", e if isinstance(e, AIError) else type(e).__name__)
-        if job.mail:
+        if job.mail and not (told and TOPIC in blanks(job.mail)):
             try:
                 mail = self.brain.check_mail(job.mail, job.source)
             except AIError as e:
@@ -2527,7 +2551,7 @@ class Assistant:
         if not mail:
             self.allowance.give_back(account, day)
             self._used("Sarvam agent", "stopped early, so Baxi wrote the email itself", person)
-            return self.brain.email(task, person, lang)
+            return self.brain.email(task, signed, lang)
         return {**mail, "sources": job.sources, "found_to": job.address or ""}
 
     def _agent(self, task, lang):

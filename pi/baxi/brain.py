@@ -99,6 +99,7 @@ CLAIMS = re.compile(r"\b(attached|attaching|enclosed|(?:have|has|had|already) (?
 
 
 EASIEST = ("email", "todo", "form", "time", "learn", "work")      # Baxi writes an email itself, so that one is the quickest to finish
+TOPIC = "what you want to say"                               # the blank in an email when they never said what it's about
 BLANK = re.compile(r"\[([^\]\n]+)\]")                       # "[your account number]"
 
 
@@ -571,6 +572,8 @@ class Brain:
 
     def check_mail(self, mail, source):
         """The email writer's draft (mail_agent.py), without anything the person never said. Its blanks may stay."""
+        if TOPIC in blanks(mail):                          # it holds nothing but a greeting and the question
+            return mail
         source += "\n" + " ".join(blanks(mail))
         honest, unsaid = not invented(mail["subject"] + "\n" + mail["body"], source), self._unsaid(mail["body"], source)
         return mail if honest and not unsaid else self._cut(mail, unsaid, honest, source)
@@ -582,7 +585,7 @@ class Brain:
             "numbers, reasons, attachments, plans or problems they did not mention, and don't mention that they were avoiding it. No blanks or [brackets] to fill in. "
             "If they said little, write a short general request and ask when the reader has time to talk. "
             "Write the email in the language they are likely to use with this reader: English for teachers and "
-            f"offices unless they asked otherwise. Sign it as {person}."), source, source, lang)
+            f"offices unless they asked otherwise. Sign it as {person}."), source, source + ("\n" + person if BLANK.search(person) else ""), lang)
 
     def fill(self, draft, said, lang):
         """Puts what they just said into the [blanks]. The AI only picks the values, and only words they really said go in, so the rest
@@ -640,6 +643,25 @@ class Brain:
             raise AIError("email: made-up details")
         return {**mail, "body": body}
 
+    def has_topic(self, task):
+        """Did they say what the email is about? "I have to email my professor" doesn't, and the writer would make something up."""
+        decide = getattr(self.ai, "decide", None)
+        if not decide:
+            return True
+        try:
+            return decide({"TO": task["recipient"], "SAID": task["about"]}, {"topic": {
+                "instructions": "Does SAID tell what the email should be about, or what it should ask or tell the reader? The reader's name alone is not a topic.",
+                "criteria": {"true": "SAID names a subject, problem, thing or request for the email, in any language",
+                             "false": "SAID only says that an email must be written, and to whom or by when"}}}).get("topic", 1) >= 0.5
+        except AIError as e:
+            print("AI problem:", e)
+            return True
+
+    @staticmethod
+    def empty_mail(signed, hello="Hello,"):
+        """The draft while Baxi doesn't know what it's about yet."""
+        return {"subject": f"[{TOPIC}]", "body": f"{hello}\n\n[{TOPIC}]\n\nThank you,\n{signed}"}
+
     def _unsaid(self, body, source):
         """The sentences that Sarvam Prism is sure state something the person never said. The fixed rules in invented() can only see numbers,
         days and "attached"; this also sees "I have been unwell". If Prism can't be asked, the rules still stand."""
@@ -662,6 +684,7 @@ class Brain:
         subject, body = re.sub(r"\s+", " ", clip(r.get("subject"), 150)), str(r.get("body") or "").strip()[:2300]
         if not subject or not body:
             raise AIError("email: empty draft")
+        body = re.split(r"\n\s*(?:SAID|CHANGE|PAGE|SUBJECT|BODY):", body)[0].strip() or body      # it copies the labels now and then
         return {"subject": subject, "body": body}
 
     def notice(self, page, lang, wanted=""):
