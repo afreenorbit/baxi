@@ -846,6 +846,8 @@ PHRASES = {
                   "समझ गई: {title}, {due} तक। मैं अभी शुरुआत कर रही हूँ।",
                   "ಸರಿ: {title}, {due} ಒಳಗೆ. ನಾನು ಈಗಲೇ ಶುರು ಮಾಡುತ್ತಿದ್ದೇನೆ."),
     "date_changed": ("Okay, {title} is now due {due}.", "ठीक है, {title} अब {due} तक है।", "ಸರಿ, {title} ಈಗ {due} ಒಳಗೆ."),
+    "year_apply": ("What are you applying for? Say the name or say “skip”.", "आप किस लिए आवेदन कर रहे हैं? नाम बताइए या ‘छोड़ दो’ कहिए।",
+                   "ನೀವು ಯಾವುದಕ್ಕೆ ಅರ್ಜಿ ಹಾಕುತ್ತಿದ್ದೀರಿ? ಹೆಸರು ಹೇಳಿ ಅಥವಾ ‘ಬಿಡಿ’ ಎಂದು ಹೇಳಿ."),
     "year_ask": ("What did you keep putting off in {year}? Tell me everything, big or small.", "{year} में आप क्या टालते रहे? सब बताइए, छोटा हो या बड़ा।",
                  "{year} ರಲ್ಲಿ ನೀವು ಏನನ್ನು ಮುಂದೂಡುತ್ತಾ ಬಂದಿರಿ? ಸಣ್ಣದು, ದೊಡ್ಡದು, ಎಲ್ಲಾ ಹೇಳಿ."),
     "year_none": ("Tell me one thing you kept putting off, like an email, a form or a phone call.", "कोई एक काम बताइए जो आप टालते रहे, जैसे ईमेल, फ़ॉर्म या फ़ोन कॉल।",

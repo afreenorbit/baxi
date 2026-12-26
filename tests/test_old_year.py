@@ -26,6 +26,54 @@ def titles(baxi):
     return [(t["title"], t["kind"], t["status"]) for t in baxi.store.year_tasks("Afreen", 2026)]
 
 
+def test_spoken_list_recovers_actions_and_asks_only_for_the_missing_detail(baxi):
+    baxi.ai._put_off = lambda said, user: pytest.fail("Clear phrases need no model call")
+    reply = tell(baxi, "I kept skipping DSA, applying and also not learning a new skill like Brain Gym, like like chess or Rubik's cube.")
+    assert "What are you applying for" in reply
+    assert [t for t, _, _ in titles(baxi)] == ["Practice DSA", "Learn a new skill"]
+    tasks = baxi.store.year_tasks("Afreen", 2026)
+    assert "skipping" not in tasks[0]["about"].lower()
+    assert "Brain Gym, chess or Rubik's cube" in tasks[1]["about"]
+    assert "applying for" in baxi.say("yes")
+    baxi.say("internships")
+    assert titles(baxi)[-1][0] == "Apply for internships"
+    assert not baxi.calendar.added
+
+
+def test_mixed_list_corrects_model_title_without_losing_a_call(baxi):
+    baxi.ai._put_off = lambda said, user: {"things": [
+        dict(title="Skipping DSA", said="I kept skipping DSA", kind="work"),
+        dict(title="Call Sam", said="call Sam", kind="small")]}
+    tell(baxi, "I kept skipping DSA and need to call Sam")
+    assert [t for t, _, _ in titles(baxi)] == ["Call Sam", "Practice DSA"]
+
+
+def test_skip_only_drops_the_unspecified_application(baxi):
+    tell(baxi, "I kept skipping DSA and applying")
+    assert "Practice DSA" in baxi.say("skip")
+    assert titles(baxi) == [("Practice DSA", "work", "open")]
+    assert not baxi.calendar.added
+
+
+@pytest.mark.parametrize("said, want", [
+    ("I've been skipping maths practice", "Practice maths"),
+    ("I kept avoiding studying physics", "Study physics"),
+    ("not learning Spanish", "Learn Spanish"),
+    ("I kept skipping DSA and applying for jobs", "Practice DSA"),
+])
+def test_avoidance_is_not_the_task(baxi, said, want):
+    tell(baxi, said)
+    assert titles(baxi)[0][0] == want
+    if "jobs" in said:
+        assert titles(baxi)[1][0] == "Apply for jobs"
+
+
+def test_apply_needs_a_target_and_can_be_skipped(baxi):
+    assert "applying for" in tell(baxi, "applying")
+    baxi.say("later")
+    assert not titles(baxi) and not baxi.calendar.added
+
+
 @pytest.mark.parametrize("said, want", [
     ("Clear my 2026 list", "clear"), ("Add to my 2026 list", "add"), ("I don't want to carry this into 2027", "clear"), ("things I kept putting off all year", "clear"),
     ("मेरी 2026 की सूची", "clear"), ("what is on my list", ""), ("the exam is in 2027", ""), ("I keep putting off my report", ""), ("", "")])

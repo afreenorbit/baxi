@@ -194,6 +194,52 @@ def same_names(question, said, note):
     return bool(names) and names <= known and not (numbers and _ASKS_NUMBER.search(question))
 
 
+def _year_action(part):
+    """Recognise clear English actions even when the model returned an empty list."""
+    part = re.sub(r"^(?:and )?(?:also )?(?:i(?:['’]ve| have)? )?(?:kept |keep |been |was )?", "", part.strip(" ."), flags=re.I)
+    skip = re.match(r"(?:skipping|skipped|avoiding|putting off)\s+", part, re.I)
+    action = part[skip.end():] if skip else part
+    action = re.sub(r"^not (?=\w+ing\b)", "", action, flags=re.I)
+    verb, _, rest = action.partition(" ")
+    verbs = {"learning": "Learn", "studying": "Study", "practising": "Practice", "practicing": "Practice",
+             "doing": "Do", "applying": "Apply", "revising": "Revise", "reading": "Read", "writing": "Write"}
+    if verb.lower() in verbs and (rest or verb.lower() == "applying"):
+        title = (verbs[verb.lower()] + " " + rest).strip()
+    elif skip and re.fullmatch(r"[\w+# -]+", action) and not re.search(r"\b(email|mail|call|pay|book|buy|send|not|never)\b|\w+ing\b", action, re.I):
+        title = "Practice " + re.sub(r" practice$", "", action, flags=re.I)
+        if not (action.isupper() or action.lower().endswith(" practice")):
+            title = "Do " + action
+    elif action.lower() == "apply":
+        title = "Apply"
+    else:
+        return None
+    about = title
+    if title.startswith("Learn "):
+        title = re.split(r"\s+(?:like|such as|for example)\s+", title, maxsplit=1, flags=re.I)[0]
+    return dict(title=short(title, 8, 48), kind="work", recipient="", about=about)
+
+
+def _year_actions(said):
+    if "?" in said or re.search(r"\b(email|mail|call|pay|book|buy|send|write to|writing to)\b", said, re.I):
+        return []
+    if not re.search(r"\b(skipping|avoiding|skipped|putting off|not \w+ing|applying|apply)\b", said, re.I):
+        return []
+    # A spoken ", like like ..." continues the previous example list.
+    parts = re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", said[:1500], flags=re.I)
+    found = []
+    for part in parts:
+        item = _year_action(part)
+        if item:
+            found.append(item)
+        elif found and found[-1]["title"].startswith("Learn ") and re.match(r"like\s", part, re.I):
+            example = re.sub(r"^(?:like\s+)+", "", part.strip(" ."), flags=re.I)
+            join = " like " if found[-1]["about"] == found[-1]["title"] else ", "
+            found[-1]["about"] += join + example
+        else:
+            return []
+    return found[:8]
+
+
 class Brain:
     def __init__(self, ai, today, session_minutes=10):
         self.ai, self.today, self.session_minutes = ai, today, session_minutes
@@ -303,9 +349,15 @@ class Brain:
     def put_off(self, said, lang):
         """What they kept putting off all year: [{title, kind, recipient, about}], the easiest first. kind: email, todo or work.
         An email comes first because Baxi can write it, then small things, then bigger work."""
+        if lang == "en-IN" and (actions := _year_actions(said)):
+            return actions
         r = self.ai.ask("put_off", self._system(
             "They tell you what they kept putting off this year. List EACH separate thing once, in the order they said it. Never add anything they didn't say. "
             "If they named nothing to do, such as when they only chat or ask something, return an empty list.\n"
+            "Name the intended action, not the avoidance. 'Kept skipping DSA' means 'Practice DSA', 'not learning Spanish' means 'Learn Spanish'. "
+            "Drop the speaker and delay words: 'मैं गिटार सीखना टाल रही थी' becomes 'गिटार सीखना'. "
+            "A shared delay verb can cover several tasks: split separate goals joined by और or ಮತ್ತು too. "
+            "Keep examples and alternatives together under one goal. If they only say 'applying', use 'Apply' without guessing what for.\n"
             "title: what they must do, as an action in at most 5 words, using THEIR OWN words, language and script. If they named no action, only name the thing. Name one thing, never two joined with \"and\".\n"
             "kind: email = they said they must email, mail, message or write to a person or office, whatever it is about; small = one phone call, payment or purchase that takes a few minutes; work = anything with several steps, such as a form, a report, an application, or getting or renewing a document or licence.\n"
             "recipient: for an email, who it is to, in their own words, such as my professor; else empty.\n"
@@ -326,6 +378,10 @@ class Brain:
             if not title or not (part or plain(title) in whole or fits(title, said)) or any(title.casefold() == y["title"].casefold() for y in out):
                 continue
             kind = {"email": "email" if to else "work", "small": "todo"}.get(x.get("kind"), "work")
+            if lang == "en-IN" and kind == "work" and (action := _year_action(title)):
+                title = action["title"]
+                source = _year_action(part) if part else None
+                part = source["about"] if source else part or action["about"]
             out.append({"title": title[0].upper() + title[1:], "kind": kind, "recipient": to if kind == "email" else "", "about": part or title})
         return sorted(out, key=lambda x: EASIEST.index(x["kind"]))
 

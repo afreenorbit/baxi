@@ -1250,6 +1250,17 @@ class Assistant:
 
     def _year_list(self, text, lang):
         """Their answer: every thing in it goes on the list, and Baxi starts on the easiest. None = it was about something else."""
+        if self.ctx.get("applying"):
+            if words.never_mind(text) or text.lower().strip(" .") == "skip":
+                if self._year_open():
+                    return self._old_year("clear", lang)
+                self._idle()
+                return self._line("later_ok", lang)
+            target = re.sub(r"^(?:i(?:'m| am) )?(?:apply(?:ing)?\b *)?(?:for\b *)?", "", text.strip(" ."), flags=re.I)
+            if not target or words.plain(text) or "?" in text or len(target) > 38:
+                return self._line("year_apply", lang)
+            title = "Apply " + (target if target.lower().startswith("to ") else "for " + target)
+            return self._add_year([dict(title=title, about=title, kind="work", recipient="")], lang)
         if words.answer(text) in ("no", "later") and words.plain(text):
             self._idle()
             return self._line("later_ok", lang)
@@ -1261,10 +1272,18 @@ class Assistant:
                 return None
             self._set("old_year", 180, lang=lang, again=True)
             return self._line("year_none", lang)
+        return self._add_year(found, lang)
+
+    def _add_year(self, found, lang):
         have = {t["title"].casefold() for t in self._year_open()}
+        applying = False
         for x in found:
+            if lang == "en-IN" and re.fullmatch(r"apply(?:ing)?(?: for| to)?[. ]*", x["title"], re.I):
+                applying = True
+                continue
             if x["title"].casefold() in have:
                 continue
+            have.add(x["title"].casefold())
             task_id = self.store.add_task(self.person, x["title"], x["kind"], x["about"], x["recipient"], None, lang)
             self.store.put_on_year(task_id, self._year())
             self.store.log(self.person, "added", task_id)
@@ -1275,6 +1294,13 @@ class Assistant:
                 self.busy[self.person] = "making"
                 self.jobs.put(("task", task_id))
         left = self._year_open()
+        if applying:
+            self._set("old_year", 180, lang=lang, applying=True)
+            line = self._line("year_apply", lang)
+            if left:
+                self._show_year()
+                line.text = ", ".join(t["title"] for t in left) + ". " + line.text
+            return line
         return self._year_next(lang, say("year_listed", lang, items=", ".join(t["title"] for t in left), next=self._year() + 1, title=left[0]["title"]))
 
     def _year_next(self, lang, before, wait=True):
