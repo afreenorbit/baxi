@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Baxi guide: use it, run it, build it</title><meta name="description" content="How to use Baxi on the web, run it on your own computer, or build the robot.">
-<link rel="icon" href="/ui/icon.png"><link rel="stylesheet" href="/ui/site.css">
+<link rel="icon" href="/ui/icon.png"><link rel="stylesheet" href="/ui/site.css?v=2">
 <style>
  .guide{display:grid;grid-template-columns:200px minmax(0,1fr);gap:36px;align-items:start;padding-top:8px}.guide nav{position:sticky;top:20px;display:flex;flex-direction:column;gap:2px}.guide nav a{padding:7px 0;text-decoration:none}.guide nav a:hover{text-decoration:underline}
  article{border-top:3px solid var(--faint);padding:30px 0 14px}article:first-of-type{border:0;padding-top:16px}article h2{font-size:28px;margin-bottom:12px}h3{margin:24px 0 8px}ol,ul{padding-left:26px;margin:0 0 16px}li{margin-bottom:8px}
@@ -23,15 +23,16 @@
 <ol>
 <li><b>Sign in with Google</b> on the <a href="/">first page</a>. There is no password to make. To try Baxi without an account, press <b>Look around first</b>.</li>
 <li><b>Choose your name and one of 23 languages.</b> Baxi's screen shows you how it will look.</li>
-<li><b>Connect your Google Calendar.</b> If Google says it hasn't checked this app yet, press <b>Advanced</b>, then <b>Go to Baxi</b>. Tick both boxes. You can skip this and use a pretend calendar.</li>
+<li><b>Try the demo calendar.</b> New Google Calendar connections are paused pending Google verification.</li>
 <li><b>Add your mobile number</b> if you want calls. Baxi rings only when you ask, twice a day at most.</li>
 <li><b>Try your microphone</b>, then press <b>Start with Baxi</b>.</li>
 <li><b>Press Talk and say what you keep putting off.</b> Baxi sends it when you stop speaking. You can type too.</li>
 </ol>
 <p>Keep the page open while a timer runs or you're waiting for a call: Baxi sleeps when nobody is there. Your tasks and chats are still there when you come back.</p>
 <h3>What works here</h3>
-<ul><li>Clearing what you put off in 2026, the easiest first</li><li>Talking, typing, Baxi's voice and its live screen</li><li>Tasks that Baxi starts for you, timers, reminders and your day</li><li>Reading PDFs, Word files and photos up to 4 MB, and taking your viva from them</li><li>Your Google Calendar, only after your yes</li><li>Calls on the page and on your phone</li><li>Past chats, under <b>Chats</b></li></ul>
-<p>Only the robot recognises faces and has a touchscreen. For emails, Baxi finds the right office on the web and writes a draft, up to 10 a day. Copy it or open it in your email app: the website never sends it.</p></article>
+<ul><li>Clearing what you put off in 2026, the easiest first</li><li>Talking, typing, Baxi's voice and its live screen</li><li>Tasks that Baxi starts for you, timers, reminders and your day</li><li>Reading PDFs, Word files and photos up to 4 MB, and taking your viva from them</li><li>A demo calendar for planning your day</li><li>Calls on the page and on your phone</li><li>Past chats, under <b>Chats</b></li></ul>
+<p>Our desk robot has a touchscreen and currently recognises only Afreen, Abhishek and Akshay by face. Anyone else can use the website as a guest or sign in with Google and choose their own name. The website doesn't use face recognition.</p>
+<p>For emails, Baxi finds the right office on the web and writes a draft, up to 10 a day. Copy it or open it in your email app: the website never sends it.</p></article>
 
 <article id="say"><h2>What to say</h2>
 <div class="scroll"><table><tbody>
@@ -87,8 +88,7 @@ bash ~/baxi2/start_pi.sh</code></pre></li>
 <div class="scroll"><table><tbody>
 <tr><th>Baxi can't hear me</th><td>Allow the microphone: press the icon beside the address, then reload. Try it on the Profile page</td></tr>
 <tr><th>I can't hear Baxi</th><td>Click the page once. Browsers block sound until you do</td></tr>
-<tr><th>Google says the app isn't verified</th><td>Press Advanced, then Go to Baxi. It's a student project, and Google's check takes days</td></tr>
-<tr><th>My calendar stopped working</th><td>Profile, Disconnect, then connect it again</td></tr>
+<tr><th>Why is Calendar greyed out?</th><td>Google verification is pending. Existing connections can stay connected. New users can plan with the demo calendar.</td></tr>
 <tr><th>My phone doesn't ring</th><td>You've had two calls today, or the number isn't an Indian mobile. "Stop calling me", said in a call, blocks that number for good</td></tr>
 <tr><th>Baxi says today's limit is reached</th><td>Each person gets a fixed amount of Sarvam a day. It starts again at midnight</td></tr>
 </tbody></table></div>

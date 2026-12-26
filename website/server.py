@@ -241,7 +241,7 @@ def create_site(site, start=True):
             return redirect("/start")
         html = (LAPTOP / "index.html").read_text("utf-8")
         extra = (UI / "menu.html").read_text("utf-8").replace("{{settings}}", json.dumps({"guest": guest}))
-        return Response(html.replace("<!--note-->", extra).replace("</head>", '<link rel="stylesheet" href="/ui/menu.css"><link rel="icon" href="/ui/icon.png"></head>'),
+        return Response(html.replace("<!--note-->", extra).replace("</head>", '<link rel="stylesheet" href="/ui/menu.css?v=2"><link rel="icon" href="/ui/icon.png"></head>'),
                         mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     @app.get("/ui/<path:name>")

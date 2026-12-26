@@ -1,7 +1,15 @@
-/* The menu on top of Baxi's own page: the phone app's tabs */
+@import url("/ui/reading.css");
 .menu{display:flex;gap:8px;justify-content:center;max-width:560px;margin:0 auto 14px}
 .menu a{flex:1;text-align:center;min-height:46px;display:flex;align-items:center;justify-content:center;color:#17120c;font-weight:700;font-size:17px;text-decoration:none;border:3px solid transparent;border-radius:18px}
 .menu a:hover{border-color:#17120c}.menu a[aria-current]{background:#f6d776;border-color:#17120c}
+.menu .home{gap:6px}
+.menu .home svg{flex:none}
+@media(max-width:480px){
+  .menu{gap:2px}
+  .menu a{font-size:clamp(13px,3.8vw,16px)}
+  .menu .home{flex:0 0 44px}
+  .menu .home span{display:none}
+}
 #nap{border:5px solid #17120c;text-align:center;padding:28px 34px}
 #web{margin:0 0 14px;padding:9px 16px;background:#f6d776;border:3px solid #17120c;border-radius:18px 26px 16px 28px/26px 16px 28px 18px;font-size:15px;line-height:1.45}#web a{color:inherit;font-weight:700}
 @media(max-width:700px){body{padding-bottom:96px!important}.menu{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;max-width:none;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#ffa840;border-top:3px solid #17120c}}

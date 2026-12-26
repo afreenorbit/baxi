@@ -275,6 +275,14 @@ def test_strange_settings_are_refused(web, bad):
     assert ready(web()).post("/me", json=bad, headers=H).status_code == 400
 
 
+def test_calendar_button_paused_while_verification_is_pending(web):
+    c = ready(web())
+    page = c.get("/start").text
+    assert 'id="connect" disabled' in page and "/connect-calendar" not in page
+    assert "Google verification pending" in page and 'id="disconnect"' in page
+    assert "Go to Baxi" not in c.get("/guide").text
+
+
 def test_the_calendar_is_a_second_step_and_can_be_taken_back(web, monkeypatch):
     app = web()
     c = ready(app)
@@ -388,6 +396,21 @@ def test_the_real_settings_are_needed_online():
         from_env({"VERCEL": "1"})
     with pytest.raises(SystemExit):
         Lock("short")
+
+
+def test_guest_can_go_home_and_sign_in_without_mixing_accounts(web):
+    app = web()
+    c = app.test_client()
+    c.post("/guest", json={}, headers=H)
+    assert c.get("/me").json["guest"]
+    assert 'href="/" aria-label="Home"' in c.get("/baxi").text
+    hero = c.get("/").text.split('<section class="hero wide">')[1].split("</section>")[0]
+    assert 'href="/sign-in"' in hero and 'id="guest"' in hero
+    google = hero.split('id="google"')[1].split(">")[0]
+    assert 'href="/sign-in"' in google and 'enter' not in google
+    sign_in(app, client=c)
+    assert not c.get("/me").json["guest"]
+    assert c.get("/me").json["name"] == "Ann"
 
 
 def test_every_page_opens(web):

@@ -5,7 +5,7 @@
 <title>Baxi: every app reminds you, Baxi has already started</title>
 <meta name="description" content="A little robot for people who keep putting things off. Talk to it in any of 23 languages, right here in your browser. Made with Sarvam AI.">
 <meta property="og:title" content="Baxi has already started"><meta property="og:description" content="A little robot for people who keep putting things off, in 23 languages. Try it in your browser."><meta property="og:image" content="/ui/pictures/on_the_desk.jpg">
-<link rel="icon" href="/ui/icon.png"><link rel="stylesheet" href="/ui/site.css">
+<link rel="icon" href="/ui/icon.png"><link rel="stylesheet" href="/ui/site.css?v=2">
 <style>
  .hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:48px;align-items:center;padding-top:22px;padding-bottom:70px}
  .hero h1{margin-bottom:20px}.hero p{font-size:20px;max-width:33em}.hero .row{margin:26px 0 14px}.hero .robot{max-width:370px}.hero .button,.hero button{font-size:18px;min-height:56px}
@@ -32,7 +32,7 @@
     <h1>Every app reminds you. Baxi has <span class="marker">already started</span>.</h1>
     <p>Baxi is a little robot for people who keep putting things off. Tell it once. It does the first bit, asks before anything goes in your calendar, and stays with you until it's done.</p>
     <p>This is Baxi in software. Talk to it here, in any of 23 languages.</p>
-    <div class="row"><a class="button main enter" href="/sign-in"><svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg><span>Sign in with Google</span></a><button id="guest">Look around first</button></div>
+    <div class="row"><a id="google" class="button main" href="/sign-in"><svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg><span>Sign in with Google</span></a><button id="guest">Look around first</button><a class="button enter main" href="/baxi" hidden>Open Baxi</a></div>
     <p class="small" id="under">Signing in saves your tasks and chats. Looking around needs nothing, and is deleted after a day.</p>
     <p class="problem" id="problem" role="alert" hidden></p>
   </div>
@@ -64,10 +64,10 @@
   <div><h2>Here, and on a desk</h2><p style="margin-top:16px">Ours is a real robot with a touchscreen, a Raspberry Pi and a sensor that knows when you sit down. The website runs the same program, so you can try it without building one.</p>
     <video class="shot" src="/ui/pictures/touchscreen.mp4" autoplay muted loop playsinline aria-label="A finger taps yes, then tired, on Baxi's touchscreen"></video></div>
   <div class="sheet scroll"><table><thead><tr><th></th><th>This website</th><th>The robot</th></tr></thead><tbody>
-    <tr><th>Knows you by</th><td>Your Google sign-in</td><td>Your face</td></tr>
+    <tr><th>Knows you by</th><td>Your Google account and the name you choose</td><td>Face recognition. Our robot currently recognises only Afreen, Abhishek and Akshay.</td></tr>
     <tr><th>Listens with</th><td>Your browser's microphone</td><td>The desk's microphone</td></tr>
     <tr><th>Screen</th><td>Drawn live, on the page</td><td>An LCD you can tap</td></tr>
-    <tr><th>Calendar</th><td>Your Google Calendar, if you connect it</td><td>The same</td></tr>
+    <tr><th>Calendar</th><td>Demo calendar while Google verification is pending</td><td>Google Calendar, if connected</td></tr>
     <tr><th>Calls your phone</th><td>Twice a day</td><td>Five times a day</td></tr>
     <tr><th>Languages</th><td>All 23</td><td>All 23</td></tr>
   </tbody></table></div>
@@ -79,6 +79,7 @@
     <li><b>Saaras v4</b> hears you, in all 23 languages</li>
     <li><b>Sarvam 105B</b> works out what you mean, and chats with you</li>
     <li><b>Managed Agents</b> start the work and write the emails you avoid</li>
+    <li>We used <b>Sarvam Cowork</b> for research and to build Baxi’s email agent</li>
     <li><b>Bulbul v4</b> is Baxi's voice</li>
     <li><b>Document AI</b> reads your notices, forms and assignments</li>
     <li><b>Voice Agents</b> call you, on the page or on your phone</li>
@@ -103,6 +104,23 @@ const some=['hi-IN','ta-IN','bn-IN','ur-IN','kn-IN','en-IN'],turning=setInterval
 const trouble=m=>{$('problem').textContent=m;$('problem').hidden=!m};
 $('guest').onclick=async()=>{$('guest').disabled=true;if(guest&&picked)await ask('/me',{method:'POST',body:{language:picked}});const r=await ask('/guest',{method:'POST',body:{language:picked||'en-IN'}});if(r.ok)location.href=r.data.go;else{trouble(r.why);$('guest').disabled=false}};
 ({signin:()=>trouble("Google didn't let you in. Try again, or look around first."),google:()=>trouble("Google sign-in isn't switched on yet. You can look around without it.")})[new URLSearchParams(location.search).get('problem')]?.();
-ask('/me').then(r=>{if(!r.ok)return;if(r.data.signed_in){for(const a of document.querySelectorAll('.enter')){a.href=r.data.ready?'/baxi':'/start';a.querySelector('svg')?.remove();(a.querySelector('span')||a).textContent='Open Baxi'}guest=r.data.guest;$('guest').hidden=!guest;if(guest)$('guest').textContent='Go on looking around';$('under').hidden=true}});
+ask('/me').then(r=>{
+  if(!r.ok||!r.data.signed_in)return;
+  guest=r.data.guest;
+  if(guest){
+    $('guest').textContent='Continue as guest';
+    $('under').textContent='Guest tasks and chats last one day. Your Google account has its own separate tasks and chats.';
+    return;
+  }
+  $('guest').hidden=true;
+  $('under').hidden=true;
+  $('google').classList.remove('main');
+  for(const a of document.querySelectorAll('.enter')){
+    a.href=r.data.ready?'/baxi':'/start';
+    a.querySelector('svg')?.remove();
+    (a.querySelector('span')||a).textContent=r.data.ready?'Open Baxi':'Finish setup';
+    a.hidden=false;
+  }
+});
 </script>
 </body></html>

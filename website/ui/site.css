@@ -1,3 +1,4 @@
+@import url("/ui/reading.css");
 /* Drawn like Baxi's poster, its laptop page and its phone app: orange desk, ink outlines, cream paper */
 @font-face{font-family:"Shantell Sans";src:url(/baxi_font.woff2) format("woff2");font-weight:400 800;font-display:swap}
 :root{color-scheme:light;--desk:#ffa840;--shade:#d6872a;--ink:#17120c;--paper:#fffdf7;--yellow:#f6d776;--peach:#ffdcb0;--coral:#ff6256;--green:#23874a;--red:#a3211a;--muted:#6a5d52;--faint:#d9cfc6;

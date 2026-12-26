@@ -1,0 +1,12 @@
+/* Shared by the website and the embedded laptop page. */
+@media (forced-colors:none){
+  ::selection{background:#a6efdc;color:#17120c;text-shadow:none}
+  html,#chat{scrollbar-color:#59361f #ffe5bf}
+  @supports selector(::-webkit-scrollbar){
+    html,#chat{scrollbar-color:auto}
+    ::-webkit-scrollbar{width:14px;height:14px}
+    ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:#ffe5bf}
+    ::-webkit-scrollbar-thumb{background:#59361f;border:3px solid #ffe5bf;border-radius:20px}
+    ::-webkit-scrollbar-thumb:hover{background:#17120c}
+  }
+}
