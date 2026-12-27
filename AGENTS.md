@@ -51,7 +51,7 @@ once. After changing `INSTRUCTIONS` or `FUNCTIONS`, run a few real tasks in all 
 | `pi/baxi_server.py` | Starts everything on the Pi; web routes; calendar reminders |
 | `pi/baxi/assistant.py` | **The behaviour**: who's here, offers, approvals, timers. Start here |
 | `pi/baxi/words.py` | Everything Baxi says in three languages; understands yes, no, reasons, water and mood |
-| `pi/baxi/interpreter.py` | Twenty more languages through Sarvam Translate: their fixed words for yes and no, "speak in Tamil", and the LCD, history and calls in them |
+| `pi/baxi/interpreter.py` | Twenty more languages through Sarvam Translate: their fixed words for yes and no, the greetings and spellings of "Baxi" that wake it, "speak in Tamil", and the LCD, history and calls in them |
 | `pi/baxi/letters.py` | The twelve languages Bulbul has no voice for: whose voice each one borrows, and how to spell for it |
 | `translate_screens.py` | Makes the four words files (LCD, laptop page, phone app, website). Run it after adding words to a screen. It spends credits |
 | `website/server.py`, `one_baxi.py` | The website: pages, Google sign-in, and a Baxi for each person that sleeps when nobody looks. See website/README.md |
@@ -100,7 +100,7 @@ Tests need no key, robot or internet. To redraw the preview pictures, run this f
 ## Common changes
 
 - **New sentence:** add all three languages to `PHRASES` in `words.py`. A test checks that none is missing.
-- **New translated language:** add it to `EXTRA` in `interpreter.py`, `TRANSLATED` in `config.py`, `VOICES` and `NAME_ALOUD` in `sarvam_ai.py`, `LANGUAGES` in
+- **New translated language:** add it to `EXTRA`, `_GREETINGS` and `_NAMED` in `interpreter.py`, `TRANSLATED` in `config.py`, `VOICES` and `NAME_ALOUD` in `sarvam_ai.py`, `LANGUAGES` in
   `laptop/ui/index.html` and `phone_app/src/words.ts`, `setup.sql` and the words in `tests/test_languages.py`, then run `translate_screens.py`. A translated yes must never count (`Assistant._checked`).
 - **New screen:** add a `kind` to `render()`, using `mine` for the person's colour, and to `samples()` in `screens.py`, then to `docs/SCREENS.md`.
 - **New Sarvam call:** add it to `sarvam_ai.py` with its price, to `practice_ai.py`, and to `check_sarvam.py`.

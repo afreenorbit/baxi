@@ -357,3 +357,60 @@ def test_menu_words_are_short_and_each_has_its_own(file):
         assert len(set(menu)) == len(menu) >= 2 and all(len(x) <= 14 for x in menu), (lang, menu)
         assert not [x for x in said.values() if x.startswith("°") or x != x.strip()], lang
         assert len(said.get("Google Calendar", "")) <= 24 and len(said.get("Let's set up your Baxi", "")) <= 60, lang
+
+
+# "Baxi" as a person of each language would say it, and a greeting of their own.
+NAMED = {"bn-IN": "ব্যাক্সি", "gu-IN": "બૅક્સી", "ml-IN": "ബാക്സി", "mr-IN": "बॅक्सी", "od-IN": "ବ୍ୟାକ୍ସି", "pa-IN": "ਬੈਕਸੀ", "ta-IN": "பேக்ஸி", "te-IN": "బ్యాక్సీ", "as-IN": "বেক্সি",
+         "brx-IN": "बैक्सी", "doi-IN": "बैक्सी", "kok-IN": "बॅक्सी", "ks-IN": "بیکسی", "mai-IN": "बैक्सी", "mni-IN": "ꯕꯦꯛꯁꯤ", "ne-IN": "ब्याक्सी", "sa-IN": "बैक्सी", "sat-IN": "ᱵᱮᱠᱥᱤ", "sd-IN": "بيڪسي", "ur-IN": "بیکسی"}
+GREETING = {"bn-IN": "নমস্কার", "gu-IN": "નમસ્તે", "ml-IN": "നമസ്കാരം", "mr-IN": "नमस्कार", "od-IN": "ନମସ୍କାର", "pa-IN": "ਹੈਲੋ", "ta-IN": "வணக்கம்", "te-IN": "నమస్కారం", "as-IN": "নমস্কাৰ",
+            "brx-IN": "खुलुमबाय", "doi-IN": "नमस्ते", "kok-IN": "नमस्कार", "ks-IN": "سلام", "mai-IN": "प्रणाम", "mni-IN": "ꯈꯨꯔꯨꯝꯖꯔꯤ", "ne-IN": "नमस्ते", "sa-IN": "नमस्ते", "sat-IN": "ᱡᱚᱦᱟᱨ", "sd-IN": "سلام", "ur-IN": "آداب"}
+
+
+@pytest.mark.parametrize("lang", EXTRA)
+def test_its_name_and_a_greeting_wake_it_in_each_language(lang):
+    name, hello, other = NAMED[lang], GREETING[lang], NO[lang]
+    assert interpreter.calls(name, lang) == interpreter.calls(f"{hello} {name}!", lang) == interpreter.calls(hello, lang) == interpreter.calls("Hello Baxi", lang) == ""
+    assert interpreter.calls(f"{hello} {name}, {other} report", lang) == f"{other} report"
+    for word in (YES[lang], NO[lang], OKAY[lang], LATER[lang]):
+        assert interpreter.calls(f"{word} report", lang) is None       # talk that isn't for Baxi stays dropped
+
+
+def test_the_voice_spells_its_name_in_a_way_that_wakes_it():
+    from baxi.sarvam_ai import NAME_ALOUD
+    for lang, name in NAME_ALOUD.items():
+        assert interpreter.calls(name, lang) == "", lang
+
+
+def test_the_way_sarvam_translate_writes_its_name_wakes_it():
+    for lang in EXTRA:                                       # some join an ending to it, as in "Baxi-ne", but nobody calls it that way
+        assert any(w.startswith(name) for w in words.tokens(words.label("calling", lang)) for name in interpreter._NAMED), lang
+
+
+def test_a_common_marathi_word_does_not_wake_it():
+    assert interpreter.calls("हे काम उद्या करू", "mr-IN") is None       # "this work", not "hey"
+    assert interpreter.calls("हे बैक्सी", "hi-IN") == interpreter.calls("हे", "hi-IN") == ""
+
+
+def test_waking_it_in_tamil(desk, monkeypatch):
+    from test_mic_touch import WAV
+    desk.app.mic.wake, asked = True, []
+    desk.page.get("/mic")
+
+    def heard(text):
+        monkeypatch.setattr(desk.ai, "transcribe", lambda wav, terms=(), usual="en-IN": (asked.append(usual), (text, "ta-IN"))[1])
+        return desk.page.post("/pi_talk?wake=1", data=WAV)
+    assert heard("அவன் நாளை வருவான்").status_code == 204 and desk.ai.asked == []            # not for Baxi: dropped, and never translated
+    assert heard("வணக்கம் பேக்ஸி").get_json()["reply"] == "<Yes, Afreen? I'm listening.>"
+    desk.ai.english = "I have to finish my lab report by Friday"
+    assert heard("பேக்ஸி, lab report முடிக்க வேண்டும்").status_code == 200
+    assert desk.ai.asked == [("lab report முடிக்க வேண்டும்", "ta-IN")] and "lab report" in desk.store.open_tasks("Afreen")[0]["title"]
+    assert set(asked) == {"ta-IN"}                           # Saaras is told to listen for Tamil, not English
+
+
+def test_waking_it_never_says_yes_for_them(desk, monkeypatch):
+    from test_mic_touch import WAV
+    ready_to_send(desk)
+    desk.app.mic.wake, desk.ai.english = True, "Yes, send it"
+    monkeypatch.setattr(desk.ai, "transcribe", lambda *a, **k: ("பேக்ஸி, ஏதோ ஒன்று", "ta-IN"))
+    desk.page.post("/pi_talk?wake=1", data=WAV)
+    assert desk.mailer.sent == []

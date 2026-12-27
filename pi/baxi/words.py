@@ -288,25 +288,25 @@ _VIVA = re.compile(r" (?:take|start|begin|practi[sc]e|give me) (?:\w+ ){0,3}(?:v
 _VIVA_NEWS = re.compile(r"^ (?:when|what|which|how|is|are|did|was) | (?:liya|hua|लिया|हुआ|over|went) ")
 _VIVA_WISH = re.compile(r" (?:want|like|love|ready|going|gonna) (?:you )?(?:to )?(?:take|do|start|begin|give|practi[sc]e|have) (?:\w+ ){0,3}(?:viva|quiz) ")
 # Its name as speech to text may write it, and the greetings that wake it.
-_BAXI = _words("baxi maxy maxi baksi bakshi backsy boxy baxy bexi baxie buxi boxi bagsy बैक्सी बक्सी बाक्सी बॉक्सी बैक्सि ಬ್ಯಾಕ್ಸಿ ಬಕ್ಸಿ ಬಾಕ್ಸಿ")
-_HELLO = _words("hello helo hallo hi hey namaste namaskar namaskara हेलो हैलो हाय हे नमस्ते नमस्कार ಹಲೋ ಹಾಯ್ ನಮಸ್ಕಾರ ನಮಸ್ತೆ")
+BAXI = _words("baxi maxy maxi baksi bakshi backsy boxy baxy bexi baxie buxi boxi bagsy बैक्सी बक्सी बाक्सी बॉक्सी बैक्सि ಬ್ಯಾಕ್ಸಿ ಬಕ್ಸಿ ಬಾಕ್ಸಿ")
+HELLO = _words("hello helo hallo hi hey namaste namaskar namaskara हेलो हैलो हाय हे नमस्ते नमस्कार ಹಲೋ ಹಾಯ್ ನಮಸ್ಕಾರ ನಮಸ್ತೆ")
 
 
-def calls_baxi(text):
+def calls_baxi(text, names=BAXI, hellos=HELLO):
     """What's left after "hello" or "Baxi", which may be nothing. None if they weren't talking to Baxi."""
     parts = [(m.start(), m.end(), tokens(m[0])) for m in re.finditer(r"\S+", text or "")]
     parts = [p for p in parts if p[2]]
-    names = [i for i, p in enumerate(parts) if p[2][0] in _BAXI]
-    if names and names[0] < 4:
-        rest = text[parts[names[0]][1]:]                   # "hey Baxi, who won?"
-    elif names and names[-1] == len(parts) - 1:
+    found = [i for i, p in enumerate(parts) if p[2][0] in names]
+    if found and found[0] < 4:
+        rest = text[parts[found[0]][1]:]                   # "hey Baxi, who won?"
+    elif found and found[-1] == len(parts) - 1:
         rest = text[:parts[-1][0]]                         # "who won the final, Baxi?"
-    elif parts and parts[0][2][0] in _HELLO:
+    elif parts and parts[0][2][0] in hellos:
         rest = text[parts[0][1]:]
     else:
         return None
     rest = rest.strip(" ,.!?।-") if not tokens(rest) else rest.lstrip(" ,.!?।-").strip()
-    return "" if all(w in _HELLO | {"there"} for w in tokens(rest)) else rest
+    return "" if all(w in hellos | {"there"} for w in tokens(rest)) else rest
 
 
 _MAYBE_VIVA = re.compile(r" (?:vivas?|vaiva|quiz\w*|questions?|sawal\w*|prashn\w*|(?:ask|asking|test|testing|examine) (?:me|my)|वाइवा|वायवा|सवाल\S*|प्रश्न\S*|ವೈವಾ|ಪ್ರಶ್ನೆ\S*) ")

@@ -10,7 +10,7 @@ replies appear as text.
 `.\.venv\Scripts\python laptop\talk_app.py --face`. Nothing else is needed; the sections below are for a speaker on the Pi.
 
 - The mic opens for 10 seconds after everything Baxi says to you, so a conversation or viva needs no buttons. **Talk** (or a touch on the LCD) opens it too.
-- After that it listens only for **"hello"** or **"Baxi"**, while someone it knows is there alone: "Baxi, who won the final?" works in one go. What it hears
+- After that it listens only for **"hello"** or **"Baxi"**, in the language that person chose, while someone it knows is there alone: "Baxi, who won the final?" works in one go. What it hears
   then goes to Sarvam to be checked, and is dropped if it wasn't for Baxi. After four such times it rests for a minute. `BAXI_WAKE=off` in
   `baxi2.env` turns this off.
 - Your turn ends after 5 quiet seconds, so a pause to think never cuts you off. To send at once, press **Send** on the page or touch the LCD.

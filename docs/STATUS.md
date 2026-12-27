@@ -103,7 +103,7 @@ Not tested yet: signing in with a real Google account, a real phone call from th
 | Calls in the nine newer call languages (Assamese, Bengali, Gujarati, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu) | The hello and the after-call rules are tested with stand-ins. The agent must also allow them ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | The language picked in the phone app, with the real Supabase | Tested with a stand-in. `setup.sql` has to be run once more |
 | The new languages on the real LCD | Drawn with the Pi's own fonts on a computer, not yet on the robot |
-| The twenty translated languages in a whole conversation, with a person's own voice, and their words for yes and no checked by a fluent speaker | A missing word only makes Baxi ask again. Waking up on "Baxi" isn't set up for them |
+| The twenty translated languages in a whole conversation, with a person's own voice, and their words for yes and no checked by a fluent speaker | A missing word only makes Baxi ask again |
 | "Take a note" with a person's own voice | Dictate only heard Bulbul's voice |
 | A whole call with a real Sarvam Voice Agent | Sarvam accepts the key and gives a call address. Nobody has talked through it yet ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
@@ -114,7 +114,7 @@ Not tested yet: signing in with a real Google account, a real phone call from th
 | Talking through the page with a real microphone | Sarvam heard recorded voices, and the silence detector passed its tests, but not together with a person |
 | Viva in Hindi and Kannada, and how fair the marks are | Only one English viva so far |
 | The YES, NO and reason buttons on the LCD during real use | The crosses worked; the buttons have automatic tests only |
-| Waking up on "hello" or "Baxi" | Automatic tests only. How often it misses its name, or wakes by mistake, is unknown |
+| Waking up on "hello" or "Baxi", in all 23 languages | Automatic tests only, with typed words. How Saaras really writes "Baxi" in the twenty translated languages, how often it misses its name, or wakes by mistake, is unknown |
 | `activity.py` during a real working day | Its word lists were only checked on sample window names |
 | Sending a real email | Only a fake mail server was used |
 | Reading more than the main calendar, with a real account | It needs a new sign-in. Only tested with a stand-in for Google |

@@ -27,7 +27,7 @@ from baxi.brain import Brain
 from baxi.config import load, load_people
 from baxi.day import KINDS
 from baxi.display import Display
-from baxi.interpreter import CALLED, EXTRA, NAMES, Interpreter, wanted
+from baxi.interpreter import CALLED, EXTRA, NAMES, Interpreter, calls, wanted
 from baxi.mailer import Mailer
 from baxi.mic import KEEP, Mic
 from baxi.phone_app import PhoneApp
@@ -36,7 +36,7 @@ from baxi.screens import touched
 from baxi.sound import seconds as wav_seconds
 from baxi.store import Store
 from baxi.voice_agent import Phone, VoiceAgent
-from baxi.words import OFTEN_SAID, calls_baxi, is_title, note_inside, tokens
+from baxi.words import OFTEN_SAID, is_title, note_inside, tokens
 
 HERE = Path(__file__).resolve().parent
 MAX_FILE = 40 * 1024 * 1024
@@ -161,7 +161,7 @@ def create_app(settings, assistant, ai, display, robot=None):
         if not wake and assistant.taking_note():
             text, lang = ai.dictate(wav, [*assistant.people, *mine, *OFTEN_SAID])
             return text, lang or assistant.ctx.get("lang")
-        usual = assistant.lang() if wake else interpreter.of(me) or assistant.lang()
+        usual = interpreter.of(me) or assistant.lang()
         text, lang = ai.transcribe(wav, ["Baxi", *assistant.people, *mine, *OFTEN_SAID], usual)
         if not wake and note_inside(text) and assistant.alone() and assistant.mode != "viva":
             tidy, _ = ai.dictate(wav, [*assistant.people, *mine, *OFTEN_SAID])      # the note came in the same breath, so Dictate hears it too
@@ -219,7 +219,7 @@ def create_app(settings, assistant, ai, display, robot=None):
                 text, lang = hear(wav, wake)
                 lap()
                 if wake:                                   # the mic was only listening for its name
-                    text = calls_baxi(text)
+                    text = calls(text, interpreter.of(me))
                     if text is None:
                         mic.not_for_me()                   # not kept, shown or answered
                         return "", 204

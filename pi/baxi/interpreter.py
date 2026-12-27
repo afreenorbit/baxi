@@ -66,6 +66,24 @@ NAMES = {EN: "English", "hi-IN": "हिंदी", "kn-IN": "ಕನ್ನಡ"} 
 _SETS = {lang: {k: frozenset(tokens(w[k])) for k in ("yes", "okay", "filler", "no", "later", "tomorrow")} for lang, w in EXTRA.items()}
 _FIGURES = re.compile(r"\d+")
 
+# "Baxi" as speech to text may write it, and the greetings that wake it. Greetings are kept for each language: in Marathi "हे" means "this".
+_NAMED = words.BAXI | frozenset(tokens(
+    "ব্যাক্সি ব্যাক্সী বাক্সি বাক্সী বেক্সি বেক্সী বক্সি ব্যাকসি বাকসি বেকসি বেক্সি બૅક્સી બેક્સી બૅક્સિ બેક્સિ બાક્સી બક્સી બોક્સી બેકસી ബാക്സി ബാക്സീ ബക്സി ബേക്സി ബെക്സി ബോക്സി "
+    "बॅक्सी बॅक्सि बेक्सी बेक्सि बाक्सि बक्सि ब्याक्सी ब्याक्सि बैकसी बॅकसी ବ୍ୟାକ୍ସି ବ୍ୟାକ୍ସୀ ବାକ୍ସି ବାକ୍ସୀ ବେକ୍ସି ବକ୍ସି ବ୍ୟାକସି ਬੈਕਸੀ ਬੈਕਸਿ ਬੈਕ੍ਸੀ ਬੇਕਸੀ ਬਾਕਸੀ ਬਕਸੀ "
+    "பேக்ஸி பேக்ஸீ பெக்ஸி பாக்ஸி பக்ஸி பேக்சி பெக்சி பாக்சி బ్యాక్సీ బ్యాక్సి బాక్సీ బాక్సి బక్సీ బక్సి బెక్సీ బెక్సి بیکسی باکسی بکسی بَکسی بيڪسي باڪسي بڪسي "
+    "ꯕꯦꯛꯁꯤ ꯕꯥꯛꯁꯤ ꯕꯛꯁꯤ ᱵᱮᱠᱥᱤ ᱵᱟᱠᱥᱤ ᱵᱚᱠᱥᱤ"))
+_GREETINGS = {lang: frozenset(tokens(w)) | {h for h in words.HELLO if h.isascii()} for lang, w in {
+    "bn-IN": "হ্যালো হেলো হাই নমস্কার নমস্তে", "gu-IN": "હેલો હૅલો હલો હાય નમસ્તે નમસ્કાર", "ml-IN": "ഹലോ ഹായ് നമസ്കാരം നമസ്തേ", "mr-IN": "हॅलो हेलो हैलो हाय नमस्कार नमस्ते",
+    "od-IN": "ହେଲୋ ହାଲୋ ହାଏ ନମସ୍କାର ନମସ୍ତେ", "pa-IN": "ਹੈਲੋ ਹੇਲੋ ਹਾਇ ਨਮਸਤੇ ਨਮਸਕਾਰ", "ta-IN": "ஹலோ ஹாய் வணக்கம்", "te-IN": "హలో హాయ్ నమస్కారం నమస్తే",
+    "as-IN": "হেল্লো হেলো হ্যালো হাই নমস্কাৰ নমস্কার", "brx-IN": "हेलो हैलो खुलुमबाय नमस्कार", "doi-IN": "हैलो हेलो नमस्ते नमस्कार", "kok-IN": "हॅलो हेलो हैलो नमस्कार नमस्ते",
+    "ks-IN": "ہیلو سلام السلام آداب", "mai-IN": "हेलो हैलो प्रणाम नमस्कार नमस्ते", "mni-IN": "ꯍꯦꯂꯣ ꯈꯨꯔꯨꯝꯖꯔꯤ হেলো খুরুমজরি", "ne-IN": "हेलो हैलो नमस्ते नमस्कार",
+    "sa-IN": "नमस्ते नमस्कारः नमस्कार हेलो हैलो", "sat-IN": "ᱡᱚᱦᱟᱨ ᱦᱮᱞᱚ", "sd-IN": "हेलो नमस्ते سلام هيلو", "ur-IN": "ہیلو سلام السلام آداب نمستے"}.items()}
+
+
+def calls(text, lang):
+    """words.calls_baxi, for someone who chose this language ("" for English, Hindi or Kannada)."""
+    return words.calls_baxi(text, _NAMED, _GREETINGS.get(lang, words.HELLO))
+
 
 # The word people use for each language when they ask for it: "speak in Tamil", "तमिल में बात करो".
 ASKED_FOR = {
@@ -78,7 +96,7 @@ ASKED_FOR = {
 CALLED = {lang: w.split()[0].title() for lang, w in ASKED_FOR.items()}                    # Tamil, Urdu ... in English letters
 _ASKED = {word: lang for lang, w in ASKED_FOR.items() for word in tokens(f"{w} {NAMES[lang]}")}
 _TALK = frozenset(tokens("speak talk reply answer respond switch change use bolo boliye baat bol बोलो बोलिए बोल बात ಮಾತಾಡು ಮಾತಾಡಿ ಮಾತನಾಡು ಮಾತನಾಡಿ"))
-_AROUND = _TALK | frozenset(tokens("baxi hey hi hello ok okay please can could you will would lets let us to in with me my the language now i want we from on "
+_AROUND = _TALK | _NAMED | frozenset(tokens("baxi hey hi hello ok okay please can could you will would lets let us to in with me my the language now i want we from on "
                                    "mein me se karo kar mujhse में से करो कीजिए मुझसे अब भाषा ದಯವಿಟ್ಟು ನನ್ನ ಜೊತೆ ಈಗ ಭಾಷೆ"))
 _STEMS = {w[:-1] if w[-1] >= "\u0cbe" else w: lang for w, lang in _ASKED.items() if len(w) > 3 and "\u0c80" <= w[0] <= "\u0cff"}      # Kannada joins "in" to the name: ತಮಿಳಿನಲ್ಲಿ
 
