@@ -32,5 +32,7 @@ table{border-collapse:collapse;width:100%;font-size:16.5px}th,td{text-align:left
 .peek{height:236px;margin-top:34px;overflow:hidden;border-bottom:5px solid var(--ink)}.peek .robot{max-width:350px}.peek .eyes i{background:#ffa840;box-shadow:0 0 18px #ffa84099}
 .scroll{overflow-x:auto}
 @media(max-width:920px){.hero{grid-template-columns:minmax(0,1fr);grid-template-rows:none;padding-bottom:36px}.hero h1,.hero .words,.hero .show{grid-area:auto}.hero .show{margin:0 0 22px;max-width:620px;width:100%;justify-self:center}.under{margin-right:0}
+ /* On a phone the way in comes first: someone trying it tapped Baxi's pretend YES and never saw the buttons below it. */
+ .hero .words{display:contents}.hero .words>*{order:3}.hero .words .row,.hero #problem{order:1}.hero .row{margin:0 0 20px}.hero .show{order:2}
  .track{display:none}.steps{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:30px}.two{grid-template-columns:minmax(0,1fr);gap:28px}}
 @media(max-width:560px){.sarvam{columns:1}.steps{gap:22px 16px}.hero .button,.hero .row button{width:100%}.hero .words p{font-size:18px}.under{font-size:14px;gap:12px}.paper,.band{padding-top:46px;padding-bottom:48px}.page ul,.page p{font-size:21px}.page b{font-size:44px}.peek{height:200px}.peek .robot{max-width:300px}}
