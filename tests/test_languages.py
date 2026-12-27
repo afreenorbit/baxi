@@ -345,3 +345,15 @@ def test_the_language_picked_in_the_phone_app(desk):
     assert desk.people["Afreen"].speaks == "sat-IN"
     desk.a.choose_language("Afreen", "xx-IN"), desk.a.choose_language("Nobody", "ta-IN")
     assert desk.people["Afreen"].speaks == "sat-IN"
+
+
+@pytest.mark.parametrize("file", ["website/ui/words.json", "phone_app/src/words.json"])
+def test_menu_words_are_short_and_each_has_its_own(file):
+    """One reply from the translator was shifted by a line: "Guide" was a whole sentence in Tamil, and "Chats" said Profile in Marathi."""
+    import json
+    from pathlib import Path
+    for lang, said in json.loads((Path(__file__).parents[1] / file).read_text("utf-8")).items():
+        menu = [said[x] for x in ("Chats", "Profile", "Guide") if x in said]
+        assert len(set(menu)) == len(menu) >= 2 and all(len(x) <= 14 for x in menu), (lang, menu)
+        assert not [x for x in said.values() if x.startswith("°") or x != x.strip()], lang
+        assert len(said.get("Google Calendar", "")) <= 24 and len(said.get("Let's set up your Baxi", "")) <= 60, lang
