@@ -76,6 +76,41 @@ def test_a_hard_day_means_kindness_and_no_tasks_for_half_an_hour(home, monkeypat
     assert not mentions_a_task(home.said())
 
 
+def test_what_you_just_gave_it_is_told_as_soon_as_it_is_ready(home):
+    """You asked for it, so a first page made in seconds must not lie there unseen until you've settled in."""
+    home.sit("Afreen", seconds=5)
+    home.said()
+    home.say("I have to finish my lab report by Friday")
+    home.sit("Afreen", seconds=3)
+    assert home.a.mode == "idle" and not home.said()         # still being made
+    home.work()
+    home.sit("Afreen", seconds=3)
+    said = home.said()
+    assert "lab report" in said and home.a.mode == "offered" and "DBMS" not in said and "IPL" not in said      # the older ones still wait
+
+
+def test_after_that_one_the_older_ones_still_wait(home):
+    home.sit("Afreen", seconds=5)
+    home.say("I have to finish my lab report by Friday")
+    home.work()
+    home.sit("Afreen", seconds=3)
+    home.said()
+    home.say("not now")
+    home.sit("Afreen", seconds=400)
+    assert not mentions_a_task(home.said())
+
+
+def test_a_hard_day_is_kinder_than_a_finished_page(home, monkeypatch):
+    home.sit("Afreen", seconds=5)
+    home.say("I have to finish my lab report by Friday")
+    monkeypatch.setattr(home.ai, "chat", lambda messages, n=0: "[love] I'm here with you.")
+    monkeypatch.setattr(home.ai, "_understand", lambda *a: dict(intent="chat", title="", kind="work", recipient="", about="", deadline="", time=""))
+    home.say("I'm really sad right now")
+    home.work()
+    home.sit("Afreen", seconds=1700)
+    assert not mentions_a_task(home.said())
+
+
 def test_ordinary_words_are_not_a_hard_day():
     assert not any(words.feels_low(x) for x in ("I finished the report", "Who won the final?", "add a meeting at 5", "I feel great"))
 

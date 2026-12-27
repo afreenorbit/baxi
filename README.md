@@ -72,6 +72,10 @@ These are individual runs. We have yet to measure how often people start or fini
 | --- | --- |
 | ![The website offers Google sign-in and guest access](docs/pictures/web/home.png) | ![Guest view with Talk, typing, the year-end list and document upload](docs/pictures/web/desk.png) |
 
+The first page shows the idea before you sign in. Baxi takes a task out of **Later**, starts it and asks first. This part is only a show, so nothing is booked.
+
+![Baxi celebrates a yes, files the page under Started, then takes the next task out of Later](docs/pictures/web/baxi_show.gif)
+
 1. Choose **Look around first** for a one-day guest session. Returning guests can choose **Continue as guest** or **Sign in with Google**. Guest work stays separate from your Google account.
 2. For a personal workspace, sign in with Google. Set your name, language, colour, reminders and session length. Choose **Start with Baxi**.
 3. Press **Talk** or type. Try *Start a timer for two minutes*. Use **Show Baxi a page** for a PDF, Word file or photo up to 4 MB. Ask *Take my viva* for an oral quiz.

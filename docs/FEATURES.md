@@ -47,6 +47,7 @@ it stays with that and leaves tasks alone for half an hour. Calendar reminders s
 After that it gently brings up **one** task: the nearest due date first. The same task isn't raised again for 20 minutes.
 
 - Once a day, after you've settled in, Baxi tells you about **your day** (section 9).
+- A task you give Baxi during this visit doesn't wait for that: as soon as its first page is ready, Baxi says so. If you sound tired or low, it stays quiet.
 - Each person gets their own name, tasks, language and colour on every screen ([SCREENS.md](SCREENS.md)).
 - If a different known face appears, the last person's things are hidden at once.
 - If someone else is there, the task disappears from the screen and Baxi won't talk about it.

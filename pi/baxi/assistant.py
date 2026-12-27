@@ -121,6 +121,7 @@ class Assistant:
         self.called_back = []                              # calls to repeat for someone who isn't back yet: (person, when, line)
         self.hush_until = 0.0                              # they said no or later: no offers before this, unless they ask
         self.just_added = (None, None, -1e9)               # (person, task, when), in case Baxi got them wrong
+        self.given = set()                                 # tasks they gave Baxi since they sat down: these are told when ready, settled in or not
         self.chat_app = None                               # keeps chats for the phone app, when it's set up (phone_app.py)
         self.in_their_words = lambda line: line.text       # the server puts the interpreter in these three: their history is in their language,
         self.call_in = lambda told, person: told           # calls greet them in it,
@@ -208,6 +209,7 @@ class Assistant:
             self.left_at[self.person] = self.clock()
             self.activity.reset()
             self.board, self.last_offer, self.hush_until = [], -1e9, 0.0
+            self.given.clear()
             self._idle()
             self.person, self.doubt = None, False
 
@@ -471,8 +473,9 @@ class Assistant:
                     self._check_date(info, lang)
                 elif self._bring_year():
                     pass
-                elif now < self.settled_at:
-                    pass                                   # they've just sat down, or had a hard day: let them be
+                elif now < self.settled_at:                # they've just sat down, or had a hard day: let them be
+                    if self.given and now >= self.hush_until:
+                        self._offer(only_new=True, among=self.given)       # but this one they asked for, just now
                 elif self.tell_day:
                     self.tell_day = False
                     self._tell_day()
@@ -557,9 +560,11 @@ class Assistant:
         today = self.today().isoformat()
         return sorted(self.store.open_tasks(self.person), key=lambda t: t["kind"] in days.LIST or not t["deadline"] or t["deadline"] > today)
 
-    def _choose(self, only_new=False, ignore_gap=False, only_quiet=False):
+    def _choose(self, only_new=False, ignore_gap=False, only_quiet=False, among=None):
         now = self.clock()
         for task in self._tasks_in_order():
+            if among is not None and (task["id"] not in among or task["dodges"]):
+                continue                                   # one they put off waits like the others, and never makes the phone ring early
             if task["prep"] in ("new", "sending", "unknown") or now < (task["snooze_until"] or 0):
                 continue
             if (only_new and task["offered_at"]) or (only_quiet and not self._is_quiet(task)):
@@ -580,9 +585,9 @@ class Assistant:
             return task
         return None
 
-    def _offer(self, only_new=False, ignore_gap=False, lang=None, reply=False, only_quiet=False, task=None):
+    def _offer(self, only_new=False, ignore_gap=False, lang=None, reply=False, only_quiet=False, task=None, among=None):
         """Brings up ONE task. Returns the Line (or True when announced), or None."""
-        task = task or self._choose(only_new, ignore_gap, only_quiet)
+        task = task or self._choose(only_new, ignore_gap, only_quiet, among)
         if not task:
             return None
         quiet = self._is_quiet(task)
@@ -1039,6 +1044,7 @@ class Assistant:
                 self._keep("you" if who == "me" else "baxi", original)
             if any(who == "me" and words.feels_low(text) for who, text in lines):
                 self.settled_at = max(self.settled_at, self.clock() + 1800)       # as in heard(): no more tasks for half an hour
+                self.given.clear()
             what, detail = self.brain.after_call(lines, lang)
             self.store.log(self.person, f"call:{what}", task["id"])
             if what == "start":
@@ -1176,6 +1182,7 @@ class Assistant:
                 self.store.update(task_id, prep="ready")
             else:
                 self.busy[self.person] = "making"
+                self.given.add(task_id)
                 self.jobs.put(("task", task_id))
             listed.append(x["title"])
         if not (listed or events or ticked):
@@ -1894,6 +1901,7 @@ class Assistant:
             self._keep("you", original or text)
             if words.feels_low(text):
                 self.settled_at = max(self.settled_at, self.clock() + 1800)       # no tasks for half an hour, unless they ask
+                self.given.clear()
             if self.signs and words.own_name(text):        # a guest who says their name isn't asked for it again
                 self.signs = words.own_name(text)
             try:
@@ -2434,6 +2442,8 @@ class Assistant:
         task = self.store.task(task_id)
         self.store.log(self.person, "added", task_id)
         self.just_added = (self.person, task_id, self.clock())
+        if task["kind"] not in days.LIST:
+            self.given.add(task_id)
         self.busy[self.person] = "making"
         self.jobs.put(("task", task_id))
         mail = task["kind"] == "email" and task["recipient"]
