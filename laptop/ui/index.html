@@ -41,6 +41,7 @@
  #status{margin:0;min-height:24px;font-weight:700;line-height:1.35} #wave{display:block;width:100%;max-width:300px;height:26px;margin:4px 0 8px;stroke:var(--faint);stroke-width:3.4;stroke-linecap:round;transform:scaleY(.5)}
  #mic.on~.talking #wave{stroke:var(--coral);transform:scaleY(var(--loud,.6));transition:transform .08s}
  input[type=text],input[type=email]{font:inherit;width:100%;min-width:0;padding:9px 14px;border-radius:var(--wobble2);border:3px solid var(--ink);background:#fff;color:inherit} ::placeholder{color:var(--muted);opacity:1}
+ #tries{margin-top:14px} #tries button{flex:1 1 240px;text-align:start;font-size:15px;line-height:1.35;font-weight:600;padding:10px 14px;background:color-mix(in srgb,var(--mine) 22%,var(--paper));unicode-bidi:plaintext}
  #answers{margin-top:16px} #answers button{flex:1;padding:12px;font-size:22px;font-weight:800;text-transform:uppercase} #yes,#answer{background:var(--green);color:#fff} #no,#hangup{background:var(--red);color:#fff}
  #language{font:inherit;font-weight:700;margin-left:auto;width:205px;max-width:48%;padding:7px 10px;border:3px solid var(--ink);border-radius:var(--wobble2);background:#fff;color:inherit;cursor:pointer}
  #note{margin:0 0 16px;padding:9px 16px;background:var(--yellow);border:3px solid var(--ink);border-radius:var(--wobble);font-size:14px;line-height:1.4}
@@ -101,12 +102,15 @@
     <main>
       <header><h2 id="hi">Hello</h2><select id="language" aria-label="Language you speak with Baxi" hidden></select><button id="fresh">New chat</button></header>
       <div id="chat" data-hint="Tell Baxi something you keep putting off." aria-live="polite"></div>
+      <div id="bar">
+      <div class="row" id="tries" hidden></div>
       <div class="row" id="answers" hidden><button id="yes">Yes</button><button id="no">No</button></div>
       <p id="error" role="alert"></p>
       <div id="talk"><button id="mic" data-same>Talk</button>
         <div class="talking"><p id="status" role="status"></p>
           <svg id="wave" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M4 14v12m13-16v20m13-14v8m13-17v26m13-31v36m13-28v20m13-26v32m13-37v40m13-33v26m13-20v14m13-24v34m13-29v24m13-31v38m13-27v16m13-21v26m13-32v38m13-29v20m13-15v10m13-19v28m13-23v18m13-13v8m13-14v20m13-15v10"/></svg>
           <form id="typed"><input type="text" id="text" aria-label="Type to Baxi" placeholder="or type and press Enter" autocomplete="off"></form></div></div>
+      </div>
     </main>
     <section class="side" aria-label="Your work">
       <div class="card" id="session" hidden><div id="left"></div><div><p id="step"></p><div class="row"><button class="main" data-say="done">I finished it</button><button data-say="stop">Stop</button></div></div></div>
@@ -318,6 +322,15 @@ addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over'
 $('addContact').onclick=()=>{$('contactTitle').textContent=T('Add an email address');$('contact').hidden=false;$('cname').focus()};
 $('contact').querySelector('form').onsubmit=e=>{e.preventDefault();post('contact',JSON.stringify({name:$('cname').value,email:$('cmail').value}),'application/json').then(()=>{$('cname').value=$('cmail').value='';$('contact').hidden=true})};
 
+/* ---------- something to tap for someone new to the website, until they have said or been given anything ---------- */
+const TODAY='Nothing yet. Try: “today I want to learn graphs, buy milk and call the bank”.';      // its translations keep the quotes, so the example comes out of them
+const AVOIDED={'en-IN':'My DBMS assignment is due Friday and I keep avoiding it','hi-IN':'मुझे शुक्रवार तक DBMS असाइनमेंट जमा करना है','kn-IN':'ಶುಕ್ರವಾರ DBMS ಅಸೈನ್‌ಮೆಂಟ್ ಕೊಡಬೇಕು, ಆದರೆ ನಾನು ಅದನ್ನು ಮುಂದೂಡುತ್ತಲೇ ಇದ್ದೇನೆ'};
+let lastTries='';
+function drawTries(s){const lines=[AVOIDED[shownIn],/[“"](.+)[”"]/.exec(T(TODAY))?.[1].replace(/[.।]$/,'')].filter(Boolean),
+    fresh=SITE&&owner&&!busy&&!rec&&!s.tasks.length&&!s.day?.items.length&&!s.yes_no&&!s.session&&!s.viva&&!s.document&&!$('chat').querySelector('.me');
+  $('tries').hidden=!fresh;const key=lines.join('|');if(key===lastTries)return;lastTries=key;
+  $('tries').replaceChildren();for(const line of lines)add($('tries'),'button','“'+line+'”').onclick=()=>{$('tries').hidden=true;if(playing)playing.pause();say(line)}}
+
 /* ---------- tasks and everything else on the right ---------- */
 function draw(tasks){const key=JSON.stringify(tasks);if(key===lastTasks)return;lastTasks=key;
   const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.id)),box=$('tasks');box.replaceChildren();
@@ -347,7 +360,7 @@ function drawYear(y){$('year').hidden=!y||y.year!==2026;if($('year').hidden)retu
 function drawDay(day,activity){$('day').hidden=!day;if(!day)return;const key=JSON.stringify([day,activity]);if(key===lastDay)return;lastDay=key;
   const list=$('dayList'),done=day.items.filter(i=>i.mark==='done').length;list.replaceChildren();
   $('dayCount').textContent=day.items.length?T('{done} of {total} done',{done,total:day.items.length}):'';
-  if(!day.items.length)add(list,'li',T('Nothing yet. Try: “today I want to learn graphs, buy milk and call the bank”.'));
+  if(!day.items.length)add(list,'li',T(TODAY));
   for(const i of day.items){const li=add(list,'li','',i.mark==='done'?'done':'');
     if(i.mark==='event')add(li,'time',i.clock||T('all day'));
     else{const b=add(li,'button',i.mark==='done'?'✓':'','tick');b.disabled=i.mark==='done';b.setAttribute('aria-label','Mark '+i.title+' as finished');b.onclick=()=>post('close/'+i.id,'')}
@@ -363,7 +376,7 @@ async function refresh(){if(napping)return;try{const r=await fetch('/api/status'
     if(now!==owner)lastTasks='';owner=now;
     if(calls!==!!s.calls){calls=!!s.calls;lastTasks=''} $('cell').hidden=!s.phone&&!askNumber;$('cell').disabled=!!s.on_phone;$('cell').textContent=T(s.on_phone?'Calling your phone… If it’s over, press Talk':'Call my cell phone'); callBox(other&&!call?null:s.call);      // only the page that speaks rings
     $('language').hidden=!s.language;if(s.language&&document.activeElement!==$('language'))$('language').value=s.language;
-    $('yes').textContent=s.yes_no_words?.[0]||T('Yes');$('no').textContent=s.yes_no_words?.[1]||T('No');$('answers').hidden=!s.yes_no;drawYear(s.year);drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));
+    $('yes').textContent=s.yes_no_words?.[0]||T('Yes');$('no').textContent=s.yes_no_words?.[1]||T('No');$('answers').hidden=!s.yes_no;drawYear(s.year);drawDay(s.day,s.activity);drawWork(s.sarvam);draw(s.tasks.filter(t=>t.kind!=='todo'));drawTries(s);
     $('session').hidden=!s.session;if(s.session){$('left').textContent=Math.floor(s.session.left/60)+':'+String(s.session.left%60).padStart(2,'0');$('step').textContent=(s.session.paused?T('Paused while you are away.')+' ':'')+s.session.step}
     drawMic(s.mic||null);
     const v=s.viva;$('viva').hidden=!v;$('docButtons').hidden=!!v;       // other buttons would be taken as an answer

@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from html import escape
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -213,6 +214,13 @@ def create_site(site, start=True):
     def elsewhere(_):
         return Response("Baxi is busy in another window. Try again in a moment.", status=503)
 
+    @app.errorhandler(404)
+    def lost(_):
+        """A wrong address in the browser gets a page with a way back. Everything else gets one line."""
+        if request.method != "GET" or request.path.startswith(("/api/", "/ui/", "/my/")) or "text/html" not in request.headers.get("Accept", ""):
+            return Response("There is nothing here.", status=404)
+        return Response((UI / "lost.html").read_text("utf-8"), status=404, mimetype="text/html")
+
     @app.errorhandler(500)
     def broken(_):
         return Response("Something went wrong at Baxi's end. Try again in a moment.", status=500)
@@ -225,6 +233,8 @@ def create_site(site, start=True):
         if page in ("start", "chats") and not me:
             return redirect("/")
         answer = send_from_directory(UI, PAGES[page])
+        if not page:                                       # X and WhatsApp show the picture only from a full address
+            answer = Response((UI / PAGES[page]).read_text("utf-8").replace('content="/', f'content="{"https" if secure() else "http"}://{escape(request.host)}/'), mimetype="text/html")
         answer.headers["Cache-Control"] = "no-cache"
         return answer
 
@@ -241,7 +251,7 @@ def create_site(site, start=True):
             return redirect("/start")
         html = (LAPTOP / "index.html").read_text("utf-8")
         extra = (UI / "menu.html").read_text("utf-8").replace("{{settings}}", json.dumps({"guest": guest}))
-        return Response(html.replace("<!--note-->", extra).replace("</head>", '<link rel="stylesheet" href="/ui/menu.css?v=2"><link rel="icon" href="/ui/icon.png"></head>'),
+        return Response(html.replace("<!--note-->", extra).replace("</head>", '<link rel="stylesheet" href="/ui/menu.css?v=3"><link rel="icon" href="/ui/icon.png"></head>'),
                         mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     @app.get("/ui/<path:name>")

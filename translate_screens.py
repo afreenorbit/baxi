@@ -84,7 +84,7 @@ def tidy(found):
 def page_words():
     page = (ROOT / "laptop/ui/index.html").read_text("utf-8")
     code = page[page.index("<script>"):]
-    tables = [a or b for name in ("DOING", "state", "IDLE") for body in re.findall(rf"\b{name}=(\{{.*?\}}|'[^']*')", code) for a, b in STRING.findall(body)]
+    tables = [a or b for name in ("DOING", "state", "IDLE", "TODAY") for body in re.findall(rf"\b{name}=(\{{.*?\}}|'[^']*')", code) for a, b in STRING.findall(body)]
     did = [d for _, d in SHOWN.values()] + ["called your cell phone", "called you about a task"]
     skip = {"done", "private", "practice", "code", "hearing", "open", "thinking", "send", "ear", "off"}      # names inside the program
     return [x for x in tidy(Fixed(page[:page.index("<script>")]).found + inside(code, "T") + inside(code, "fail") + inside(code, "status") + tables + did)

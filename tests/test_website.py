@@ -441,6 +441,43 @@ def test_the_first_page_has_everything_its_show_needs(web):
         assert f'id="{name}"' in page, name
 
 
+def test_a_shared_link_shows_a_picture(web):
+    c = web().test_client()
+    page = c.get("/", headers={"Host": "heybaxi.example"}).get_data(as_text=True)
+    picture = re.search(r'property="og:image" content="([^"]+)"', page)[1]
+    assert picture.startswith("https://heybaxi.example/ui/") and "summary_large_image" in page          # X and WhatsApp ignore a short address
+    assert c.get(picture.removeprefix("https://heybaxi.example")).status_code == 200
+    assert "<b>" not in c.get("/", headers={"Host": 'x"><b>'}).get_data(as_text=True).partition("</head>")[0]
+
+
+def test_a_wrong_address_shows_a_way_back(web):
+    c = web().test_client()
+    page = c.get("/gudie", headers={"Accept": "text/html"})
+    assert page.status_code == 404 and 'href="/"' in page.get_data(as_text=True)
+    for path in ("/ui/nothing.css", "/gudie"):
+        plain = c.get(path)
+        assert plain.status_code == 404 and "<" not in plain.get_data(as_text=True)
+
+
+def test_someone_new_gets_an_example_to_tap_in_every_language(web):
+    c = ready(web())
+    page, every = c.get("/baxi").get_data(as_text=True), c.get("/words.json").get_json()
+    today = re.search(r"const TODAY='([^']+)'", page)[1]
+    assert len(every) == 22
+    for lang, found in every.items():
+        assert re.search(r'[“"](.{10,})[”"]', found[today]), lang                                       # the example is what stands between the quotes
+
+
+@pytest.mark.parametrize("lang", ["en-IN", "hi-IN", "kn-IN"])
+def test_the_first_example_starts_a_task(web, lang):
+    app = web()
+    c = ready(app, language=lang)
+    example = json.loads("{" + re.search(r"const AVOIDED=\{(.+?)\};", c.get("/baxi").get_data(as_text=True))[1].replace("'", '"') + "}")[lang]
+    say(c, example)
+    rest(app)
+    assert any("DBMS" in t["title"] for t in c.get("/api/status").get_json()["tasks"])
+
+
 # ---------- emails ----------
 class Writer:
     """Stands in for the Sarvam agent that writes emails."""
