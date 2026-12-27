@@ -1,6 +1,6 @@
 # Baxi · Stop putting it off
 
-**[Try Baxi in your browser](https://heybaxi.vercel.app/) · [See the screenshots](docs/GALLERY.md) · [Set it up](#setup)**
+**[Try Baxi in your browser](https://heybaxi.vercel.app/) · [Watch the 90-second film](docs/videos/baxi_90s.mp4) · [See the screenshots](docs/GALLERY.md) · [Set it up](#setup)**
 
 Tell Baxi what you keep putting off. It can draft the email, open a study session with a first page, or turn a year's worth of unfinished plans into a short list. You can start on the website without a kit or an account.
 
@@ -12,6 +12,7 @@ Tell Baxi what you keep putting off. It can draft the email, open a study sessio
 | --- | --- |
 | The project | [Problem and solution](#problem-and-solution) · [New Year resolution](#new-year-resolution) · [Impact](#impact) |
 | Try Baxi | [Website](#use-it-now-on-the-website) · [Android app](#the-phone-app) · [Desk robot](#tap-it-or-just-say-it) · [What to say](#what-to-say) |
+| Videos | [90 seconds and 15 seconds](#videos) · [What runs each scene](#what-you-see-and-what-runs-it) · [Dubbed into 11 languages](#one-film-twelve-languages) |
 | Screen tours | [Website routes](docs/GALLERY.md#website-routes) · [Mobile website](docs/GALLERY.md#website-on-a-phone) · [Android screens](phone_app/README.md#screen-tour) |
 | Under the hood | [Sarvam AI and Cowork](#made-with-sarvam-ai) · [Supabase](#supabase) · [Architecture](#how-it-works) · [Privacy](#privacy-and-approvals) · [Languages](#languages) |
 | Setup | [Website and server](#website-and-server) · [Android preview and installation](#android-preview-and-installation) · [Laptop](#run-it-on-your-own-computer) · [Robot](#build-the-robot) · [Tests](#tests) |
@@ -150,21 +151,23 @@ Every screen changes to match the person Baxi recognises: their name, tasks, lan
 
 ## Made with Sarvam AI
 
-We used **Sarvam Cowork** for research and to build Baxi's [email agent](pi/baxi/mail_agent.py). At runtime, [Managed Agents](pi/baxi/agent.py) prepare work and Baxi checks the results before offering them to the person.
+We used **Sarvam Cowork** for research and to build Baxi's [email agent](pi/baxi/mail_agent.py), and **Content Studio** to dub our film. At runtime, [Managed Agents](pi/baxi/agent.py) prepare work and Baxi checks the results before offering them to the person.
 
-| Sarvam product | What it does in Baxi |
-| --- | --- |
-| **Saaras v4** | Hears you, in all 23 languages |
-| **Sarvam 105B** | Understands what you mean, and plans |
-| **Managed Agents** | Two agents. One starts the work: searches, writes, splits it into steps, picks free times. One writes the emails you avoid |
-| **Document AI** | Reads assignments, notices and forms |
-| **Bulbul v4** | Speaks, and always asks before anything is booked or sent |
-| **Voice Agents** | Calls you about a task you avoid, on the page or on your own phone |
-| **Dictate** | "Take a note": talk freely, and it keeps the tidy version, without the "um"s |
-| **Sarvam Prism** | Checks each sentence of an email against what you really said, before you hear it |
-| **Token Factory** (EmbeddingGemma 2) | Finds the right part of a long PDF when you ask about it |
-| **105B Conversations** | Friendly talk |
-| **Translate** | Carries twenty more languages both ways between you and Baxi, and put the words on every screen into them |
+| Sarvam product | What it does in Baxi | Where you meet it | Code |
+| --- | --- | --- | --- |
+| **Saaras v4** | Hears you, in all 23 languages | Press **Talk**, or speak to the robot | [`transcribe`](pi/baxi/sarvam_ai.py) |
+| **Sarvam 105B** | Understands what you mean, plans, and answers questions about your pages | The list it makes from one sentence, the plan for your day, a viva | [`choose`, `ask`, `write`](pi/baxi/sarvam_ai.py) · [brain](pi/baxi/brain.py) |
+| **105B Conversations** | Friendly talk | Chatting with Baxi | [`chat`](pi/baxi/sarvam_ai.py) |
+| **Managed Agents** | Two agents. One starts the work: searches, writes, splits it into steps, picks free times. One writes the emails you avoid | The first page, the small steps and the draft under **Your tasks** | [Task agent](pi/baxi/agent.py) · [email agent](pi/baxi/mail_agent.py) |
+| **Sarvam Prism** | Checks each sentence of an email against what you really said, before you hear it | Before every draft is read out | [`decide`](pi/baxi/sarvam_ai.py) |
+| **Bulbul v4** | Speaks, and always asks before anything is booked or sent | Every spoken reply | [`speak`](pi/baxi/sarvam_ai.py) |
+| **Document AI** | Reads assignments, notices and forms | **Show Baxi a page** | [`read_document`](pi/baxi/sarvam_ai.py) |
+| **Token Factory** (EmbeddingGemma 2) | Finds the right part of a long PDF when you ask about it | Questions about a long document | [`vectors`](pi/baxi/sarvam_ai.py) |
+| **Dictate** | Keeps the tidy version of what you say, without the "um"s | "Take a note" | [`dictate`](pi/baxi/sarvam_ai.py) |
+| **Voice Agents** | Calls you about a task you avoid, on the page or on your own phone | "Call my phone in 5 minutes" | [Voice agent](pi/baxi/voice_agent.py) · [guide](docs/VOICE_AGENT.md) |
+| **Translate** | Carries twenty more languages both ways between you and Baxi, and put the words on every screen into them | "Speak in Tamil" | [Interpreter](pi/baxi/interpreter.py) |
+| **Cowork** | Helped us research, and build the email agent | While building Baxi | [Email agent](pi/baxi/mail_agent.py) |
+| **Content Studio** | Dubbed our short film into 11 Indian languages, in Baxi's own voice | [The dubbed films](#one-film-twelve-languages) | Used in the browser for our films. Baxi's code does not call it |
 
 The **Sarvam at work** panel shows activity during a request. More in [docs/SARVAM.md](docs/SARVAM.md).
 
@@ -422,6 +425,51 @@ The screen and the Raspberry Pi work today. The 3D-printed body is still printin
 | `face_training/` | Training notebook. Supply your own photos locally. |
 | `body/` | The robot's 3D-printed shell |
 | `docs/`, `tests/` | Guides and automatic tests |
+
+## Videos
+
+| The whole of Baxi, 90 seconds | The short one, 15 seconds |
+| --- | --- |
+| [![Baxi and its web address, from the 90-second film](docs/pictures/poster_90s.jpg)](docs/videos/baxi_90s.mp4) | [![Baxi saying hi, from the 15-second film](docs/pictures/poster_15s.jpg)](docs/videos/baxi_15s.mp4) |
+| [Watch it](docs/videos/baxi_90s.mp4) | [Watch it](docs/videos/baxi_15s.mp4) |
+
+### What you see, and what runs it
+
+![Nine moments from the film: talking, the email, the check, sending it, notes, timers and calls, the Android app, 23 languages and the dubs](docs/pictures/film_scenes.jpg)
+
+| Time | What happens | What runs it |
+| --- | --- | --- |
+| 0:06 | The website opens. No robot needed | [Website](website/README.md) |
+| 0:12 | "I keep avoiding an email to my professor..." | Saaras v4 |
+| 0:18 | One sentence becomes a **Don't carry it into 2027** list | Sarvam 105B |
+| 0:22 | The email is already written | Managed Agents |
+| 0:26 | It is checked against the person's own words | Sarvam Prism |
+| 0:30 | The email is sent from Gmail, and it arrives | The person's own email app. Baxi never sends it on the website |
+| 0:37 | A first page and small steps for a bigger task, then a question before booking | Managed Agents |
+| 0:45 | Baxi reads the notes, asks viva questions and corrects a wrong answer | Document AI, Sarvam 105B |
+| 0:54 | A tidy note, a timer and a phone call | Dictate, Voice Agents |
+| 1:00 | The robot's chats on a phone | [Android app](phone_app/README.md), Supabase |
+| 1:05 | The real screen on a desk | Raspberry Pi 5 |
+| 1:10 | 23 languages | Saaras v4, Bulbul v4, Translate |
+| 1:15 | The short film, dubbed | Content Studio |
+| 1:21 | Every Sarvam product and its job, with Token Factory and Cowork | |
+
+Bulbul v4 speaks all of Baxi's lines.
+
+### One film, twelve languages
+
+We made the 15-second film in English and dubbed it into 11 Indian languages with **Sarvam Content Studio**, keeping Baxi's voice.
+
+[English](docs/videos/baxi_15s.mp4) · [हिंदी Hindi](docs/videos/dubbed/hindi.mp4) · [தமிழ் Tamil](docs/videos/dubbed/tamil.mp4) · [తెలుగు Telugu](docs/videos/dubbed/telugu.mp4) · [ಕನ್ನಡ Kannada](docs/videos/dubbed/kannada.mp4) · [മലയാളം Malayalam](docs/videos/dubbed/malayalam.mp4) · [मराठी Marathi](docs/videos/dubbed/marathi.mp4) · [বাংলা Bengali](docs/videos/dubbed/bengali.mp4) · [ગુજરાતી Gujarati](docs/videos/dubbed/gujarati.mp4) · [ଓଡ଼ିଆ Odia](docs/videos/dubbed/odia.mp4) · [ਪੰਜਾਬੀ Punjabi](docs/videos/dubbed/punjabi.mp4) · [অসমীয়া Assamese](docs/videos/dubbed/assamese.mp4)
+
+Our first dubs told the viewer to ask before booking, when it is Baxi who asks. We made that line clearer in English, added a translation note and dubbed it again. We then checked the words of all 11 with Saaras. No fluent speaker has reviewed them yet.
+
+### What is real in the films
+
+- The website, its replies, the email, the viva and the note were recorded with real Sarvam. Waiting was cut out.
+- The email was really sent once, between two of our own accounts. For the recording we put Baxi's draft into Gmail ourselves. Addresses and inboxes are blurred.
+- The person's voice is Bulbul's too. The calendar was a demo calendar, and the app shows sample chats.
+- The Android app is with our testers. A public release is planned. The robot's 3D body is still printing.
 
 ## Read more
 
