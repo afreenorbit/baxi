@@ -13,7 +13,7 @@
 </style>
 </head>
 <body class="desk">
-<header class="top wide"><a class="logo" href="/"><img src="/ui/logo.svg" alt="Baxi"></a><span class="space"></span><a class="plain" href="https://github.com/afreenorbit/baxi">GitHub</a><a class="button" href="/baxi" id="open">Open Baxi</a></header>
+<header class="top wide"><a class="logo" href="/"><img src="/ui/logo.svg" alt="Baxi"></a><span class="space"></span><a class="plain" href="https://github.com/afreenorbit/baxi" target="_blank" rel="noopener">GitHub</a><a class="button" href="/baxi" id="open">Open Baxi</a></header>
 <main class="wide guide">
 <nav aria-label="On this page"><a href="#web">Use the website</a><a href="#say">What to say</a><a href="#computer">On your computer</a><a href="#robot">Build the robot</a><a href="#settings">All settings</a><a href="#app">Phone app</a><a href="#stuck">If you're stuck</a></nav>
 <div class="sheet on-paper">
@@ -51,38 +51,38 @@
 <p>All of these work in your own language. Speech is still weak in Santali, Manipuri and Bodo, so type there or use the buttons.</p></article>
 
 <article id="computer"><h2>Run it on your computer</h2>
-<p>You need <a href="https://www.python.org/downloads/">Python 3.11 or newer</a> and <a href="https://git-scm.com/downloads">Git</a>. These commands are for PowerShell on Windows.</p>
+<p>You need <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">Python 3.11 or newer</a> and <a href="https://git-scm.com/downloads" target="_blank" rel="noopener">Git</a>. These commands are for PowerShell on Windows.</p>
 <h3>1. Get the code</h3><pre><code>git clone https://github.com/afreenorbit/baxi
 cd baxi
 python -m venv .venv
 .\.venv\Scripts\pip install -r pi\requirements.txt -r laptop\requirements.txt</code></pre>
 <h3>2. Try it for free</h3><pre><code>.\.venv\Scripts\python run_on_laptop.py</code></pre><p>This is practice mode: simple English rules, no key, no cost.</p>
-<h3>3. Use real Sarvam</h3><p>Make a key at <a href="https://dashboard.sarvam.ai">dashboard.sarvam.ai</a>. Copy the settings file, and put your key after <code>SARVAM_API_KEY=</code>.</p>
+<h3>3. Use real Sarvam</h3><p>Make a key at <a href="https://dashboard.sarvam.ai" target="_blank" rel="noopener">dashboard.sarvam.ai</a>. Copy the settings file, and put your key after <code>SARVAM_API_KEY=</code>.</p>
 <pre><code>copy .env.example .env
 notepad .env
 .\.venv\Scripts\python run_on_laptop.py --real</code></pre><p>It stops at about ₹5. Add <code>--rupees 20</code> to allow more, <code>--language ta-IN</code> to start in Tamil, <code>--face</code> to use your webcam and <code>--calendar</code> for your Google Calendar.</p>
 <h3>4. Run this website yourself</h3><pre><code>.\.venv\Scripts\pip install -r requirements-demo.txt
-.\.venv\Scripts\python website\server.py</code></pre><p>It opens at <code>http://localhost:7870</code>. How to put your own copy on Vercel is in <a href="https://github.com/afreenorbit/baxi/blob/main/website/README.md">website/README.md</a>.</p></article>
+.\.venv\Scripts\python website\server.py</code></pre><p>It opens at <code>http://localhost:7870</code>. How to put your own copy on Vercel is in <a href="https://github.com/afreenorbit/baxi/blob/main/website/README.md" target="_blank" rel="noopener">website/README.md</a>.</p></article>
 
 <article id="robot"><h2>Build the robot</h2>
 <div class="pics"><img class="shot" src="/ui/pictures/on_the_desk.jpg" alt="Presence sensor, LCD touchscreen and Raspberry Pi 5 on a desk" loading="lazy"><img class="shot" src="/ui/pictures/body.jpg" alt="Baxi's body as a 3D model" loading="lazy"></div>
 <p>You need a Raspberry Pi 5, a 2.8 inch LCD touchscreen, an LD2410 presence sensor and a laptop with a webcam. The 3D-printed body is optional, and ours is still printing.</p>
-<ol><li>Wire the screen: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/WIRING_LCD.md">WIRING_LCD.md</a></li>
-<li>Copy Baxi to the Pi and run two commands: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/SETUP_PI.md">SETUP_PI.md</a><pre><code>bash ~/baxi2/setup_pi.sh
+<ol><li>Wire the screen: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/WIRING_LCD.md" target="_blank" rel="noopener">WIRING_LCD.md</a></li>
+<li>Copy Baxi to the Pi and run two commands: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/SETUP_PI.md" target="_blank" rel="noopener">SETUP_PI.md</a><pre><code>bash ~/baxi2/setup_pi.sh
 bash ~/baxi2/start_pi.sh</code></pre></li>
-<li>Connect the laptop, which sees faces and lends its microphone: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/SETUP_LAPTOP.md">SETUP_LAPTOP.md</a></li>
-<li>Teach it your face: <a href="https://github.com/afreenorbit/baxi/tree/main/face_training">face_training</a></li></ol></article>
+<li>Connect the laptop, which sees faces and lends its microphone: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/SETUP_LAPTOP.md" target="_blank" rel="noopener">SETUP_LAPTOP.md</a></li>
+<li>Teach it your face: <a href="https://github.com/afreenorbit/baxi/tree/main/face_training" target="_blank" rel="noopener">face_training</a></li></ol></article>
 
 <article id="settings"><h2>All settings</h2><p>They live in <code>.env</code> on your computer. Only the first one is needed. Never share this file.</p>
 <div class="scroll"><table><tbody>
 <tr><th><code>SARVAM_API_KEY</code></th><td>Everything Sarvam does, except calls</td></tr>
-<tr><th><code>SARVAM_VOICE_KEY</code>, <code>_ORG</code>, <code>_WORKSPACE</code>, <code>_AGENT</code>, <code>_VERSION</code></th><td>Calls. How to make the agent: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/VOICE_AGENT.md">VOICE_AGENT.md</a></td></tr>
+<tr><th><code>SARVAM_VOICE_KEY</code>, <code>_ORG</code>, <code>_WORKSPACE</code>, <code>_AGENT</code>, <code>_VERSION</code></th><td>Calls. How to make the agent: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/VOICE_AGENT.md" target="_blank" rel="noopener">VOICE_AGENT.md</a></td></tr>
 <tr><th><code>SARVAM_PHONE_CONNECTION</code>, <code>SARVAM_PHONE_NUMBER</code></th><td>The rented number that rings your real phone</td></tr>
 <tr><th><code>BAXI_PHONE_YOURNAME</code></th><td>Your own mobile, like +919876543210</td></tr>
-<tr><th>Google Calendar</th><td>A sign-in file for each person: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/GOOGLE_CALENDAR.md">GOOGLE_CALENDAR.md</a></td></tr>
+<tr><th>Google Calendar</th><td>A sign-in file for each person: <a href="https://github.com/afreenorbit/baxi/blob/main/docs/GOOGLE_CALENDAR.md" target="_blank" rel="noopener">GOOGLE_CALENDAR.md</a></td></tr>
 </tbody></table></div></article>
 
-<article id="app"><h2>Phone app</h2><p>The Android app shows what you said to the robot at your desk, and has the same look as this website. For now it has three accounts, for the three of us. To set up your own: <a href="https://github.com/afreenorbit/baxi/tree/main/phone_app">phone_app</a>. On your phone, this website works in the browser too.</p></article>
+<article id="app"><h2>Phone app</h2><p>The Android app shows what you said to the robot at your desk, and has the same look as this website. For now it has three accounts, for the three of us. To set up your own: <a href="https://github.com/afreenorbit/baxi/tree/main/phone_app" target="_blank" rel="noopener">phone_app</a>. On your phone, this website works in the browser too.</p></article>
 
 <article id="stuck"><h2>If you're stuck</h2>
 <div class="scroll"><table><tbody>
@@ -92,9 +92,9 @@ bash ~/baxi2/start_pi.sh</code></pre></li>
 <tr><th>My phone doesn't ring</th><td>You've had two calls today, or the number isn't an Indian mobile. "Stop calling me", said in a call, blocks that number for good</td></tr>
 <tr><th>Baxi says today's limit is reached</th><td>Each person gets a fixed amount of Sarvam a day. It starts again at midnight</td></tr>
 </tbody></table></div>
-<p>Something else? <a href="https://github.com/afreenorbit/baxi/issues">Tell us on GitHub</a>.</p></article>
+<p>Something else? <a href="https://github.com/afreenorbit/baxi/issues" target="_blank" rel="noopener">Tell us on GitHub</a>.</p></article>
 </div></main>
-<footer class="wide"><div class="row" style="justify-content:center"><a href="/">Home</a><a href="https://github.com/afreenorbit/baxi">Code on GitHub</a><a href="/privacy">Privacy</a></div></footer>
+<footer class="wide"><div class="row" style="justify-content:center"><a href="/">Home</a><a href="https://github.com/afreenorbit/baxi" target="_blank" rel="noopener">Code on GitHub</a><a href="/privacy">Privacy</a></div></footer>
 <script src="/ui/site.js"></script>
 <script>
 for(const p of document.querySelectorAll('pre')){const text=p.innerText,b=make('button','Copy','copy');b.onclick=async()=>{await navigator.clipboard.writeText(text);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)};p.append(b)}
