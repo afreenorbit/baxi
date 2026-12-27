@@ -5,51 +5,76 @@
 <title>Baxi: every app reminds you, Baxi has already started</title>
 <meta name="description" content="A little robot for people who keep putting things off. Talk to it in any of 23 languages, right here in your browser. Made with Sarvam AI.">
 <meta property="og:title" content="Baxi has already started"><meta property="og:description" content="A little robot for people who keep putting things off, in 23 languages. Try it in your browser."><meta property="og:image" content="/ui/pictures/on_the_desk.jpg">
-<link rel="icon" href="/ui/icon.png"><link rel="stylesheet" href="/ui/site.css?v=2">
-<style>
- .hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:48px;align-items:center;padding-top:22px;padding-bottom:70px}
- .hero h1{margin-bottom:20px}.hero p{font-size:20px;max-width:33em}.hero .row{margin:26px 0 14px}.hero .robot{max-width:370px}.hero .button,.hero button{font-size:18px;min-height:56px}
- .chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:18px auto 0;max-width:470px}.chips button{min-height:40px;padding:4px 12px;font-size:15.5px;border-width:2.5px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
- .hint{text-align:center;font-size:15px;font-weight:600;margin:16px 0 0}
- .paper{background:var(--paper);border-top:5px solid var(--ink);border-bottom:5px solid var(--ink);padding-top:64px;padding-bottom:68px}
- .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;margin-top:34px;padding:0;list-style:none}.steps h3{margin:14px 0 6px}.steps p{font-size:16px;margin:0}
- .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:44px;align-items:center}
- .band{padding-top:66px;padding-bottom:66px}
- table{border-collapse:collapse;width:100%;font-size:16.5px}th,td{text-align:left;padding:12px 14px 12px 0;border-bottom:2px solid var(--faint);vertical-align:top}thead th{border-bottom:3px solid var(--ink);font-weight:800}tbody th{font-weight:700}tr:last-child>*{border-bottom:0}
- .sarvam{columns:2;column-gap:44px;margin:26px 0 0;padding:0;list-style:none}.sarvam li{break-inside:avoid;padding:10px 0;border-top:2px solid var(--faint)}.sarvam b{font-weight:800}
- .last{text-align:center;padding-top:70px;padding-bottom:20px}.last .row{justify-content:center;margin-top:24px}
- .scroll{overflow-x:auto}
- @media(max-width:920px){.hero{grid-template-columns:minmax(0,1fr);gap:30px;padding-bottom:50px}.hero .robot{max-width:330px}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr);gap:28px}}
- @media(max-width:560px){.sarvam{columns:1}.steps{gap:22px 16px}.hero .button,.hero button{width:100%}.hero p{font-size:18px}.paper,.band{padding-top:46px;padding-bottom:48px}}
-</style>
+<link rel="icon" href="/ui/icon.png"><link rel="stylesheet" href="/ui/site.css?v=2"><link rel="stylesheet" href="/ui/home.css?v=1">
 </head>
 <body class="desk">
 <header class="top wide"><a class="logo" href="/"><img src="/ui/logo.svg" alt="Baxi"></a><span class="space"></span>
   <a class="plain" href="#how">How it works</a><a class="plain" href="#sarvam">Made with Sarvam</a><a class="plain" href="/guide">Guide</a><a class="button enter" href="/sign-in">Sign in</a></header>
 <main>
 <section class="hero wide">
-  <div>
-    <h1>Every app reminds you. Baxi has <span class="marker">already started</span>.</h1>
+  <h1>Every app reminds you. Baxi has <span class="marker">already started</span>.</h1>
+  <div class="show" id="show">
+    <svg viewBox="0 0 820 684" role="group" aria-label="Baxi writing the first page of a task someone put off, then asking before it adds a time to the calendar" stroke="#17120c" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="#fffdf7">
+      <ellipse cx="438" cy="650" rx="250" ry="25" fill="#d6872a" stroke="none"/><ellipse cx="88" cy="668" rx="84" ry="11" fill="#d6872a" stroke="none"/><ellipse cx="740" cy="668" rx="84" ry="11" fill="#d6872a" stroke="none"/>
+      <g id="started"><g class="sheet-in" visibility="hidden"><path d="M684 612l-6 -70 104 -6 4 76z"/><path d="M696 562l62-3m-61 17l50-2" fill="none" stroke-width="5"/></g><g class="sheet-in" visibility="hidden"><path d="M693 612l0 -70 104 -2 4 76z"/><path d="M705 560l62-3m-61 17l50-2" fill="none" stroke-width="5"/></g><g class="sheet-in" visibility="hidden"><path d="M702 612l6 -70 104 2 4 76z"/><path d="M714 558l62-3m-61 17l50-2" fill="none" stroke-width="5"/></g></g>
+      <g id="hop"><g transform="translate(135 10)">
+        <path d="M172 440C92 462 52 530 45 588c-4 34 28 50 75 56 100 12 230 11 320-2 56-9 80-24 76-62-8-60-46-124-124-142z"/>
+        <path d="M176 446c-62 26-100 86-98 146 1 26 12 40 32 50" fill="none" stroke-width="5"/><path d="M64 548l34 22M58 566l54 34M58 586l70 44M80 616l22 16M118 602l46 32M156 612l34 24M196 622l24 15M232 628l14 9" stroke="#d9cfc6" stroke-width="4"/><g fill="none" stroke-width="13"><path d="M352 500h.1m20 0h.1m20 0h.1m20 0h.1M332 520h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1M332 540h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1M332 560h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1M332 580h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1m20 0h.1M352 600h.1m20 0h.1m20 0h.1m20 0h.1"/></g>
+        <g id="head">
+          <path d="M206 370h142v50H206z" fill="#17120c"/>
+          <g id="cap"><path d="M197 46l4-34q42-11 87-3l7 34z" fill="#ff6256"/></g><path d="M178 48l124-9 2 12-126 9z"/>
+          <path d="M30 220C30 110 90 62 190 52c90-8 180-12 240 4 80 22 112 84 110 169-2 85-50 143-140 159-90 14-200 12-260-4C60 356 30 300 30 220z"/>
+          <path d="M150 58C84 92 64 160 67 230c3 80 40 130 98 154" fill="none" stroke-width="5"/><path d="M50 262l30 20M48 282l54 34M56 306l70 46M78 338l50 32M140 354l36 26M186 362l32 22M228 366l28 19M272 366l24 17M316 366l20 13M356 364l14 9" stroke="#d9cfc6" stroke-width="4"/>
+          <circle cx="104" cy="152" r="7" stroke-width="5"/><circle cx="106" cy="292" r="7" stroke-width="5"/>
+          <ellipse cx="350" cy="70" rx="9" ry="10" fill="#17120c"/><circle cx="354" cy="66" r="3.4" stroke="none"/>
+          <g transform="rotate(-2 299 228)"><path d="M135 105l327-2 2 248-331 2z" fill="#000" stroke-width="12"/>
+            <svg class="screen" x="141" y="110" width="316" height="236" viewBox="0 0 316 236" stroke="none">
+              <g id="face"><g id="eyes" fill="#ffa840"><g id="open" stroke="#ffa840" stroke-opacity=".22" stroke-width="11"><rect x="84" y="54" width="42" height="50" rx="16"/><rect x="190" y="54" width="42" height="50" rx="16"/></g>
+                <g id="happy" visibility="hidden" fill="none" stroke="#ffa840" stroke-width="13" stroke-linecap="round"><path d="M78 92q26-36 52 0M186 92q26-36 52 0"/></g></g>
+                <text id="says" x="158" y="184" font-size="23" style="fill:#a8a8a8">writing page one...</text></g>
+              <g id="ask" visibility="hidden"><text x="158" y="48" font-size="30">Add to calendar?</text><text id="when" x="158" y="92" font-size="27" style="fill:#ffa840">Friday at 5 PM</text>
+                <g class="press" id="yes" role="button" tabindex="0" aria-label="Yes, add it"><rect class="edge" x="13" y="144" width="139" height="76" rx="17" fill="#2aa858"/><text x="82" y="196" font-size="38">YES</text><path d="M0 112h158v124H0z" fill="transparent"/></g>
+                <g class="press" id="no" role="button" tabindex="0" aria-label="No, don't add it"><rect class="edge" x="164" y="144" width="139" height="76" rx="17" fill="#c93d35"/><text x="233" y="196" font-size="38">NO</text><path d="M158 112h158v124H158z" fill="transparent"/></g></g>
+              <g id="told" visibility="hidden"><text id="told1" x="158" y="172" font-size="30"></text><text id="told2" x="158" y="208" font-size="22" style="fill:#a8a8a8"></text></g>
+              <image id="hello" width="316" height="237" preserveAspectRatio="xMidYMid slice" visibility="hidden"/>
+            </svg></g>
+        </g>
+        <path d="M168 406q112 22 226-3l1 36q-112 26-227 4z" fill="#f6d776"/>
+      </g>
+      <g id="task" transform="translate(412 562)"><path d="M-118-96l234-3 4 192-236 5z" stroke-width="6"/><text id="title" x="-100" y="-58" font-size="21">DBMS assignment</text>
+        <g id="arts" fill="none" stroke-width="4.5"><path d="M44-40h54v58H44zM44-20h54M44-1h54M71-40v58"/><g visibility="hidden"><path d="M46-44h50v62H46z"/><circle cx="71" cy="-22" r="9"/><path d="M54 16c0-30 34-30 34 0"/></g><path visibility="hidden" d="M48-32c4-14 16-10 23-6 8-5 20-7 23 6 3 14-6 20-8 32-2 14-9 18-12 4-2-8-5-8-7 0-3 14-10 10-11-4-2-12-11-18-8-32z"/></g>
+        <g fill="none" stroke-width="5" id="ink"><path class="ink" pathLength="1" d="M-98 -34q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0"/><path class="ink" pathLength="1" d="M-98 -8q7.0 5 14.0 0q7.0 -6 14.0 0q7.0 5 14.0 0q7.0 -6 14.0 0q7.0 5 14.0 0q7.0 -6 14.0 0q7.0 5 14.0 0q7.0 -6 14.0 0"/><path class="ink" pathLength="1" d="M-98 18q6.7 5 13.3 0q6.7 -6 13.3 0q6.7 5 13.3 0q6.7 -6 13.3 0q6.7 5 13.3 0q6.7 -6 13.3 0q6.7 5 13.3 0q6.7 -6 13.3 0q6.7 5 13.3 0"/><path class="ink" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="M-98 44q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0q6.8 -6 13.6 0q6.8 5 13.6 0q6.8 -6 13.6 0"/><path class="ink" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="M-98 70q7.2 5 14.4 0q7.2 -6 14.4 0q7.2 5 14.4 0q7.2 -6 14.4 0q7.2 5 14.4 0q7.2 -6 14.4 0q7.2 5 14.4 0q7.2 -6 14.4 0q7.2 5 14.4 0q7.2 -6 14.4 0q7.2 5 14.4 0"/></g>
+        <g id="tick" visibility="hidden"><circle cx="70" cy="26" r="34" fill="#2aa858" stroke-width="6"/><path d="M54 27l12 12 22-25" fill="none" stroke="#fffdf7" stroke-width="9"/></g></g>
+      <g id="arms"><path class="arm" stroke-width="31" stroke-linecap="butt" fill="none"/><path class="arm" stroke="#fffdf7" stroke-width="17" stroke-linecap="butt" fill="none"/><g id="left"><circle r="20"/><path d="M4-6q9 3 13 10" fill="none" stroke-width="5"/></g>
+        <path class="arm" stroke-width="31" stroke-linecap="butt" fill="none"/><path class="arm" stroke="#fffdf7" stroke-width="17" stroke-linecap="butt" fill="none"/>
+        <g id="right"><g id="pencil"><path d="M16-32L30-22-14 28-32 36l4-18z" fill="#f6d776" stroke-width="5"/><path d="M-32 36l2-9 7 5z" fill="#17120c" stroke-width="3"/></g><path id="finger" visibility="hidden" d="M-14-9h-25q-9 0-9 8 0 9 9 9h25" stroke-width="6"/><circle r="20"/><path d="M-4-6q-9 3-13 10" fill="none" stroke-width="5"/></g></g>
+        <circle cx="222" cy="523" r="19" stroke-width="6"/><circle cx="617" cy="523" r="19" stroke-width="6"/>
+      </g>
+      <path d="M12 604l152-3-7 66-137 3z" fill="#ffdcb0"/><text x="88" y="645" font-size="25" text-anchor="middle">Later</text><path d="M664 604l152-3-7 66-137 3z" fill="#ffdcb0"/><text x="740" y="645" font-size="25" text-anchor="middle">Started</text>
+      <g id="you" visibility="hidden"><path d="M-6 12Q90-4 196 6q22 4 22 38-1 36-24 40-60 8-104 7L62 120l3-29Q-6 91-16 85-30 75-28 47-26 16-6 12z" fill="#ffdcb0" stroke-width="6"/><text id="you1" x="-9" y="42" font-size="19.5"></text><text id="you2" x="-9" y="70" font-size="19.5"></text></g>
+      <g id="bits" stroke-width="5" visibility="hidden"><path d="M-9-7l18 3-4 13-15-3z" fill="#ff6256"/><path d="M-8-8h16l2 15-17 1z" fill="#f6d776"/><path d="M0-10l10 17-20-1z" fill="#fffdf7"/><path d="M-9-5l17-4 2 13-16 3z" fill="#ff6256"/><path d="M-7-8l15 2-2 14-14-2z" fill="#f6d776"/><path d="M0-10l9 16-18 1z" fill="#fffdf7"/><path d="M-8-7h15l3 13-17 2z" fill="#f6d776"/><path d="M-8-6l16-2 1 14-15 2z" fill="#ff6256"/></g>
+    </svg>
+    <p class="under" id="under-show" hidden><span>Tap YES or NO on Baxi's screen. It's only a show here, so nothing gets booked.</span><button class="quiet" id="pause">Pause</button></p>
+  </div>
+  <div class="words">
     <p>Baxi is a little robot for people who keep putting things off. Tell it once. It does the first bit, asks before anything goes in your calendar, and stays with you until it's done.</p>
     <p>This is Baxi in software. Talk to it here, in any of 23 languages.</p>
     <div class="row"><a id="google" class="button main" href="/sign-in"><svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg><span>Sign in with Google</span></a><button id="guest">Look around first</button><a class="button enter main" href="/baxi" hidden>Open Baxi</a></div>
     <p class="small" id="under">Signing in saves your tasks and chats. Looking around needs nothing, and is deleted after a day.</p>
     <p class="problem" id="problem" role="alert" hidden></p>
   </div>
-  <div>
-    <div class="robot"><img src="/ui/robot.svg" alt=""><div class="lcd"><div class="eyes"><i></i><i></i></div><img id="hello" alt="Baxi's screen, saying hello" hidden></div></div>
-    <p class="hint" id="pick">Pick a language and see Baxi's screen change</p>
-    <div class="chips" id="chips"></div>
-  </div>
 </section>
+<section class="speak wide"><p id="pick">Pick a language and see Baxi's screen change</p><div class="chips" id="chips"></div></section>
 
 <section class="paper on-paper" id="how"><div class="wide">
   <h2>What happens when you say "I'll do it later"</h2>
+  <div class="track" aria-hidden="true"><div class="line"></div><div class="slip"><svg viewBox="0 0 84 74" stroke="#17120c" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" fill="#ffdcb0">
+    <path class="ball" visibility="hidden" d="M20 40l9-17 15-6 17 7 6 16-5 18-17 9-17-4zM29 23l12 17 20-16M41 40l-13 23M41 40l21 18"/><g class="flat"><path d="M7 7l69-3 2 62-70 4z"/><path class="wrote" pathLength="1" stroke-dasharray="1" fill="none" d="M18 23h44M18 37h34M18 51h20"/></g><g class="ok"><circle cx="66" cy="54" r="16" fill="#2aa858"/><path d="M58 54l6 6 10-11" fill="none" stroke="#fffdf7" stroke-width="5"/></g></svg></div></div>
   <ol class="steps">
-    <li><img class="shot" src="/ui/pictures/listening.png" alt="" loading="lazy"><h3>1. You dump it on Baxi</h3><p>"My DBMS assignment is due Friday and I keep avoiding it." Say it, type it, or show the page.</p></li>
-    <li><img class="shot" src="/ui/pictures/6_working.png" alt="Baxi's screen, working on it" loading="lazy"><h3>2. It starts without you</h3><p>A Sarvam agent looks things up, writes the first page, cuts the rest into small steps and picks free times.</p></li>
-    <li><img class="shot" src="/ui/pictures/13_book.png" alt="Baxi's screen, asking to add two events" loading="lazy"><h3>3. It asks first</h3><p>Nothing goes into your Google Calendar without your clear yes.</p></li>
-    <li><img class="shot" src="/ui/pictures/3_why.png" alt="Baxi's screen, asking what's stopping you" loading="lazy"><h3>4. It won't let it slide</h3><p>Put it off twice and Baxi asks why. "Tired" gets you three easy minutes instead of a lecture.</p></li>
+    <li><img class="shot" src="/ui/pictures/listening.png" alt="" width="320" height="240" loading="lazy"><h3>1. You dump it on Baxi</h3><p>"My DBMS assignment is due Friday and I keep avoiding it." Say it, type it, or show the page.</p></li>
+    <li><img class="shot" src="/ui/pictures/6_working.png" alt="Baxi's screen, working on it" width="320" height="240" loading="lazy"><h3>2. It starts without you</h3><p>A Sarvam agent looks things up, writes the first page, cuts the rest into small steps and picks free times.</p></li>
+    <li><img class="shot" src="/ui/pictures/13_book.png" alt="Baxi's screen, asking to add two events" width="320" height="240" loading="lazy"><h3>3. It asks first</h3><p>Nothing goes into your Google Calendar without your clear yes.</p></li>
+    <li><img class="shot" src="/ui/pictures/3_why.png" alt="Baxi's screen, asking what's stopping you" width="320" height="240" loading="lazy"><h3>4. It won't let it slide</h3><p>Put it off twice and Baxi asks why. "Tired" gets you three easy minutes instead of a lecture.</p></li>
   </ol>
 </div></section>
 
@@ -57,12 +82,14 @@
   <div><h2>2026. Don't carry it into 2027</h2>
     <p style="margin-top:16px">Baxi asks, "What did you keep putting off in 2026?" Say it all at once: the email, the passport, the dentist.</p>
     <p>It picks the easiest one and starts it straight away. When that's done, it goes on with the next, until nothing on your list is left for 2027.</p></div>
-  <img class="shot" src="/ui/pictures/16_year.png" alt="Baxi's screen: Not into 2027, with one of three things ticked off" loading="lazy">
+  <div class="pad" role="img" aria-label="On the 2026 calendar page the email, the passport and the dentist are crossed out. The 2027 page behind it is empty.">
+    <div class="page next"><b>2027</b><p>Nothing carried over.</p></div>
+    <div class="page now"><b>2026</b><ul><li><span>Email the professor</span></li><li><span>Renew the passport</span></li><li><span>See the dentist</span></li></ul></div></div>
 </section>
 
 <section class="band"><div class="wide two">
   <div><h2>Here, and on a desk</h2><p style="margin-top:16px">Ours is a real robot with a touchscreen, a Raspberry Pi and a sensor that knows when you sit down. The website runs the same program, so you can try it without building one.</p>
-    <video class="shot" src="/ui/pictures/touchscreen.mp4" autoplay muted loop playsinline aria-label="A finger taps yes, then tired, on Baxi's touchscreen"></video></div>
+    <video class="shot" width="560" height="316" src="/ui/pictures/touchscreen.mp4" autoplay muted loop playsinline aria-label="A finger taps yes, then tired, on Baxi's touchscreen"></video></div>
   <div class="sheet scroll"><table><thead><tr><th></th><th>This website</th><th>The robot</th></tr></thead><tbody>
     <tr><th>Knows you by</th><td>Your Google account and the name you choose</td><td>Face recognition. Our robot currently recognises only Afreen, Abhishek and Akshay.</td></tr>
     <tr><th>Listens with</th><td>Your browser's microphone</td><td>The desk's microphone</td></tr>
@@ -91,16 +118,14 @@
 </div></section>
 
 <section class="last wide"><h2>What have you been putting off?</h2>
-  <div class="row"><a class="button main enter" href="/sign-in"><svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg><span>Sign in with Google</span></a><a class="button" href="/guide">Build your own</a></div></section>
+  <div class="row"><a class="button main enter" href="/sign-in"><svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg><span>Sign in with Google</span></a><a class="button" href="/guide">Build your own</a></div>
+  <div class="peek" aria-hidden="true"><div class="robot"><img src="/ui/robot.svg" alt=""><div class="lcd"><div class="eyes"><i></i><i></i></div></div></div></div></section>
 </main>
 <footer class="wide"><div class="row" style="justify-content:center"><a href="https://github.com/afreenorbit/baxi" target="_blank" rel="noopener">Code on GitHub</a><a href="/guide">Guide</a><a href="/privacy">Privacy</a></div></footer>
 <script src="/ui/languages.js"></script><script src="/ui/site.js"></script>
+<script src="/ui/gsap/gsap.min.js"></script><script src="/ui/gsap/ScrollTrigger.min.js"></script><script src="/ui/home.js?v=1"></script>
 <script>
-let shown='en-IN',picked='',guest=false,seen=0;               // shown: on the robot now. picked: what they really chose
-function hello(lang,touched){shown=lang;if(touched)picked=lang;const i=new Image();i.onload=()=>{if(shown!==lang)return;const h=$('hello');h.src=i.src;h.hidden=false;h.alt="Baxi's screen, saying hello in "+(IN_ENGLISH[lang]||'English')};i.src='/preview.png?name=friend&lang='+lang;
-  for(const b of $('chips').children)b.setAttribute('aria-pressed',b.dataset.lang===lang);if(touched){clearInterval(turning);$('pick').textContent='Baxi will speak '+(IN_ENGLISH[lang]||'English')+' with you'}}
-for(const [code,name] of Object.entries(LANGUAGES)){const b=make('button',name);b.dataset.lang=code;b.lang=code;b.title=IN_ENGLISH[code]||'English';b.onclick=()=>hello(code,true);$('chips').append(b)}
-const some=['hi-IN','ta-IN','bn-IN','ur-IN','kn-IN','en-IN'],turning=setInterval(()=>{if(!document.hidden)hello(some[seen++%some.length])},2600);
+let guest=false;               // picked, the language they chose, is in home.js
 const trouble=m=>{$('problem').textContent=m;$('problem').hidden=!m};
 $('guest').onclick=async()=>{$('guest').disabled=true;if(guest&&picked)await ask('/me',{method:'POST',body:{language:picked}});const r=await ask('/guest',{method:'POST',body:{language:picked||'en-IN'}});if(r.ok)location.href=r.data.go;else{trouble(r.why);$('guest').disabled=false}};
 ({signin:()=>trouble("Google didn't let you in. Try again, or look around first."),google:()=>trouble("Google sign-in isn't switched on yet. You can look around without it.")})[new URLSearchParams(location.search).get('problem')]?.();

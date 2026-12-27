@@ -57,6 +57,7 @@ once. After changing `INSTRUCTIONS` or `FUNCTIONS`, run a few real tasks in all 
 | `website/server.py`, `one_baxi.py` | The website: pages, Google sign-in, and a Baxi for each person that sleeps when nobody looks. See website/README.md |
 | `website/cloud.py`, `setup.sql` | What the website keeps in Supabase, encrypted. A change to a `web_` function has to be run in the SQL Editor too |
 | `website/ui/` | The website's own pages. Baxi's page is `laptop/ui/index.html`, with `window.BAXI_SITE` set |
+| `website/ui/home.js`, `home.css`, `gsap/` | The first page's show: Baxi takes a task out of "Later", starts it and asks. Its YES and NO are only a show, and no answer adds nothing. GSAP is our own copy; without it, or with less motion, the page stays still and readable |
 | `public_demo.py` | A smaller demo without accounts, for one always-on server. See docs/PUBLIC_DEMO.md |
 | `pi/baxi/dates.py` | Days and times in three languages, by fixed rules. They win over the AI |
 | `pi/baxi/brain.py` | AI prompts, and checks on what comes back |

@@ -1,6 +1,7 @@
 """The website: everyone gets a Baxi of their own that survives being put to sleep, and nobody can see, call or spend more than they should."""
 import base64
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -426,6 +427,18 @@ def test_every_page_opens(web):
     page = c.get("/baxi").get_data(as_text=True)
     assert "window.BAXI_SITE={" in page and "/ui/menu.css" in page
     assert c.get("/start").headers["X-Frame-Options"] == "DENY"
+
+
+def test_the_first_page_has_everything_its_show_needs(web):
+    c = web().test_client()
+    page = c.get("/").get_data(as_text=True)
+    files = re.findall(r'(?:src|href)="(/ui/[^"]+)"', page)
+    assert {"/ui/gsap/gsap.min.js", "/ui/gsap/ScrollTrigger.min.js", "/ui/home.js?v=1"} <= set(files)           # our own copy, so no other website sees who visits
+    for name in files:
+        assert c.get(name).status_code == 200, name
+    script = c.get("/ui/home.js").get_data(as_text=True)
+    for name in set(re.findall(r"\$\('([a-z0-9-]+)'\)", script)) | {"yes", "no", "left", "right", "face", "ask", "told", "hello"}:
+        assert f'id="{name}"' in page, name
 
 
 # ---------- emails ----------

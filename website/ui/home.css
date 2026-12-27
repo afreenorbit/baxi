@@ -1,0 +1,36 @@
+/* The first page only. The look itself is in site.css */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);grid-template-rows:1fr auto auto 1fr;column-gap:26px;padding-top:4px;padding-bottom:26px}
+.hero h1{grid-area:2/1;margin-bottom:18px;font-size:clamp(34px,4.1vw,50px)}.hero .words{grid-area:3/1}.hero .show{grid-area:1/2/5/3;align-self:center;margin-right:-34px}
+.hero .words p{font-size:19px;max-width:33em}.hero .row{margin:22px 0 14px}.hero .button,.hero .row button{font-size:18px;min-height:56px}
+.marker{background-size:100% 100%;background-repeat:no-repeat}
+/* the show: Baxi, two trays and the thing you put off */
+.show svg{display:block;width:100%;height:auto;overflow:visible}
+.show text{font-family:"Shantell Sans","Nirmala UI",system-ui,sans-serif;font-weight:700;fill:var(--ink);stroke:none}
+.show .screen text{font-family:"Segoe UI","Noto Sans",system-ui,sans-serif;fill:#f7f7f7;text-anchor:middle}
+.show .press{cursor:pointer;outline:none}.show .press:focus-visible .edge{stroke:#fff;stroke-width:7}
+.show .press:hover .edge{filter:brightness(1.14)}
+.under{display:flex;gap:18px;align-items:center;justify-content:center;font-size:15px;line-height:1.4;font-weight:600;margin:4px 34px 0 0}.under button{font-size:15px;flex:none}
+.speak{padding-bottom:56px}.speak p{text-align:center;font-size:17px;font-weight:700;margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:0 auto;max-width:1080px}.chips button{min-height:44px;padding:4px 13px;font-size:16px;border-width:2.5px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+/* what happens */
+.paper{background:var(--paper);border-top:5px solid var(--ink);border-bottom:5px solid var(--ink);padding-top:64px;padding-bottom:68px}
+.track{position:relative;height:96px;margin-top:14px}.track .line{position:absolute;left:0;right:0;bottom:6px;height:5px;border-radius:3px;background:var(--ink);transform-origin:0 50%}
+.track .slip{position:absolute;left:87.5%;bottom:9px;width:84px;margin-left:-42px}.track svg{display:block;width:100%;overflow:visible}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;margin-top:20px;padding:0;list-style:none}.steps h3{margin:14px 0 6px}.steps p{font-size:16px;margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:44px;align-items:center}
+.band{padding-top:66px;padding-bottom:66px}
+/* the calendar that loses its last page */
+.pad{position:relative;max-width:420px;width:100%;margin:0 auto;aspect-ratio:1/1.02}
+.page{position:absolute;inset:0;background:var(--paper);border:5px solid var(--ink);border-radius:var(--big);padding:0 30px}.page.next{transform:translate(9px,11px)}
+.page b{display:block;margin:0 -30px;padding:12px 30px 8px;font-size:52px;line-height:1.1;font-weight:800;background:var(--coral);border-bottom:5px solid var(--ink);border-radius:20px 26px 0 0}.page.next b{background:var(--yellow)}
+.page ul{list-style:none;margin:20px 0 0;padding:0;font-size:24px;font-weight:700}.page li{padding:10px 0}.page li span{padding:0 6px;margin-left:-6px;background:linear-gradient(var(--ink),var(--ink)) 0 56%/100% 5px no-repeat}
+.page p{font-size:24px;font-weight:700;margin-top:28px}
+table{border-collapse:collapse;width:100%;font-size:16.5px}th,td{text-align:left;padding:12px 14px 12px 0;border-bottom:2px solid var(--faint);vertical-align:top}thead th{border-bottom:3px solid var(--ink);font-weight:800}tbody th{font-weight:700}tr:last-child>*{border-bottom:0}
+.sarvam{columns:2;column-gap:44px;margin:26px 0 0;padding:0;list-style:none}.sarvam li{break-inside:avoid;padding:10px 0;border-top:2px solid var(--faint)}.sarvam b{font-weight:800}
+/* Baxi looks over the edge of the desk */
+.last{text-align:center;padding-top:70px}.last .row{justify-content:center;margin-top:24px}
+.peek{height:236px;margin-top:34px;overflow:hidden;border-bottom:5px solid var(--ink)}.peek .robot{max-width:350px}.peek .eyes i{background:#ffa840;box-shadow:0 0 18px #ffa84099}
+.scroll{overflow-x:auto}
+@media(max-width:920px){.hero{grid-template-columns:minmax(0,1fr);grid-template-rows:none;padding-bottom:36px}.hero h1,.hero .words,.hero .show{grid-area:auto}.hero .show{margin:0 0 22px;max-width:620px;width:100%;justify-self:center}.under{margin-right:0}
+ .track{display:none}.steps{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:30px}.two{grid-template-columns:minmax(0,1fr);gap:28px}}
+@media(max-width:560px){.sarvam{columns:1}.steps{gap:22px 16px}.hero .button,.hero .row button{width:100%}.hero .words p{font-size:18px}.under{font-size:14px;gap:12px}.paper,.band{padding-top:46px;padding-bottom:48px}.page ul,.page p{font-size:21px}.page b{font-size:44px}.peek{height:200px}.peek .robot{max-width:300px}}
