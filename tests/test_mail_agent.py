@@ -208,6 +208,44 @@ def test_a_change_before_it_is_read_out_changes_the_email(baxi, change):
     assert asked == [change] * 2 and baxi.a.mode == "reviewing" and len(baxi.store.open_tasks("Afreen")) == 1 and not baxi.mailer.sent
 
 
+def test_the_ai_gets_the_email_as_its_own_message_and_the_change_as_a_request(baxi):
+    """After SAID, which it is told to treat as information, it copied the email untouched."""
+    draft, got = {"subject": "Internship", "body": MailAI.body}, []
+    short = {"subject": "Internship", "body": "Dear Professor,\n\nCould we talk about the internship?\n\nThank you,\nAfreen"}
+    baxi.ai.ask = lambda job, system, user, schema, draft=None: got.append((job, system, user, draft)) or short
+    sources = []
+    baxi.a.brain._unsaid = lambda body, source: sources.append(source) or set()
+    assert baxi.a.brain.revise(draft, "make it shorter", "hi-IN") == short
+    (job, system, user, earlier), = got
+    assert job == "revise" and earlier == draft and user.startswith("make it shorter") and "At most" in user
+    assert "SAID:" not in user and "Write in Hindi" not in system             # an English email stays in English
+    assert sources[0].startswith("make it shorter\n") and "BODY:" not in sources[0]
+
+
+def test_it_asks_once_more_and_then_says_that_nothing_changed(baxi):
+    ask(baxi)
+    hear(baxi)
+    before, tries = baxi.store.open_tasks("Afreen")[-1]["draft"], []
+    baxi.ai.ask = lambda job, system, user, schema, draft=None: tries.append(system) or dict(draft, body=draft["body"].replace("\n\n", "\n"))
+    said = baxi.say("make it shorter")
+    assert len(tries) == 2 and "left the email as it was" in tries[1]
+    assert "nothing to change" in said and "ask about the internship" not in said      # not the same email read out again
+    assert baxi.store.open_tasks("Afreen")[-1]["draft"] == before and baxi.a.mode == "reviewing"
+
+
+def test_a_longer_email_is_not_an_answer_to_shorter(baxi):
+    draft = {"subject": "Internship", "body": MailAI.body}
+    baxi.ai.ask = lambda job, system, user, schema, draft=None: dict(draft, body=draft["body"].replace("Thank you", "Thank you so much"))
+    assert baxi.a.brain.revise(draft, "make it shorter", "en-IN") == draft
+    assert "so much" in baxi.a.brain.revise(draft, "make it more polite", "en-IN")["body"]
+
+
+def test_what_counts_as_shorter():
+    from baxi import words
+    assert all(map(words.wants_shorter, ("Make it shorter", "please shorten it", "इसे छोटा कर दो", "ಇದನ್ನು ಚಿಕ್ಕದು ಮಾಡಿ")))
+    assert not any(map(words.wants_shorter, ("make it more polite", "mention that I need a shorter deadline", "मेरे छोटे भाई के बारे में लिखो")))
+
+
 def test_ordinary_talk_is_not_a_change_to_an_email():
     from baxi import words
     for text in ("I have to email my professor about the internship", "make the first step smaller", "add milk to my list", "is there a shorter way?",

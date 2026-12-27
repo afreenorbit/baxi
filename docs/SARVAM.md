@@ -64,7 +64,8 @@ A second agent, "Baxi email writer", is used when you say something like "I have
 - An address it finds is shown only if it was really on a page it opened, and it's used only after you press Save.
 - It is told your name, for the sign-off, and what you said about the email. The conversation is deleted from Sarvam at the end.
 - When it asks for a missing part, your answer goes into the blank and nothing else in the email changes. Only words you really said go in.
-- "Make it shorter" works before it is read out too, because you can already see the draft on the page.
+- "Make it shorter" works before it is read out too, because you can already see the draft on the page. 105B gets the draft as its own earlier message and your change as the next one;
+  with both in one message it gave the same email back. If nothing changes after two tries, Baxi says so.
 - In a chat the draft is a message of its own, so the phone app and the website can show it with **Copy** and **Open in my email app**.
 - Each person gets `BAXI_EMAILS_A_DAY` of these a day (10). Changes don't count. A try that fails doesn't count on the robot; on the website it does. After that, Baxi still
   writes emails without web search, and says so.

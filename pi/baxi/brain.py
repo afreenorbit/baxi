@@ -247,7 +247,7 @@ class Brain:
     def _system(self, job, lang, calendar=True):
         """calendar=False for writing jobs: given dates it doesn't need, the AI works them into the text."""
         if not calendar:
-            return f"{BASE}{job} Write in {LANGUAGE_NAMES[lang]}."
+            return f"{BASE}{job}" + (f" Write in {LANGUAGE_NAMES[lang]}." if lang else "")
         t = self.today()
         week = ", ".join(f"{d:%A} {d.isoformat()}" for d in (t + dt.timedelta(days=i) for i in range(1, 8)))
         return f"{BASE}{job} Write in {LANGUAGE_NAMES[lang]}. Today is {t:%A} {t.isoformat()}. The next days: {week}."
@@ -668,14 +668,26 @@ class Brain:
         return (new if blanks(new) != empty else None), bool(r.get("more")) or change or words.changes_mail(said)
 
     def revise(self, draft, change, lang):
-        text = f"SUBJECT: {draft['subject']}\nBODY:\n{draft['body']}\nCHANGE:\nSAID: {change[:600]}"
-        return self._write_mail("revise", "Change this email exactly as asked and keep everything else the same. Never add facts, dates or "
-                                "numbers that are not in the email or the change. If the change gives what a [blank] asks for, put it there without the brackets.", text, text, lang)
+        """The email with the change they asked for, or the same email if nothing could be changed. The AI sees the email as its own message
+        and the request as their next one. When both came in one message, after SAID, it copied the email untouched every time."""
+        source = f"{change[:600]}\n{draft['subject']}\n{draft['body']}"      # no labels: with them Prism took what they asked to add for made up
+        size, flat = lambda m: len(m["body"].split()), lambda m: " ".join(f"{m['subject']} {m['body']}".split())
+        shorter = words.wants_shorter(change)
+        prompt = ("You wrote an email for a person. They now ask for a change. Carry it out and answer with the whole changed email. Never add facts, dates or "
+                  "numbers that are not in the email or the request. Keep the greeting, what they ask for, every [blank] and the sign-off, with the line breaks "
+                  "between them. If the request gives what a [blank] asks for, put it there without the brackets. Keep the email in its own language unless the "
+                  "request asks for another.")
+        user = change[:600] + (f"\n(At most {max(12, size(draft) * 2 // 3)} words in the body.)" if shorter else "")
+        for again in ("", " Your last answer left the email as it was. Make the change this time."):
+            mail = self._write_mail("revise", prompt + again, user, source, None, draft={k: draft[k] for k in ("subject", "body")})
+            if flat(mail) != flat(draft) and not (shorter and size(mail) >= size(draft)):
+                return mail
+        return {k: draft[k] for k in ("subject", "body")}
 
-    def _write_mail(self, job, prompt, user, source, lang):
+    def _write_mail(self, job, prompt, user, source, lang, **more):
         """Writes it, checks it for made-up details, and tries once more. Sentences that still have them are removed."""
         for extra in ("", " Your last draft added details the person never said. Leave them out."):
-            mail = self._mail(self.ai.ask(job, self._system(prompt + extra, lang, calendar=False), user, obj(subject=S, body=S)))
+            mail = self._mail(self.ai.ask(job, self._system(prompt + extra, lang, calendar=False), user, obj(subject=S, body=S), **more))
             unsaid, honest = set(), not invented(mail["subject"] + "\n" + mail["body"], source)
             if honest:
                 unsaid = self._unsaid(mail["body"], source)

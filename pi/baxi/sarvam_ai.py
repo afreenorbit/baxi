@@ -325,11 +325,13 @@ class SarvamAI:
                     + (used.get("outputTokens") or 0) * CHAT_OUT_PER_MILLION) / 1e6
         self._call("sarvam-agent", 1.0, lambda: agent.run(job, on_step, seconds), cost)
 
-    def ask(self, job, system, user, schema, max_tokens=2500):
-        """One JSON answer from Sarvam 105B that follows `schema`."""
-        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    def ask(self, job, system, user, schema, max_tokens=2500, draft=None):
+        """One JSON answer from Sarvam 105B that follows `schema`. draft: its own earlier answer, which `user` now wants changed."""
+        earlier = [{"role": "assistant", "content": json.dumps(draft, ensure_ascii=False)}] if draft else []
+        messages = [{"role": "system", "content": system}, *earlier, {"role": "user", "content": user}]
         shape = {"type": "json_schema", "json_schema": {"name": job, "strict": True, "schema": schema}}
-        for effort in ("low", "none"):       # it can use up its answer by thinking, so the second try doesn't think
+        # It can use up its answer by thinking, so the second try doesn't think. With a draft, thinking makes it copy the draft.
+        for effort in ("none", "low") if draft else ("low", "none"):
             text = self._think("sarvam-105b", messages, max_tokens, model=THINK_MODEL, response_format=shape,
                                reasoning_effort=effort,
                                temperature=0 if job in DECISIONS and effort == "low" else 0.3)

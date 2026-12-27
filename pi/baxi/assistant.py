@@ -1374,8 +1374,13 @@ class Assistant:
             return self._line("year_wait", lang, "happy")
         filled, more = self.brain.fill(kept, text, lang) if blanks(kept) else (None, True)
         kept |= filled or {}
-        self.store.update(task["id"], draft=kept | (self.brain.revise(kept, text, lang) if more or not filled else {}))
-        return self._review(self.store.task(task["id"]), lang)
+        new = kept | (self.brain.revise(kept, text, lang) if more or not filled else {})
+        self.store.update(task["id"], draft=new)
+        same = all(new[k] == task["draft"][k] for k in ("subject", "body"))      # don't read out the same email as if it had changed
+        line = self._review(self.store.task(task["id"]), lang, read=not same)
+        if same:
+            line.text = f"{say('mail_same', lang)} {line.text}"
+        return line
 
     def _ask_send(self, task, lang):
         if blanks(task["draft"]):                          # never sent with "[your account number]" in it

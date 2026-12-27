@@ -209,6 +209,11 @@ def changes_mail(text):
     return len(tokens(text)) <= 14 and bool(_MAIL_CHANGE.search(text)) and not is_question(text)
 
 
+def wants_shorter(text):
+    """The whole email shorter, and nothing added. "Mention my छोटा भाई" isn't that."""
+    return bool(re.search(r"\b(shorter|shorten)\b|(छोटा|छोटी).*(कर|बना)|ಚಿಕ್ಕ.*(ಮಾಡ|ಬರೆ)", text, re.I)) and not has(text, "add", "mention", "say", "include", "जोड़", "ಸೇರಿಸ")
+
+
 _READ_MAIL = re.compile(
     r"^(?:(?:ok|okay|yes|yeah|please|baxi|can you|could you|now|just)\W+)*(?:read|hear|show|see|open|let me (?:hear|see)|i want to (?:hear|see))\b(?: me)?(?: out)?"
     r"(?: (?:it|that|this|(?:the|my|this|that) (?:e-?mail|mail|draft|letter)))(?: (?:out|aloud|loud|again|to me|now|please|baxi))*\W*$"
@@ -868,6 +873,8 @@ PHRASES = {
                    "ಇಂದಿನ ವೆಬ್ ಹುಡುಕಾಟದ {n} ಇಮೇಲ್‌ಗಳು ಮುಗಿದಿವೆ, ಹಾಗಾಗಿ ಇದನ್ನು ಹುಡುಕದೆ ಬರೆದಿದ್ದೇನೆ. ನಾಳೆ ಮತ್ತೆ ಸಿಗುತ್ತವೆ."),
     "review_unsure": ("Please check this one well. Some of it may be something you never told me.", "इसे ध्यान से देखिए। इसमें शायद कुछ ऐसा है जो आपने मुझे नहीं बताया।",
                       "ಇದನ್ನು ಸರಿಯಾಗಿ ನೋಡಿ. ನೀವು ಹೇಳದ ವಿಷಯ ಇದರಲ್ಲಿ ಇರಬಹುದು."),
+    "mail_same": ("I found nothing to change there. Tell me what to add or take out.", "मुझे इसमें बदलने लायक कुछ नहीं मिला। बताइए, क्या जोड़ूँ या हटाऊँ।",
+                  "ಇದರಲ್ಲಿ ಬದಲಿಸಲು ಏನೂ ಸಿಗಲಿಲ್ಲ. ಏನು ಸೇರಿಸಬೇಕು ಅಥವಾ ತೆಗೆಯಬೇಕು ಹೇಳಿ."),
     "review": ("Do you want to change anything, or shall I send it?",
                "कुछ बदलना है, या भेज दूँ?", "ಏನಾದರೂ ಬದಲಿಸಬೇಕೇ, ಅಥವಾ ಕಳುಹಿಸಲೇ?"),
     "review_own": ("Do you want to change anything, or is it ready?", "कुछ बदलना है, या यह ठीक है?", "ಏನಾದರೂ ಬದಲಿಸಬೇಕೇ, ಅಥವಾ ಇದು ಸರಿಯಾಗಿದೆಯೇ?"),

@@ -89,7 +89,9 @@ class PracticeAI:
             out.append((name, {"title": title[:48], "said": part, "date": self._date(part), "time": f"{clock:%H:%M}" if clock else ""}))
         return out
 
-    def ask(self, job, system, user, schema, max_tokens=0):
+    def ask(self, job, system, user, schema, max_tokens=0, draft=None):
+        if draft:
+            return self._revise(user, draft["body"])
         said = user.split("SAID:", 1)[-1].strip()
         return getattr(self, "_" + job)(said, user)
 
@@ -153,9 +155,10 @@ class PracticeAI:
         m = re.search(r"\b(?:is|it's)\s+(.+)$", said.strip(" ."), re.I)
         return {"blank0": m[1] if m else "", "more": False}
 
-    def _revise(self, said, user):
-        body = user.split("BODY:\n", 1)[1].split("\nCHANGE:", 1)[0]
-        return {"subject": "A quick question", "body": body + "\n\n(Practice change: " + said[:80] + ")"}
+    def _revise(self, change, body):
+        if words.wants_shorter(change):                    # leaves out one sentence
+            return {"subject": "A quick question", "body": re.sub(r"(?<=\n\n)[^\n]+?[.?!।]\s", "", body, count=1) + "\n\n(Practice change)"}
+        return {"subject": "A quick question", "body": body + "\n\n(Practice change: " + change.strip()[:80] + ")"}
 
     def _notice(self, said, user):
         date = self._date(said.split("Submit")[-1])
