@@ -124,6 +124,14 @@ class PracticeAI:
                 out["title"] = re.split(r"\b(?:by|due|before|on)\b|,", t.strip(" ."))[0].strip()[:40] or said[:40]
         return out
 
+    def _sense(self, said, user):
+        """Knows only one thing: how much water is too much."""
+        m = re.search(r"(\d+)\s*(?:l|litres?|liters?)\b", said, re.I)
+        bad = bool(m) and int(m[1]) > 4
+        return {"verdict": "unsafe" if bad else "fine", "spread": "yes" if re.search(r"\bwater\b", said) else "no",
+                "why": "That is far more water than a body can use in a day" if bad else "",
+                "better": "Drink about 2 litres through the day, one glass at a time" if bad else said, "title": "2 litres of water" if bad else said[:40]}
+
     def _put_off(self, said, user):
         things = []
         for part in words.pieces(said) or [said]:

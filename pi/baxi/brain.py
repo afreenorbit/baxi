@@ -309,6 +309,40 @@ class Brain:
             r["kind"] = "work"               # nobody to send it to, so treat it as writing work
         return r
 
+    def sense(self, said, lang, offered="", reply=""):
+        """Thinks a new task through before it is saved: {verdict, spread, why, better, title}.
+        verdict: fine; impossible, as in ten books by tonight; or unsafe, as in ten litres of water a day. For the last two, `better` is a version that works.
+        offered and reply: what Baxi suggested before, and what they answered to it."""
+        r = self.ai.ask("sense", self._system(
+            "Someone wants help with a task. Before planning it, check from first principles if a person can really do it the way they SAID it: "
+            "the amounts, the hours in a day, the days they have left, and what a healthy body can take.\n"
+            "check: first the plain sum in a few English words: how much they asked for, how much time or how healthy a limit there is, and if it fits. For example: "
+            "\"6 films of 2 hours = 12 hours, 3 hours left tonight: does not fit\", \"essay due tomorrow: fits\".\n"
+            "verdict: follows from check. fine = it can be done, even if it is hard, big, late, unusual or vague, or if you are not sure. Homework, exams tomorrow, emails, chores, "
+            "learning and ordinary goals are fine. impossible = the amount cannot fit in the time they gave. "
+            "unsafe = doing it as said could harm their body, such as far too much water, no food, or no sleep for days. "
+            "Never judge if it is worth doing. When in doubt, choose fine.\n"
+            "why: one short sentence to them with the plain fact that makes it not work. Empty if fine.\n"
+            "better: one short sentence that starts with a verb: a version that works and gives them what they were after, with its whole amount. If it is done all day, end with \"a little at a time\". Don't count glasses, parts or times. "
+            "For anything about the body use the ordinary amount most healthy adults are advised, never more. If fine, what they want to do.\n"
+            "title: a name of at most 5 words for better, with its amount if it has one, such as 6 glasses of juice.\n"
+            "spread: yes only for a habit of the body that goes on all day, like drinking water, eating or resting. no for everything they sit down to do, such as study, "
+            "reading, practice, work, forms and chores, even if it takes many days.\n"
+            + ("Baxi has just OFFERED them a version that works, and SAID is their answer to it. Check only the amount they ask for in SAID.\n" if reply else "")
+            + f"Write check in English, but why, better and title in {LANGUAGE_NAMES[lang]}.", lang),
+            (f"OFFERED: {offered[:300]}\n" + ("" if re.search(r"\d", reply) else f"BEFORE THAT: {said[:600]}\n") if reply else "") + f"SAID: {(reply or said)[:600]}",
+            obj(check=S, verdict={"type": "string", "enum": ["fine", "impossible", "unsafe"]}, why=S, better=S, title=S, spread={"type": "string", "enum": ["yes", "no"]}), max_tokens=1200)
+        if r["verdict"] not in ("fine", "impossible", "unsafe"):
+            raise AIError("sense: unexpected answer")
+        if lang != "en-IN" and r["verdict"] != "fine" and not all(scripts(str(r[k])) - {"a"} for k in ("why", "better")):
+            r = {**r, **{k: self.ai.translate(str(r[k]), lang) for k in ("why", "better", "title")}}      # now and then it stays in English
+        tidy = lambda t, n: clip(re.sub(r"[*#_`|\"\n]+", " ", str(t)), n).rstrip(" .।")
+        end = "।" if lang == "hi-IN" else "."
+        why, better, title = tidy(r["why"], 220), tidy(r["better"], 220), short(tidy(r["title"], 60), 7, 48)
+        if r["verdict"] != "fine" and not (why and better and title):
+            raise AIError("sense: no reason or nothing better")      # Baxi never says no without both
+        return {"verdict": r["verdict"], "spread": r["spread"] == "yes", "why": why and why + end, "better": better and better + end, "title": title}
+
     def actions(self, said, lang, open_titles=()):
         """Everything asked for in one sentence, checked: [{do, title, day, time}]. do: todo, learning, task, event or done.
         Days and times must come from what they said, and so must every name."""

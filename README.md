@@ -162,7 +162,7 @@ We used **Sarvam Cowork** for research and to build Baxi's [email agent](pi/baxi
 | Sarvam product | What it does in Baxi | Where you meet it | Code |
 | --- | --- | --- | --- |
 | **Saaras v4** | Hears you, in all 23 languages | Press **Talk**, or speak to the robot | [`transcribe`](pi/baxi/sarvam_ai.py) |
-| **Sarvam 105B** | Understands what you mean, plans, and answers questions about your pages | The list it makes from one sentence, the plan for your day, a viva | [`choose`, `ask`, `write`](pi/baxi/sarvam_ai.py) · [brain](pi/baxi/brain.py) |
+| **Sarvam 105B** | Understands what you mean, checks that a goal makes sense, plans, and answers questions about your pages | "10 litres of water a day" gets a safer plan before anything is booked, the list it makes from one sentence, the plan for your day, a viva | [`choose`, `ask`, `write`](pi/baxi/sarvam_ai.py) · [brain](pi/baxi/brain.py) |
 | **105B Conversations** | Friendly talk | Chatting with Baxi | [`chat`](pi/baxi/sarvam_ai.py) |
 | **Managed Agents** | Two agents. One starts the work: searches, writes, splits it into steps, picks free times. One writes the emails you avoid | The first page, the small steps and the draft under **Your tasks** | [Task agent](pi/baxi/agent.py) · [email agent](pi/baxi/mail_agent.py) |
 | **Sarvam Prism** | Checks each sentence of an email against what you really said, before you hear it | Before every draft is read out | [`decide`](pi/baxi/sarvam_ai.py) |

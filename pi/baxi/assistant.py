@@ -12,6 +12,7 @@ One Assistant is shared by the web server, the clock (tick) and the worker that 
   calendar request -> (need_more: "What time?") -> (choose_event) -> confirm_add / confirm_move / confirm_delete
   "I said the 26th, not today" -> confirm_move      (what Baxi has just booked, or an event they name)
   "forget this task" -> confirm_forget
+  a new task that can't work as said ("10 litres of water a day") -> sense (Baxi says why and offers one that does; nothing is saved before they agree)
   several things in one sentence -> confirm_events (only the calendar part needs a yes)
   "take my viva" -> viva (3 questions from their document) -> confirm_viva (put the weak topic on today's list?)
   "I finished the report" -> ticked, for a moment, so that "no" puts it back
@@ -36,7 +37,7 @@ from dataclasses import dataclass, replace
 from . import calendar_voice, dates, timer, voice_agent, words
 from . import day as days
 from .agent import MINUTES, Job
-from .brain import EASIEST, TOPIC, blanks
+from .brain import EASIEST, TOPIC, blanks, spoken_numbers
 from .mail_agent import Allowance, MailJob
 from .config import give_colours
 from .mailer import valid_address
@@ -2066,6 +2067,8 @@ class Assistant:
         if (mode not in (*CONFIRMS, "working") or mode in ("confirm_date", "confirm_dates")) and not dates.names_a_day(text) and (
                 words.wants_viva(text) or (mode in ("confirm_date", "confirm_dates") and words.maybe_viva(text))):
             return self._viva(text, lang)
+        if mode == "sense":
+            return self._sense_reply(text, lang)
         if mode == "confirm_viva":
             said = words.answer(text, strict=True, doing="add")
             if said == "yes":
@@ -2364,10 +2367,7 @@ class Assistant:
         if intent == "new_task" and not r.get("named", True) and not (words.has_to(text) and not words.wants_rest(text)):
             return self._talk(tasks, doc, lang)            # no name for it: they were only talking
         if intent == "new_task":
-            task_id = self.store.add_task(self.person, r["title"], r["kind"], r["about"], r["recipient"],
-                                          r["deadline"].isoformat() if r["deadline"] else None, lang,
-                                          f"{r['time']:%H:%M}" if r["deadline"] and r["time"] else None)
-            return self._added(task_id, lang)
+            return self._think_first(r, text, lang)
         if intent == "change_date" and current and (r["deadline"] or (r["time"] and current["deadline"])):
             self.store.update(current["id"], deadline=r["deadline"].isoformat() if r["deadline"] else current["deadline"],
                               due_time=f"{r['time']:%H:%M}" if r["time"] else current["due_time"])
@@ -2398,6 +2398,60 @@ class Assistant:
         if intent == "calendar":
             return self._calendar(text, lang)
         return self._talk(tasks, doc, lang)
+
+    def _think_first(self, r, text, lang):
+        """A new task: can it be done the way they said it? If not, Baxi says why and offers one that can, and saves nothing yet."""
+        if r["kind"] == "email":
+            return self._save_new(r, lang)
+        try:
+            got = self.brain.sense(text, lang)
+        except AIError as e:                               # the check only helps: without it, the task is saved as before
+            print("AI problem:", e)
+            return self._save_new(r, lang)
+        if got["verdict"] == "fine":
+            return self._save_new(r, lang, got["spread"])
+        return self._sense_ask(r, text, got, 1, lang)
+
+    def _sense_ask(self, r, said, got, times, lang):
+        shown = screen_language(lang)
+        self._set("sense", 2 * self.s.confirm_wait, lang=lang, r=r, said=said, got=got, times=times)
+        self._show({"kind": "confirm", "question": words.label("work_on", shown, title=got["title"]) + "?"})
+        return self._line("sense_ask", lang, "love", why=got["why"], better=got["better"])
+
+    def _sense_reply(self, text, lang):
+        """Their answer to "How about this instead?": yes, no, a question about it, or another amount."""
+        c, said = self.ctx, words.answer(text)
+        numbers = lambda t: {int(n) for n in re.findall(r"\d+", t)} | spoken_numbers(t)
+        other = numbers(text) - numbers(f"{c['got']['better']} {c['got']['title']}")      # "okay, 3 litres then" isn't a yes to 2
+        if not other and (said == "yes" or words.agrees(text)):
+            return self._save_new({**c["r"], "title": c["got"]["title"], "about": c["got"]["better"]}, lang, c["got"]["spread"])
+        if words.never_mind(text) or (said in ("no", "later") and words.plain(text)):
+            self._idle()
+            return self._line("sense_no", lang)
+        if words.is_question(text) and not words.has_to(text):
+            self.until = self.clock() + 2 * self.s.confirm_wait      # the offer still stands
+            return self._talk(self.store.open_tasks(self.person), self.documents.get(self.person), lang)
+        if words.has_to(text):                             # they said it all again, or something else entirely
+            self._idle()
+            return self._understand(text, lang)
+        got = self.brain.sense(c["said"], lang, c["got"]["better"], text)
+        if got["verdict"] == "fine" and got["title"]:
+            return self._save_new({**c["r"], "title": got["title"], "about": got["better"] or c["r"]["about"]}, lang, got["spread"])
+        if c["times"] < 2:
+            return self._sense_ask(c["r"], c["said"], got, c["times"] + 1, lang)
+        if got["verdict"] == "unsafe":
+            self._idle()
+            return self._line("sense_unsafe", lang, "love")
+        return self._save_new(c["r"], lang)                # they know it won't fit, and it's their choice
+
+    def _save_new(self, r, lang, spread=False):
+        """spread: done a little at a time through the day, so half an hour on the calendar makes no sense for it."""
+        task_id = self.store.add_task(self.person, r["title"], r["kind"], r["about"], r["recipient"],
+                                      r["deadline"].isoformat() if r["deadline"] else None, lang,
+                                      f"{r['time']:%H:%M}" if r["deadline"] and r["time"] else None)
+        if spread and r["kind"] == "work":
+            self.store.update(task_id, draft={"spread": True})
+        return self._added(task_id, lang)
 
     def _talk(self, tasks, doc, lang):
         """An ordinary chat, and the wellness diary."""
@@ -2608,7 +2662,7 @@ class Assistant:
         if not run or task["kind"] not in ("work", "form"):
             return None
         calendar, free = self.calendars.get(person), None
-        if calendar:
+        if calendar and not task["draft"].get("spread"):
             try:
                 free = calendar.free_times(MINUTES, self.now(), self._before(task))
             except Exception as e:                         # no internet or an old sign-in: start the work anyway
@@ -2648,7 +2702,7 @@ class Assistant:
                 out["colour"] = self.colours[self.person]
             if not self.alone():
                 return {**out, "person": None if not self.person else self.person, "mode": "private"}
-            out["yes_no"] = self.mode in (*CONFIRMS, "offered", "check_done")
+            out["yes_no"] = self.mode in (*CONFIRMS, "offered", "check_done", "sense")
             out["doing"] = self.busy.get(self.person)
             out["calls"], out["phone"] = self._can_call(), bool(self.phone and self.phone.of(self.person))
             out["on_phone"] = self.on_phone()

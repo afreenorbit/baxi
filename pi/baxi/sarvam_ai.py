@@ -59,7 +59,7 @@ SHOWN = {"saaras": ("Saaras v4", "heard you"), "bulbul": ("Bulbul v4", "spoke"),
          "sarvam-105b": ("Sarvam 105B", "worked out what to do"), "105b-conversations": ("Sarvam 105B", "talked with you"),
          "translate": ("Sarvam Translate", "translated a message"), "dictate": ("Dictate", "wrote down your note"),
          "prism": ("Sarvam Prism", "checked the email against your words"), "token-factory": ("Token Factory", "found the right part of your file")}
-DECISIONS = {"put_off", "after_call", "fill", "understand", "calendar", "reason", "notice"}      # the same words should get the same answer
+DECISIONS = {"put_off", "after_call", "fill", "understand", "calendar", "reason", "notice", "sense"}      # the same words should get the same answer
 
 
 STEADY = {"document": 0, "viva_mark": 0, "viva": 0.6}           # facts and marks must not wander; viva questions should
