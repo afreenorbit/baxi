@@ -76,7 +76,7 @@ class MailJob:
         self.tries += 1
         last = self.tries > 2                              # it can get stuck repeating itself: brain.py cuts out what's wrong
         body = re.sub(r"[ \t]*\[cite:[^\]]*\]|[*#`]+", "", str(body or "").replace("\\n", "\n")).strip()[:2300]
-        body = re.sub(r"\bSIGN AS\b\s*:?\s*", "", body)        # it copies the label now and then
+        body = re.sub(r"\bSIGN AS\b\s*:?\s*|\b(?i:sign as)\s*:\s*", "", body)      # it copies the label now and then
         body = re.sub(r"(\[[^\]\n]+\])(?:\s*\n\s*\1)+", r"\1", body)      # "[your name]" twice in a row
         subject = tidy(subject, 150)
         if not subject or len(body.split()) < 5:

@@ -36,6 +36,7 @@ def test_a_good_draft_is_kept_and_blanks_may_stay():
     j = job()
     assert save(j, GOOD.replace("Afreen", "SIGN AS: Afreen") + " [cite:328f9d9c]") == ("Saved.", False)
     assert "cite" not in j.mail["body"] and "SIGN AS" not in j.mail["body"] and blanks(j.mail) == ["your account number"]
+    assert not save(j, GOOD.replace("Afreen", "Sign As: Afreen"))[1] and "sign as" not in j.mail["body"].lower() and "Afreen" in j.mail["body"]
 
 
 @pytest.mark.parametrize("body", [
