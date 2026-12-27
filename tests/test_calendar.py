@@ -373,6 +373,21 @@ def test_a_failed_date_is_reported_honestly(robot):
     assert "Only 0 of 3" in robot.say("yes")
 
 
+def test_a_question_with_a_day_in_it_is_not_an_answer(robot):
+    """"What's on my calendar tomorrow?" was taken as the due date once, and as "do it later" another time."""
+    from baxi import words
+    for text in ("What is on my calendar tomorrow?", "What do I have tomorrow?", "do I have anything later?", "कल मेरे कैलेंडर में क्या है?", "ನಾಳೆ ನನಗೆ ಏನಿದೆ?"):
+        assert words.asks_something(text) and words.answer(text) is None, text
+    for text in ("what about tomorrow?", "can we do it tomorrow?", "is tomorrow okay?", "क्या कल कर सकते हैं?", "कल करें क्या?", "later, when I get home", "tomorrow"):
+        assert words.answer(text) == "later", text
+    robot.sit("Afreen")
+    info = {"title": "DBMS assignment", "summary": "Normalisation", "deadline": None, "time": "16:00", "kind": "work", "dates": []}
+    robot.a._set("confirm_date", 180, lang="en-IN", info=info)
+    said = robot.say("What is on my calendar tomorrow?")
+    assert not robot.store.open_tasks("Afreen") and "Got it" not in said
+    assert robot.a.pending["Afreen"][0] == info                             # the date is asked again afterwards
+
+
 def test_dates_come_from_the_page_and_never_from_the_ai(robot):
     with_page(robot, name=lambda line: "Hey there! Take a small breath" if "viva" in line else "Assignment on 25 March\nand more" if "report" in line else "Lab quiz")
     robot.said()

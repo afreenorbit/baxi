@@ -451,6 +451,7 @@ class Writer:
 
     def run(self, job, on_step):
         self.runs += 1
+        job.task = dict(job.task, recipient="Professor Rao")
         job.saw("rao@college.edu")
         job.save_email("Internship", "Dear Professor,\n\nI would like to ask about the internship. Could we talk?\n\nThank you,\nAnn", "rao@college.edu")
 

@@ -99,6 +99,7 @@ class MailAI(PracticeAI):
         if self.fail:
             raise AIError("sarvam agent: took too long", "busy")
         on_step("web_search", "internship")
+        job.task = dict(job.task, recipient="Professor Rao")      # an address counts only for a reader they named
         job.saw("rao@college.edu")
         assert not save(job, self.body, "Internship", address="rao@college.edu")[1]
         on_step("save_email", "")
@@ -276,6 +277,27 @@ def test_a_shorter_email_keeps_how_long_it_has_been(baxi):
     assert len(asked) == 2 and "friday, two weeks" in asked[1]
     answers[:] = [lost, draft["body"]]
     assert baxi.a.brain.revise(draft, "make it shorter", "en-IN")["body"] == lost       # shorter is still what they asked for
+
+
+def test_an_address_is_shown_only_for_the_reader_they_named():
+    """For "my internet company" it found a company abroad, and the email would have opened with that address in it."""
+    for reader, address, shown in (("internet company", "support@gigabitnow.com", ""), ("Airtel customer care", "support@gigabitnow.com", ""), ("my landlord", "info@rent.com", ""),
+                                   ("Airtel", "121@in.airtel.com", "121@in.airtel.com"), ("State Bank of India", "care@sbi.co.in", "care@sbi.co.in"),
+                                   ("passport office", "help@passportindia.gov.in", "help@passportindia.gov.in")):
+        j = MailJob(dict(TASK, recipient=reader), "Afreen", "en-IN", SOURCE)
+        j.found["https://a.example/contact"] = "Contact"
+        j.saw(address)
+        assert not save(j, GOOD, address=address, sources=["https://a.example/contact"])[1]
+        assert (j.address or "") == shown, reader
+        assert bool(j.sources) == (reader not in ("internet company", "my landlord")), reader
+
+
+def test_a_guest_who_says_their_name_is_not_asked_again(baxi):
+    from baxi import words
+    assert [words.own_name(t) for t in ("It drops. My name is Ann.", "my name is ann and I need help", "मेरा नाम प्रिया है", "what is my name", "hello")] == ["Ann", "Ann", "प्रिया", "", ""]
+    baxi.a.signs = "[your name]"
+    baxi.say("My name is Ann. " + EMAIL)
+    assert baxi.a.signs == "Ann"
 
 
 def test_what_counts_as_shorter():

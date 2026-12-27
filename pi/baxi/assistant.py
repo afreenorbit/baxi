@@ -1894,6 +1894,8 @@ class Assistant:
             self._keep("you", original or text)
             if words.feels_low(text):
                 self.settled_at = max(self.settled_at, self.clock() + 1800)       # no tasks for half an hour, unless they ask
+            if self.signs and words.own_name(text):        # a guest who says their name isn't asked for it again
+                self.signs = words.own_name(text)
             try:
                 line = self._respond(text, lang)
             except AIError as e:
@@ -2138,6 +2140,9 @@ class Assistant:
             if n:
                 return self._ask_delete(c["events"][n - 1], lang)
             return self._line("many_events", lang)
+        if mode == "confirm_date" and words.asks_something(text):
+            self._idle()                                   # "What's on my calendar tomorrow?" isn't the due date. The date is asked again afterwards
+            mode, c = self.mode, self.ctx
         if mode == "confirm_date":
             said = words.answer(text)
             if said == "yes" and c["info"]["deadline"]:

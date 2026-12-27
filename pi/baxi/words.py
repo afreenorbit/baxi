@@ -63,7 +63,7 @@ def answer(text, strict=False, doing=""):
     if any(w in NO for w in t):
         return "no"
     if any(w in LATER for w in t):
-        return "later"
+        return None if asks_something(text) else "later"   # "What's on my calendar tomorrow?" doesn't put anything off
     if strict and "?" in text:
         return None
     good = STRONG_YES if strict else STRONG_YES | WEAK_YES
@@ -342,6 +342,29 @@ _QUESTION_WORDS = _words("kaun kab kahan kitne kitna kitni क्या कौ�
 def is_question(text):
     """They are asking something themselves."""
     return any(w in _QUESTION_WORDS for w in tokens(text)) or bool(_QUESTION.search(re.sub("['\u2019]", "", text or ""))) or (text or "").strip().endswith("?")
+
+
+_ASKS = re.compile(r"^\W*(?:(?:and|so|okay|ok|baxi|hey|then|tomorrow|today)\W+)*(?:what(?! (?:about|if)\b)|whats|which|who|whos|when(?= (?:is|are|was|do|does|did|will)\b)|where|"
+                   r"how(?! about\b)|(?:do|did|have) i\b|(?:is|are) there\b)(?!\w)|\b(?:what|which) .*\b(?:is|are|do i have)\b", re.I)
+_ON_CALENDAR = re.compile(r"\bcalendar\b|कैलेंडर|कैलेण्डर|ಕ್ಯಾಲೆಂಡರ್", re.I)
+
+
+def asks_something(text):
+    """A question of their own, such as "what do I have tomorrow?". "Can we do it tomorrow?" and "क्या कल करें?" are an answer: later."""
+    t, plain_text = tokens(text), re.sub("['\u2019]", "", text or "")
+    inside = any(w in _QUESTION_WORDS or w.startswith("ಏನಿ") for w in t[1:-1]) or any(w in _QUESTION_WORDS - {"क्या"} or w.startswith("ಏನಿ") for w in t)
+    return bool(_ASKS.search(plain_text)) or inside or bool(_ON_CALENDAR.search(plain_text)) and is_question(text)
+
+
+_NAMED = re.compile(r"\bmy name is ([a-z][\w'-]*(?: [A-Z][\w'-]*)?)|मेरा नाम ([\w\u0900-\u0963]+) है|ನನ್ನ ಹೆಸರು ([\w\u0C80-\u0CE3]+)", re.I)
+
+
+def own_name(text):
+    """"My name is Ann" gives Ann."""
+    m = _NAMED.search(text or "")
+    name = next((x for x in m.groups() if x), "") if m else ""
+    first, *more = name.split()[:2] or [""]
+    return " ".join([first[:1].upper() + first[1:], *(x for x in more if x[:1].isupper())])[:40]
 
 
 def how_many(text, usual=3, most=5):

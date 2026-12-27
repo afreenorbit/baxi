@@ -21,7 +21,7 @@ avoiding. Write it for them. They only see what you save with save_email, never 
 
 Do this in order:
 1. If the email is to a company, office, college or service, or needs a public fact, call web_search once with a short query, to find the official \
-page and its contact address. Never put the person's name or private details in a search. Skip the search for someone they know, such as a teacher, friend or manager.
+page and its contact address. Never put the person's name or private details in a search. Skip the search if they didn't say which company or office it is: never pick one for them. Skip the search for someone they know, such as a teacher, friend or manager.
 2. Call save_email.
 Then reply with the one word: done. If save_email answers with a problem, fix it and call it again.
 
@@ -46,6 +46,24 @@ FUNCTIONS = [
 ]
 SETTINGS = {**WORKER, "max_output_tokens": 1500, "functions": FUNCTIONS,
             "limits": {"max_turns": 6, "max_tool_calls_per_turn": 4, "max_tokens_per_turn": 120_000}}
+
+
+_ANY = set("a an the my our your their his her to of for and at in on dear sir madam internet broadband wifi phone mobile electricity water gas power company office college school university "
+           "hospital bank shop store service services provider support customer care help desk team department board agency airline insurance landlord owner manager boss professor "
+           "teacher friend doctor dr mr mrs ms hr".split())
+
+
+def theirs(recipient):
+    """The words that name one reader. "My internet company" has none."""
+    return [w for w in re.findall(r"[^\W_]+", (recipient or "").casefold()) if w not in _ANY and len(w) > 1]
+
+
+def belongs(address, recipient):
+    """Is this address the one of the reader they named? Its domain must have part of the name, or the first letters of it."""
+    names, domain = theirs(recipient), re.sub(r"[^a-z0-9]", "", address.casefold())
+    first = "".join(w[0] for w in re.findall(r"[a-z]+", (recipient or "").casefold()) if w not in {"a", "an", "the", "my", "to"})
+    short = "".join(w[0] for w in re.findall(r"[a-z]+", (recipient or "").casefold()) if w not in {"a", "an", "the", "my", "to", "of", "and", "for"})
+    return any(len(w) > 2 and w in domain for w in names) or bool(names) and any(len(x) > 2 and x in domain for x in (first, short))
 
 
 class MailJob:
@@ -100,7 +118,9 @@ class MailJob:
         links = re.findall(r"https?://[^\s\"',\]<>|]+", " ".join(map(str, sources)) if isinstance(sources, list) else str(sources))
         self.sources = [{"title": self.found[u], "url": u} for u in dict.fromkeys(links) if u in self.found][:3]
         seen = ADDRESS.search(str(address or ""))
-        self.address = seen[0] if seen and re.search(rf"(?<![\w.+-]){re.escape(seen[0])}(?![\w-])", self.pages, re.I) else None
+        if not theirs(self.task["recipient"]):             # "my internet company": any company it found is a guess
+            self.sources = []
+        self.address = seen[0] if seen and belongs(seen[0], self.task["recipient"]) and re.search(rf"(?<![\w.+-]){re.escape(seen[0])}(?![\w-])", self.pages, re.I) else None
         return "Saved.", False
 
 
