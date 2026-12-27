@@ -283,6 +283,11 @@ def test_calendar_button_paused_while_verification_is_pending(web):
     assert "Go to Baxi" not in c.get("/guide").text
 
 
+def test_gmail_button_is_shown_but_cannot_be_pressed_yet(web):
+    page = ready(web()).get("/start").text
+    assert 'id="connectMail" disabled' in page and "Coming soon" in page
+
+
 def test_the_calendar_is_a_second_step_and_can_be_taken_back(web, monkeypatch):
     app = web()
     c = ready(app)

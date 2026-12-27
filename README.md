@@ -89,6 +89,8 @@ Here's how a study session looks in local practice mode. Upload an assignment, a
 
 **Calendar access.** New Google Calendar connections are paused pending Google verification. New users get a demo calendar. Existing connections can still be disconnected in Profile. Google sign-in is separate.
 
+**Gmail.** Profile shows a greyed-out **Connect my Gmail** button marked *Coming soon*. It is not built yet. The plan is one Google permission, to send only. Baxi would send after your yes and could not read your inbox.
+
 **Email and calls.** The website prepares a draft. You choose **Copy** or **Open in my email app** and send it yourself. Phone calls require a signed-in account and a confirmed Indian mobile number. Guests cannot place calls. [Service limits](website/README.md#limits) · [Privacy](https://heybaxi.vercel.app/privacy)
 
 ## The phone app
