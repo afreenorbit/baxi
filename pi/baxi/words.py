@@ -209,6 +209,31 @@ def changes_mail(text):
     return len(tokens(text)) <= 14 and bool(_MAIL_CHANGE.search(text)) and not is_question(text)
 
 
+_FOR_MAIL = re.compile(
+    r"^(?:(?:please|also|and|okay|ok|yes|no|just|can you|could you)\W+)*(?:say|write|mention|include|tell (?:them|him|her|the)|my name is)\b(?! (?:an?|to|something|it)\b)"
+    r"|(बोलो|बोलिए|कहो|कहिए|लिखो|लिखिए|लिख दो|बता दो) कि|मेरा नाम|(ಅಂತ|ಎಂದು) (ಹೇಳ|ಬರೆ|ಸೇರಿಸ)|ನನ್ನ ಹೆಸರು", re.I)
+
+
+_HOW_LONG = re.compile(
+    r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|few|several)\s+(?:minute|hour|day|night|week|month|year|time)s?\b"
+    r"|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|(?:एक|दो|तीन|चार|पाँच|पांच|छह|सात)\s+(?:मिनट|घंटे|दिन|हफ़्ते|हफ्ते|महीने|साल)"
+    r"|(?:ಒಂದು|ಎರಡು|ಮೂರು|ನಾಲ್ಕು|ಐದು)\s+(?:ನಿಮಿಷ|ಗಂಟೆ|ದಿನ|ವಾರ|ತಿಂಗಳು|ವರ್ಷ)", re.I)
+
+
+def says_what_to_write(text):
+    """"Say that I'm free on Sunday" while an email is open. "Write a poem" or "write to my landlord" isn't about it."""
+    return bool(_FOR_MAIL.search((text or "").strip())) and not is_question(text)
+
+
+def only_thanks(text):
+    return len(tokens(text)) <= 5 and bool(re.match(r"\W*(thank you|thanks|धन्यवाद|शुक्रिया|ಧನ್ಯವಾದ)", text or "", re.I))
+
+
+def numbers(text):
+    """"two weeks", "Friday" and "4432": what a shorter email must not lose."""
+    return {w for w in tokens(text) if any(c.isdigit() for c in w)} | {" ".join(m.group(0).lower().split()) for m in _HOW_LONG.finditer(text or "")}
+
+
 def wants_shorter(text):
     """The whole email shorter, and nothing added. "Mention my छोटा भाई" isn't that."""
     return bool(re.search(r"\b(shorter|shorten)\b|(छोटा|छोटी).*(कर|बना)|ಚಿಕ್ಕ.*(ಮಾಡ|ಬರೆ)", text, re.I)) and not has(text, "add", "mention", "say", "include", "जोड़", "ಸೇರಿಸ")

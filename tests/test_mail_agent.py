@@ -240,6 +240,43 @@ def test_a_longer_email_is_not_an_answer_to_shorter(baxi):
     assert "so much" in baxi.a.brain.revise(draft, "make it more polite", "en-IN")["body"]
 
 
+def test_another_question_leaves_the_open_email_alone(baxi):
+    """"What should I do today?" was taken as a change, and nonsense replaced the whole email."""
+    ask(baxi)
+    hear(baxi)
+    before, changed = baxi.store.open_tasks("Afreen")[-1]["draft"], []
+    baxi.a.brain.revise = lambda draft, change, lang: changed.append(change) or {"subject": change, "body": "Nonsense"}
+    for asked, sure in (("What should I do today?", None), ("I have to call the dentist tomorrow", 0.03), ("thank you, that's great", 0.9)):
+        baxi.a._review(next(t for t in baxi.store.open_tasks("Afreen") if t["kind"] == "email"), "en-IN")
+        assert baxi.a.mode == "reviewing"
+        if sure is not None:
+            baxi.ai.decide = lambda state, questions: dict.fromkeys(questions, sure)
+        baxi.say(asked)
+        mail = next(t for t in baxi.store.open_tasks("Afreen") if t["kind"] == "email")
+        assert not changed and mail["draft"] == before and not baxi.mailer.sent, asked
+    baxi.a._review(mail, "en-IN")
+    baxi.ai.decide = lambda state, questions: dict.fromkeys(questions, 0.9)
+    baxi.say("it sounds too harsh")
+    assert changed == ["it sounds too harsh"]
+
+
+def test_say_that_is_about_the_open_email():
+    from baxi import words
+    assert all(map(words.says_what_to_write, ("say that I am free on Sunday", "please tell them I work from home", "my name is Ann", "कहो कि मैं घर पर हूँ", "ನಾನು ಮನೆಯಲ್ಲಿ ಇರುತ್ತೇನೆ ಅಂತ ಹೇಳಿ")))
+    assert not any(map(words.says_what_to_write, ("tell me a joke", "say something funny", "write a poem", "write to my landlord about rent", "what is my name?", "I have to say sorry to Ravi")))
+
+
+def test_a_shorter_email_keeps_how_long_it_has_been(baxi):
+    draft = {"subject": "Internet", "body": "Dear Sir,\n\nMy internet has dropped every evening for the past two weeks. Please check it and call me on Friday.\n\nRegards,\nAnn"}
+    lost, kept = "Dear Sir,\n\nMy internet drops every evening.\n\nRegards,\nAnn", "Dear Sir,\n\nMy internet has dropped for two weeks. Please call on Friday.\n\nRegards,\nAnn"
+    asked, answers = [], [lost, kept]
+    baxi.ai.ask = lambda job, system, user, schema, draft=None: asked.append(system) or {"subject": "Internet", "body": answers.pop(0)}
+    assert baxi.a.brain.revise(draft, "make it shorter", "en-IN")["body"] == kept
+    assert len(asked) == 2 and "friday, two weeks" in asked[1]
+    answers[:] = [lost, draft["body"]]
+    assert baxi.a.brain.revise(draft, "make it shorter", "en-IN")["body"] == lost       # shorter is still what they asked for
+
+
 def test_what_counts_as_shorter():
     from baxi import words
     assert all(map(words.wants_shorter, ("Make it shorter", "please shorten it", "इसे छोटा कर दो", "ಇದನ್ನು ಚಿಕ್ಕದು ಮಾಡಿ")))

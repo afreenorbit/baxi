@@ -2238,7 +2238,9 @@ class Assistant:
                 if said == "no" and not words.mentions_sending(text):
                     return self._ask_send(task, lang)      # "no changes": still needs a clear yes to send
                 return self._put_off(task["id"], text, lang)
-            return self._change_mail(task, text, lang)
+            if TOPIC in blanks(task["draft"]) or self.brain.about_mail(task["draft"], text):
+                return self._change_mail(task, text, lang)
+            self._idle()                                   # they moved on: the email stays as it is, and what they said is answered below
         if mode == "offered":
             said = words.answer(text)
             task = self.store.task(c["task_id"])

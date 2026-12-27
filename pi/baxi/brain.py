@@ -667,6 +667,23 @@ class Brain:
                 new[k] = re.sub(rf"\[\s*{re.escape(blank)}\s*\]", lambda _: value, new[k])
         return (new if blanks(new) != empty else None), bool(r.get("more")) or change or words.changes_mail(said)
 
+    def about_mail(self, draft, said):
+        """Is this about the email in front of them? "What should I do today?" isn't, and as a change it would replace the email."""
+        if words.changes_mail(said) or words.says_what_to_write(said):
+            return True
+        if words.only_thanks(said):
+            return False
+        decide = getattr(self.ai, "decide", None)
+        try:
+            if decide:
+                return decide({"EMAIL": f"{draft['subject']}\n{draft['body']}", "MISSING": ", ".join(blanks(draft)) or "nothing", "SAID": said[:600]}, {"about": {
+                    "instructions": "The person is looking at EMAIL, a draft written for them, and was asked if they want to change anything. Is SAID about this email?",
+                    "criteria": {"true": "SAID asks to change the email; tells what it should say, like \"say that I work from home\" or \"बोलो कि…\"; says what to add or leave out; gives the writer's name or another detail for it; or says they don't know a MISSING detail. Any language",
+                                 "false": "SAID is about something else: a question about their day, tasks or anything else, another task or email, a command for a timer, list or calendar, small talk or thanks"}}}).get("about", 1) >= 0.4
+        except AIError as e:
+            print("AI problem:", e)
+        return not words.is_question(said) or words.has(said, "it", "email", "mail", "draft")
+
     def revise(self, draft, change, lang):
         """The email with the change they asked for, or the same email if nothing could be changed. The AI sees the email as its own message
         and the request as their next one. When both came in one message, after SAID, it copied the email untouched every time."""
@@ -675,14 +692,20 @@ class Brain:
         shorter = words.wants_shorter(change)
         prompt = ("You wrote an email for a person. They now ask for a change. Carry it out and answer with the whole changed email. Never add facts, dates or "
                   "numbers that are not in the email or the request. Keep the greeting, what they ask for, every [blank] and the sign-off, with the line breaks "
-                  "between them. If the request gives what a [blank] asks for, put it there without the brackets. Keep the email in its own language unless the "
+                  "between them. A shorter email still has every name, date, number and length of time, like \"for two weeks\". If the request gives what a [blank] asks for, put it there without the brackets. Keep the email in its own language unless the "
                   "request asks for another.")
         user = change[:600] + (f"\n(At most {max(12, size(draft) * 2 // 3)} words in the body.)" if shorter else "")
-        for again in ("", " Your last answer left the email as it was. Make the change this time."):
+        again, best = "", {k: draft[k] for k in ("subject", "body")}
+        for _ in range(2):
             mail = self._write_mail("revise", prompt + again, user, source, None, draft={k: draft[k] for k in ("subject", "body")})
-            if flat(mail) != flat(draft) and not (shorter and size(mail) >= size(draft)):
-                return mail
-        return {k: draft[k] for k in ("subject", "body")}
+            if flat(mail) == flat(draft) or shorter and size(mail) >= size(draft):
+                again = " Your last answer left the email as it was. Make the change this time."
+                continue
+            best, lost = mail, words.numbers(draft["body"]) - words.numbers(mail["body"]) if shorter else set()
+            if not lost:
+                break
+            again = f" Your last answer left out something the reader needs. Keep the parts with: {', '.join(sorted(lost))}."
+        return best
 
     def _write_mail(self, job, prompt, user, source, lang, **more):
         """Writes it, checks it for made-up details, and tries once more. Sentences that still have them are removed."""
