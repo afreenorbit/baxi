@@ -24,6 +24,9 @@
 | The email agent | On the website: emails to the passport office (English), a professor (Hindi), an internet company (Kannada) and a landlord (Tamil), each ready in 3 to 5 seconds. A change, filling in a missing name and "yes" worked, and nothing was sent. A whole conversation with spoken replies cost ₹1.30 to ₹2.30 by Baxi's estimate. Asked six times for the account owner's details, it had none |
 | Managed Agents | Eight tasks (4 English, 2 Hindi, 2 Kannada): each got a first page, small steps and free times, in 4 to 8 seconds |
 
+- **A Baxi draft, sent for real:** a draft made on the website was put into Gmail, sent once, and arrived in a second account. Opening Gmail with **Open in my email app** was not part of that test.
+- **Content Studio:** the 15-second film was dubbed into 11 Indian languages. The first dubs turned "I ask before I book" into an order to the viewer; after a clearer line and a note,
+  Saaras heard Baxi say it will ask in all 11. No fluent speaker has reviewed them yet.
 - **Several requests in one sentence:** 12 sentences (7 English, 3 Hindi, 2 Kannada) were split correctly, each in under a second. The rules were
   adjusted on these same sentences.
 - **A whole pretend week:** a PDF with three dates, a plan for the day, ticking things off, then waking up on two later days. The calendar was a stand-in.

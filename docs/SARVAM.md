@@ -5,6 +5,8 @@ We used **Sarvam Cowork** to research the project and build the [email drafting 
 - The [task agent](../pi/baxi/agent.py) reads the supplied page, gathers sources, drafts a first page, splits work into steps and suggests free times.
 - The [email agent](../pi/baxi/mail_agent.py) researches the recipient and prepares a draft. [Baxi checks the draft](../pi/baxi/brain.py) against what the person supplied. The website lets the person copy it or open their mail app.
 
+We dubbed our [15-second film](videos/baxi_15s.mp4) into 11 Indian languages with **Sarvam Content Studio**, in the browser. Baxi's code does not call it. [Watch the dubs](../README.md#one-film-twelve-languages).
+
 Neither agent can send mail, book a time or delete an event. [Assistant](../pi/baxi/assistant.py) handles confirmations. The [API wrapper](../pi/baxi/sarvam_ai.py) records estimated usage and applies spending limits. [Test notes](STATUS.md) distinguish real service calls from practice mode.
 
 | Job | Product | Model | Price used by the limit |
