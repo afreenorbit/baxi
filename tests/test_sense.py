@@ -39,6 +39,27 @@ def test_yes_plans_the_sensible_version_without_half_an_hour_on_the_calendar(r):
     assert given == [None] and not task["draft"].get("slots") and task["prep"] == "ready" and not r.calendar.added
 
 
+@pytest.mark.parametrize("said, first", [(TOO_MUCH, True), ("I want to drink 2 litres of water every day", False)])
+def test_no_slot_even_if_it_was_taken_as_wanting_time(r, said, first):
+    """On the live website "drink 10 L every day" was read as kind "time", which looks for a free half hour by itself."""
+    before = r.ai._understand
+    r.ai._understand = lambda s, user: before(s, user) | {"intent": "new_task", "kind": "time"}
+    r.say(said)
+    if first:
+        r.say("yes")
+    r.work()
+    r.t += 30
+    r.a.tick()
+    task, = tasks(r)
+    assert not task["draft"].get("slot") and not task["draft"].get("slots") and r.a.mode not in ("confirm_book", "confirm_slots")
+
+
+def test_asking_for_free_time_still_finds_it(r):
+    r.say("find me free time to study")
+    r.work()
+    assert tasks(r)[0]["draft"]["slot"]
+
+
 def test_no_plans_nothing(r):
     r.say(TOO_MUCH)
     assert "haven't planned anything" in r.say("no")

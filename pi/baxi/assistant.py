@@ -2446,10 +2446,12 @@ class Assistant:
 
     def _save_new(self, r, lang, spread=False):
         """spread: done a little at a time through the day, so half an hour on the calendar makes no sense for it."""
+        if spread and r["kind"] == "time":                 # "I want to drink water every day" can be read as wanting time for it
+            r = {**r, "kind": "work"}
         task_id = self.store.add_task(self.person, r["title"], r["kind"], r["about"], r["recipient"],
                                       r["deadline"].isoformat() if r["deadline"] else None, lang,
                                       f"{r['time']:%H:%M}" if r["deadline"] and r["time"] else None)
-        if spread and r["kind"] == "work":
+        if spread:
             self.store.update(task_id, draft={"spread": True})
         return self._added(task_id, lang)
 
