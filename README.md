@@ -10,7 +10,7 @@ Tell Baxi what you keep putting off. It can draft the email, open a study sessio
 
 | Explore | Go straight to |
 | --- | --- |
-| The project | [Problem and solution](#problem-and-solution) · [New Year resolution](#new-year-resolution) · [Impact](#impact) |
+| The project | [Problem and solution](#problem-and-solution) · [New Year resolution](#new-year-resolution) · [Thinks before it plans](#it-thinks-before-it-plans) · [Impact](#impact) |
 | Try Baxi | [Website](#use-it-now-on-the-website) · [Android app](#the-phone-app) · [Desk robot](#tap-it-or-just-say-it) · [What to say](#what-to-say) |
 | Videos | [90 seconds and 15 seconds](#videos) · [What runs each scene](#what-you-see-and-what-runs-it) · [Dubbed into 11 languages](#one-film-twelve-languages) |
 | Screen tours | [Website routes](docs/GALLERY.md#website-routes) · [Mobile website](docs/GALLERY.md#website-on-a-phone) · [Android screens](phone_app/README.md#screen-tour) |
@@ -49,6 +49,16 @@ Open the [website](https://heybaxi.vercel.app/), choose **Look around first** an
 Baxi turned *skipping DSA* into **Practice DSA**. It treated chess as a second goal. If you only say *applying*, Baxi asks what you are applying for. Say *skip* to leave that item out.
 
 For a mixed list, Baxi offers emails first because it can draft them immediately, then quick errands, then longer work. Mark one item done to move on. You can return to the unfinished list later.
+
+## It thinks before it plans
+
+Tell Baxi you want to drink 10 litres of water every day and it won't just find you a free half hour. It says why that is too much, suggests 2 to 3 litres through the day, and saves nothing until you say yes.
+
+| It questions the goal | It plans the better one after a yes |
+| --- | --- |
+| ![In Hindi, Baxi says 10 litres of water a day is too much for the body and suggests 2 to 3 litres](docs/pictures/web/goal_asks.jpg) | ![After a yes, Baxi says it is starting on 2 to 3 litres of water](docs/pictures/web/goal_yes.jpg) |
+
+These are from the live website, in Hindi, with real Sarvam. **Sarvam 105B** does the check. A habit that lasts all day, like drinking water, gets small steps and no calendar slot. Ordinary tasks go straight through. It isn't perfect: a harmless but oversized goal, such as ten books by tonight, can still slip past. [The check](pi/baxi/brain.py) · [Its tests](tests/test_sense.py)
 
 ## Impact
 
