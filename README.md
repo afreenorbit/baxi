@@ -10,7 +10,7 @@ Tell Baxi what you keep putting off. It can draft the email, open a study sessio
 
 | Explore | Go straight to |
 | --- | --- |
-| The project | [Problem and solution](#problem-and-solution) · [New Year resolution](#new-year-resolution) · [Thinks before it plans](#it-thinks-before-it-plans) · [Impact](#impact) |
+| The project | [Problem and solution](#problem-and-solution) · [New Year resolution](#new-year-resolution) · [Thinks before it plans](#it-thinks-before-it-plans) · [Impact](#impact) · [What people told us](#what-people-told-us) |
 | Try Baxi | [Website](#use-it-now-on-the-website) · [Android app](#the-phone-app) · [Desk robot](#tap-it-or-just-say-it) · [What to say](#what-to-say) |
 | Videos | [90 seconds and 15 seconds](#videos) · [What runs each scene](#what-you-see-and-what-runs-it) · [Dubbed into 11 languages](#one-film-twelve-languages) |
 | Screen tours | [Website routes](docs/GALLERY.md#website-routes) · [Mobile website](docs/GALLERY.md#website-on-a-phone) · [Android screens](phone_app/README.md#screen-tour) |
@@ -73,6 +73,16 @@ In the guest demo, one sentence became **two tasks**. For the first, data struct
 | Review work away from the desk | A real Android phone showed one person's robot chats through Supabase. |
 
 These are individual runs. We have yet to measure how often people start or finish avoided tasks with Baxi. [Test conditions, language limitations and open questions](docs/STATUS.md)
+
+## What people told us
+
+We shared the link and watched people use it. At our last count the website had **7 sign-ups, 39 guest visits and more than 135 messages**, including some of our own tests.
+
+| What happened | What we changed |
+| --- | --- |
+| Someone asked for 10 litres of water a day and Baxi offered to book 30 minutes for it. They told us to add some intelligence before accepting a task. | Baxi now [checks that a goal makes sense](#it-thinks-before-it-plans) and suggests a better one first. |
+| A student with a lab exam the next day couldn't find the start button on a phone. It was below Baxi. | The start buttons are now at the top, and Talk, YES and NO [stay in sight on phones](#on-a-phone). |
+| Someone on X opened a setup guide and lost their place, because it replaced Baxi in the same tab. | Links to other websites open in a new tab. |
 
 ## Use it now, on the website
 
