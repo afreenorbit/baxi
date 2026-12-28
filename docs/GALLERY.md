@@ -95,7 +95,7 @@ Use the bottom bar to switch between the desk, Chats, Profile and Guide. Tap the
 
 | Home | Baxi | Chats | Profile |
 | --- | --- | --- | --- |
-| ![Mobile sign-in and guest entry](pictures/web/mobile-home.png) | ![Talk and type in a mobile browser](pictures/web/mobile-desk.png) | ![Guest chat about an internship email](pictures/web/mobile-chats.png) | ![Guest language settings](pictures/web/mobile-profile.png) |
+| ![Mobile sign-in and guest entry](pictures/web/mobile-home.png) | ![Talk, type or tap an example in a mobile browser](pictures/web/mobile-desk.png) | ![Guest chat about an internship email](pictures/web/mobile-chats.png) | ![Guest language settings](pictures/web/mobile-profile.png) |
 
 ## Android preview
 

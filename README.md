@@ -109,7 +109,17 @@ Here's how a study session looks in local practice mode. Upload an assignment, a
 | **Start a timer** | **Review the week** |
 | ![Ten-minute timer on the robot face](docs/pictures/web/timer.png) | ![Weekly water, breaks, mood and notes](docs/pictures/web/week.png) |
 
-[Follow a list to completion](docs/GALLERY.md#finishing-the-list) · [Explore the website on a phone](docs/GALLERY.md#website-on-a-phone)
+### On a phone
+
+The start buttons come first. **Talk**, the text box, **YES** and **NO** stay just above the menu while you scroll.
+
+| Start | Baxi's desk | A question |
+| --- | --- | --- |
+| ![The start buttons above Baxi on a phone](docs/pictures/web/mobile-home.png) | ![Talk and two example sentences on a phone](docs/pictures/web/mobile-desk.png) | ![Baxi questions 10 litres of water a day, with YES and NO in sight](docs/pictures/web/mobile-asks.png) |
+
+These phone pictures are from the free practice mode.
+
+[Follow a list to completion](docs/GALLERY.md#finishing-the-list) · [More phone screens](docs/GALLERY.md#website-on-a-phone)
 
 **Calendar access.** New Google Calendar connections are paused pending Google verification. New users get a demo calendar. Existing connections can still be disconnected in Profile. Google sign-in is separate.
 
