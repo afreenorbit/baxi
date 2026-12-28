@@ -414,3 +414,18 @@ def test_waking_it_never_says_yes_for_them(desk, monkeypatch):
     monkeypatch.setattr(desk.ai, "transcribe", lambda *a, **k: ("பேக்ஸி, ஏதோ ஒன்று", "ta-IN"))
     desk.page.post("/pi_talk?wake=1", data=WAV)
     assert desk.mailer.sent == []
+
+
+def test_no_word_on_the_website_was_left_in_english():
+    """Forgetting translate_screens.py leaves English words in the middle of a Tamil page."""
+    import json
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    import translate_screens as t
+    page, site = t.page_words(), t.site_words()
+    assert {"Home", "Baxi picks", "Blue", "Deep"} <= set(site)
+    laptop, website = (json.loads(f.read_text("utf-8")) for f in (t.PAGE, t.SITE))
+    left = {(lang, w) for lang in website for w in page + site if w not in laptop[lang] and w not in website[lang]}
+    assert len(website) == 22 and not left

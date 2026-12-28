@@ -20,6 +20,6 @@ const T=s=>WORDS[LANG]?.[s]||s;
 async function wear(lang){
   if(!Object.keys(WORDS).length){try{WORDS=await fetch('/words.json').then(r=>r.json())}catch{}
     for(const box of document.querySelectorAll('[data-words]')){const w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT,n=>n.data.trim()&&!n.parentElement.closest('script,style,svg,[data-same]')?1:2);while(w.nextNode())FIXED.push([w.currentNode,'data',w.currentNode.data]);
-      for(const n of box.querySelectorAll('[placeholder]'))FIXED.push([n,'placeholder',n.placeholder])}}
+      for(const [q,a] of [['[placeholder]','placeholder'],['.colour','title'],['.colour','ariaLabel']])for(const n of box.querySelectorAll(q))FIXED.push([n,a,n[a]])}}
   LANG=lang||'en-IN';document.documentElement.lang=LANG;
   for(const [n,a,en] of FIXED)n[a]=en.replace(en.trim(),()=>T(en.trim()))}

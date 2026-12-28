@@ -103,7 +103,9 @@ def site_words():
         page = (ROOT / f"website/ui/{name}.html").read_text("utf-8")
         text, _, code = page.partition("<body")
         body, _, code = (text + _ + code).partition("<script")
-        found += Fixed(body[body.find("<body"):]).found + [w for call in ("T", "trouble", "say", "none") for w in inside(code, call)]
+        found += Fixed(body[max(0, body.find("<body")):]).found + [w for call in ("T", "trouble", "say", "none") for w in inside(code, call)]
+    colours = re.search(r"COLOURS=\{(.*?)\}", (ROOT / "website/ui/start.html").read_text("utf-8"))[1]
+    found += [a for a, _ in STRING.findall(colours) if a[:1] != "#"]
     found += re.findall(r'Response\("([^"]{20,})", status=', server) + ["Today", "Yesterday", "Earlier", "Something went wrong. Try again in a moment.",
               "I can't reach the internet. Check your connection.", "Sarvam reads it and may keep it for up to 8 days. Up to 4 MB."]
     return [x for x in tidy(found) if len(x) > 2 and "@" not in x and not re.search(r"[<>\\]", x)]
