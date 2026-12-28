@@ -182,12 +182,12 @@ async function post(path,body,type='text/plain',shown='',extra={}){
   busy++;status('Thinking…',true);bubble('me',shown);
   try{const r=await fetch('/api/'+path,{method:'POST',body,headers:{...H,'Content-Type':type,...extra}});refresh();await hear(r,shown)}
   catch{fail("Can't reach Baxi")}
-  busy--;if(!busy&&!rec)status();
+  busy--;if(!busy&&!rec){status();goOn()}
 }
 const say=t=>post('text',t,'text/plain',t);
 $('yes').onclick=()=>say('yes');$('no').onclick=()=>say('no');
 document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>say(b.dataset.say));
-$('typed').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t){$('text').value='';if(playing)playing.pause();say(t)}};
+$('typed').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t){talking=false;$('text').value='';if(playing)playing.pause();say(t)}};
 for(const [code,name] of Object.entries(LANGUAGES)){const o=add($('language'),'option',IN_ENGLISH[code]?name+' · '+IN_ENGLISH[code]:name);o.value=code;o.lang=code}
 $('language').onchange=async()=>{const r=await fetch('/api/language',{method:'POST',body:$('language').value,headers:H}).catch(()=>null);fail(r?.ok?'':r?(await r.text()).replace(/<title[^]*?<\/title>|<[^>]*>/g,' ').replace(/\s+/g,' ').replace(/^ ?Bad Request /,'').trim():"Can't reach Baxi");$('language').blur();refresh()};
 $('fresh').onclick=()=>{$('chat').replaceChildren();post('new_chat','')};
@@ -230,9 +230,12 @@ function drawMic(state){const was=piMic;piMic=state;if(rec||(!state&&!was))retur
   status(state==='open'?'Listening… just speak to Baxi':state==='hearing'?'Hearing you…':state==='thinking'||state==='send'?'Thinking…':state==='ear'?'Say “Hello Baxi”, or press Talk':undefined,!!state&&state!=='off'&&state!=='ear')}
 async function piTalk(){if(playing)playing.pause();fail('');
   await fetch('/api/mic',{method:'POST',body:piMic==='hearing'?'send':piMic==='open'?'off':'on',headers:H}).catch(()=>fail("Can't reach Baxi"));refresh()}
-async function micOn(){
-  if(rec||busy)return;if(playing)playing.pause();fail('');
-  const r=rec={chunks:[]};
+let talking=false;                                // after you press Talk, Baxi listens again when it has answered, until you stop or say nothing
+function goOn(){if(talking&&!$('error').textContent&&!rec&&!busy&&!piMic&&!practice&&!call&&!other&&!document.hidden&&!$('call').open&&!$('cam').open)micOn(true);else talking=false}
+async function micOn(again=false){
+  if(!again&&busy&&playing){talking=true;playing.pause();return}      // you spoke up while Baxi was talking: it stops and listens
+  if(rec||busy)return;if(playing)playing.pause();fail('');talking=true;
+  const r=rec={chunks:[],again};
   try{
     r.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
     r.ctx=new AudioContext({sampleRate:16000});await r.ctx.resume();
@@ -241,18 +244,19 @@ async function micOn(){
     node.onaudioprocess=ev=>{if(rec!==r)return;const d=new Float32Array(ev.inputBuffer.getChannelData(0));r.chunks.push(d);
       let sum=0;for(const x of d)sum+=x*x;$('wave').style.setProperty('--loud',Math.min(1,.2+Math.sqrt(sum/d.length)*10));
       const result=r.watch.hear(Math.sqrt(sum/d.length),performance.now());
+      if(r.watch.spoke)micSays(T('Send'));
       if(result==='finished')micOff();else if(result==='nothing')micOff(false);
       else status(r.watch.spoke&&r.watch.quiet>2000?T('Listening… sending in {n}',{n:Math.ceil((SILENCE-r.watch.quiet)/1000)}):'Listening…',true)};
     src.connect(node);node.connect(r.ctx.destination);
-    $('mic').classList.add('on');micSays(T('Send'));status('Listening…',true);
+    $('mic').classList.add('on');micSays(T(again?'Stop':'Send'));status('Listening…',true);
     fetch('/api/state',{method:'POST',body:'listening',headers:H}).catch(()=>{});
     r.timer=setTimeout(micOff,noting?118000:60000);      // a note may be two minutes long
-  }catch{r.stream?.getTracks().forEach(t=>t.stop());rec=null;fail('Please allow the microphone, or type instead.')}
+  }catch{r.stream?.getTracks().forEach(t=>t.stop());rec=null;talking=false;fail('Please allow the microphone, or type instead.')}
 }
 function micOff(send=true){
   const r=rec;if(!r?.watch)return;rec=null;clearTimeout(r.timer);r.stream.getTracks().forEach(t=>t.stop());
   const rate=r.ctx.sampleRate;r.ctx.close();$('mic').classList.remove('on');micSays(T('Talk'));status();
-  if(send===false||!r.watch.spoke){fail("I didn't hear anything. Press Talk to try again.");return}
+  if(send===false||!r.watch.spoke){talking=false;if(!r.again)fail("I didn't hear anything. Press Talk to try again.");return}
   const all=r.chunks.reduce((a,c)=>a+c.length,0),n=Math.min(all,Math.ceil(((r.watch.lastVoice-r.watch.start)/1000+1.2)*rate));   // leave out the silence at the end
   const v=new DataView(new ArrayBuffer(44+n*2)),s=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
   s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
@@ -412,7 +416,7 @@ if(SITE){for(const e of ['pointerdown','keydown','pointermove'])addEventListener
 const PAGE=Math.random().toString(36).slice(2);let other=false;
 async function claim(){try{await fetch('/page',{method:'POST',body:PAGE,headers:H});other=false;status()}catch{}}
 for(const e of ['pointerdown','keydown'])addEventListener(e,()=>{if(other)claim()},true);
-async function listen(){await claim();for(;;){try{if(napping)await new Promise(r=>setTimeout(r,500));else if(other)status('Baxi is talking in another window. Click here to use this one.');else if(!rec&&!busy&&!playing){const r=await fetch('/api/events?wait=1&page='+PAGE);if(r.status===409){other=true;if(playing)playing.pause();continue}if(r.status===200){while(rec||busy||playing)await new Promise(r=>setTimeout(r,100));busy++;refresh();await hear(r);busy--;if(!busy&&!rec)status()}else if(r.status!==204)throw 0;await new Promise(r=>setTimeout(r,50));continue}}catch{}await new Promise(r=>setTimeout(r,500))}}
+async function listen(){await claim();for(;;){try{if(napping)await new Promise(r=>setTimeout(r,500));else if(other)status('Baxi is talking in another window. Click here to use this one.');else if(!rec&&!busy&&!playing){const r=await fetch('/api/events?wait=1&page='+PAGE);if(r.status===409){other=true;if(playing)playing.pause();continue}if(r.status===200){while(rec||busy||playing)await new Promise(r=>setTimeout(r,100));busy++;refresh();await hear(r);busy--;if(!busy&&!rec){status();goOn()}}else if(r.status!==204)throw 0;await new Promise(r=>setTimeout(r,50));continue}}catch{}await new Promise(r=>setTimeout(r,500))}}
 SITE?live():(function picture(){const i=new Image();i.onload=()=>{$('screen').src=i.src;setTimeout(picture,120)};i.onerror=()=>setTimeout(picture,2000);i.src='/api/screen.png?'+Date.now()})();
 if(!SITE)(function mirror(){const i=new Image();i.onload=()=>{$('webcam').src=i.src;$('you').hidden=false;setTimeout(mirror,100)};i.onerror=()=>{$('you').hidden=true;setTimeout(mirror,2000)};i.src='/camera.jpg?'+Date.now()})();
 $('again').onclick=async()=>{$('again').disabled=true;status('Looking again…',true);try{await fetch('/camera/again',{method:'POST',headers:H})}catch{}setTimeout(()=>{$('again').disabled=false;status()},3000)};
