@@ -225,6 +225,17 @@ def tone(length=3, level=8000):
     return pack((np.sin(t / 8) * level).astype(np.int16).tobytes(), 16000)
 
 
+def test_the_deep_voice_and_a_clock_said_like_people_say_it(tmp_path):
+    ai, seen, _ = sarvam(tmp_path, {"text-to-speech": {"request_id": "1", "audios": [base64.b64encode(tone()).decode()]}})
+    ai.speak("It is 18 : 24 now", "en-IN")
+    ai.voice = "deep"
+    ai.speak("It is 18 : 24 now", "en-IN")
+    ai.speak("ನಮಸ್ಕಾರ", "kn-IN"), ai.speak("നമസ്കാരം", "ml-IN")
+    sent = [json.loads(r.content) for r in seen]
+    assert [b["speaker"] for b in sent] == ["aparna_en_companion", "shubh_en_recovery", "chetan_kn_conversation", "anagha_ml_companion"]
+    assert sent[0]["text"] == sent[1]["text"] == "It is 6:24 PM now"
+
+
 def test_sarvam_speech_requests(tmp_path):
     wav = tone()
     ai, seen, store = sarvam(tmp_path, {"text-to-speech": {"request_id": "1", "audios": [base64.b64encode(wav).decode()]},
