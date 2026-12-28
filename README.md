@@ -29,7 +29,7 @@ Baxi tackles that first decision. A Sarvam agent can prepare a first page and sp
 | Where | What you can do | What you need |
 | --- | --- | --- |
 | [Website](https://heybaxi.vercel.app/) | Talk, type, upload notes, make a plan and review drafts | A browser. Guest access is available now. |
-| Desk robot | Resume work at your desk, use touch controls and keep personal tasks private | Raspberry Pi 5, touchscreen, presence sensor and a laptop for face recognition |
+| Desk robot | Resume work at your desk, use touch controls and keep personal tasks private | Raspberry Pi 5, 2.8 inch LCD touchscreen, HC-SR501 presence sensor and a laptop for face recognition |
 | Android companion | Read conversations from your robot and update your profile | A configured robot account and an Android build. Public release is planned. |
 
 ## New Year resolution
@@ -121,6 +121,10 @@ These phone pictures are from the free practice mode.
 
 [Follow a list to completion](docs/GALLERY.md#finishing-the-list) · [More phone screens](docs/GALLERY.md#website-on-a-phone)
 
+**Share it.** Send someone [heybaxi.vercel.app](https://heybaxi.vercel.app/) and this picture is set to appear with the link.
+
+![The picture for shared links: Baxi holds a DBMS assignment and asks to add it to the calendar](website/ui/pictures/card.jpg)
+
 **Calendar access.** New Google Calendar connections are paused pending Google verification. New users get a demo calendar. Existing connections can still be disconnected in Profile. Google sign-in is separate.
 
 **Gmail.** Profile shows a greyed-out **Connect my Gmail** button marked *Coming soon*. It is not built yet. The plan is one Google permission, to send only. Baxi would send after your yes and could not read your inbox.
@@ -148,7 +152,7 @@ This is the real screen, filmed on a desk. A tap says yes. A tap on "tired" turn
 | | |
 | --- | --- |
 | ![Presence sensor, LCD touchscreen and Raspberry Pi 5 on a desk](docs/pictures/on_the_desk.jpg) | ![Baxi corrects a wrong number to six](docs/pictures/viva.jpg) |
-| **Real parts on a desk.** A Raspberry Pi 5, an LCD touchscreen and a presence sensor. | **It takes your viva.** Three questions from your own PDF. It catches a wrong answer and tells you the right one. |
+| **Real parts on a desk.** A Raspberry Pi 5, an LCD touchscreen and an HC-SR501 presence sensor. | **It takes your viva.** Three questions from your own PDF. It catches a wrong answer and tells you the right one. |
 | ![The LCD asks: Add Robotics meeting, today at 1 PM? YES or NO](docs/pictures/asks_first.jpg) | ![Baxi is calling you, on a phone](docs/pictures/call.jpg) |
 | **It asks first.** Nothing goes into your Google Calendar without your yes. | **It calls your real phone.** It tells you your day and sends you back to work. |
 
