@@ -331,7 +331,7 @@ const TODAY='Nothing yet. Try: “today I want to learn graphs, buy milk and cal
 const AVOIDED={'en-IN':'My DBMS assignment is due Friday and I keep avoiding it','hi-IN':'मुझे शुक्रवार तक DBMS असाइनमेंट जमा करना है','kn-IN':'ಶುಕ್ರವಾರ DBMS ಅಸೈನ್‌ಮೆಂಟ್ ಕೊಡಬೇಕು, ಆದರೆ ನಾನು ಅದನ್ನು ಮುಂದೂಡುತ್ತಲೇ ಇದ್ದೇನೆ'};
 let lastTries='';
 function drawTries(s){const lines=[AVOIDED[shownIn],/[“"](.+)[”"]/.exec(T(TODAY))?.[1].replace(/[.।]$/,'')].filter(Boolean),
-    fresh=SITE&&owner&&!busy&&!rec&&!s.tasks.length&&!s.day?.items.length&&!s.yes_no&&!s.session&&!s.viva&&!s.document&&!$('chat').querySelector('.me');
+    fresh=SITE&&owner&&(!busy||playing)&&!rec&&!s.tasks.length&&!s.day?.items.length&&!s.yes_no&&!s.session&&!s.viva&&!s.document&&!$('chat').querySelector('.me');
   $('tries').hidden=!fresh;const key=lines.join('|');if(key===lastTries)return;lastTries=key;
   $('tries').replaceChildren();for(const line of lines)add($('tries'),'button','“'+line+'”').onclick=()=>{$('tries').hidden=true;if(playing)playing.pause();say(line)}}
 

@@ -121,7 +121,8 @@ class PracticeAI:
             else:
                 t = re.sub(r"^.*?\b(have to|need to|must|want to|should)\b", "", said, flags=re.I)
                 t = re.sub(r"^\s*(finish|write|do|complete|submit|prepare)\s+(the |my |a )?", "", t, flags=re.I)
-                out["title"] = re.split(r"\b(?:by|due|before|on)\b|,", t.strip(" ."))[0].strip()[:40] or said[:40]
+                t = re.sub(r"^\s*(my|the)\s+", "", t, flags=re.I)
+                out["title"] = re.split(r"\b(?:(?:is|are) )?(?:by|due|before|on)\b|,", t.strip(" ."))[0].strip()[:40] or said[:40]
         return out
 
     def _sense(self, said, user):

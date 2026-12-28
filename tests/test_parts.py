@@ -769,3 +769,12 @@ def test_a_new_conversation_begins_when_they_sit_down_or_press_new_chat(tmp_path
     r.leave()
     r.sit("Afreen")
     assert r.store.chat_spent == 0
+
+
+@pytest.mark.parametrize("said, title", [("My DBMS assignment is due Friday and I keep avoiding it", "DBMS assignment"),      # the first example a visitor taps
+                                         ("my lab record is due tomorrow", "lab record"), ("I have to finish the lab report by Monday", "lab report")])
+def test_practice_mode_names_a_task_properly(tmp_path, said, title):
+    from baxi.practice_ai import PracticeAI
+    ai = PracticeAI.__new__(PracticeAI)
+    ai._date = lambda said: ""
+    assert ai._understand(said, "")["title"] == title
