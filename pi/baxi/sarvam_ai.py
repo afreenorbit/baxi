@@ -27,7 +27,7 @@ import unicodedata
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import sound
+from . import sound, words
 from .letters import BORROWED, for_voice
 
 STT_MODEL, THINK_MODEL, CHAT_MODEL, TTS_MODEL = "saaras:v4", "sarvam-105b", "sarvam-105b-conversations", "bulbul:v4-flash"
@@ -37,6 +37,8 @@ NAME_ALOUD = {"en-IN": "Backsy", "hi-IN": "बैक्सी", "kn-IN": "ಬ್
 VOICES = {"en-IN": "aparna_en_companion", "hi-IN": "suman_hi_companion", "kn-IN": "chaitra_kn_conversation",
           "bn-IN": "roopa_bn_conversational", "gu-IN": "pooja_gu_conversational", "ml-IN": "anagha_ml_companion", "mr-IN": "ishita_mr_conversational",
           "od-IN": "rashmita_or_companion", "pa-IN": "anand_pa_conversation", "ta-IN": "nila_ta_customer", "te-IN": "sravani_te_companion"}
+DEEP = {"en-IN": "shubh_en_recovery", "hi-IN": "kabir_hi_conversational", "kn-IN": "chetan_kn_conversation", "bn-IN": "bimal_bn_suspense",
+        "gu-IN": "bhavik_gu_conversation", "mr-IN": "nilesh_mr_conversation", "ta-IN": "gokul_ta_narration", "te-IN": "tarun_te_narration"}      # the other choice in Profile
 OWN = {"en-IN", "hi-IN", "kn-IN"}                               # heard without choosing them first. The rest: interpreter.py
 HEARD = set(VOICES) | set(BORROWED)                            # Saaras and Translate know all 23
 SWITCH_WORDS = 5                                               # speaking this many words of a new language is enough to change to it
@@ -175,6 +177,7 @@ class SarvamAI:
             client = Client(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=60)
         self.client = client
         self.agent = self.mail_agent = None
+        self.voice = ""                                        # "deep" for the second voice
         self.bad_hints = None                                  # hint words that Saaras refused
         self.on_use = lambda product: None                     # the assistant listens, to show Sarvam at work
 
@@ -262,8 +265,8 @@ class SarvamAI:
         return sound.join([self._say(piece, lang) for piece in sentences(text)] or [sound.pack(b"\0\0" * 2000, 22050)])
 
     def _say(self, text, lang):
-        text, lang = for_voice(text, lang)
-        voice = VOICES.get(lang, VOICES["en-IN"])
+        text, lang = for_voice(words.clock_aloud(text, lang), lang)
+        voice = (DEEP if self.voice == "deep" else {}).get(lang) or VOICES.get(lang, VOICES["en-IN"])
         text = re.sub(r"\bBaxi\b|बैक्सी|बक्सी|ಬ್ಯಾಕ್ಸಿ|ಬಕ್ಸಿ", NAME_ALOUD.get(lang, NAME_ALOUD["en-IN"]), text)
         path = self.cache / (hashlib.sha256(f"{TTS_MODEL}|{voice}|{lang}|{text}".encode()).hexdigest() + ".wav")
         if path.exists():

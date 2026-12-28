@@ -174,6 +174,7 @@ class OneBaxi:
             self.pretend.saved, self.pretend.version = kept.get("events") or {}, len(kept.get("events") or {})
             calendar = Calendar(self.pretend)
         pi, self.assistant, self.display, self.ai = build(mine, {self.name: person}, store=store, calendars={self.name: calendar}, start_worker=False)
+        self.ai.voice = profile.get("voice") or ""
         a = self.assistant
         a.caller, a.phone = None, None
         a.allowance, a.own_mail = WebAllowance(site.cloud, site.lock, me), True

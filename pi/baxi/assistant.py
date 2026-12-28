@@ -2457,7 +2457,7 @@ class Assistant:
 
     def _talk(self, tasks, doc, lang):
         """An ordinary chat, and the wellness diary."""
-        facts = (f"It is {self.now():%A %d %B, %H:%M}. {self.wellness.summary(self.person, self.sat_since)} Their name is {self.person}. "
+        facts = (f"It is {self.now():%A %d %B}, {words.say_clock(self.now(), EN)}. {self.wellness.summary(self.person, self.sat_since)} Their name is {self.person}. "
                  f"Their tasks: {'; '.join(t['title'] + (', due ' + self.due(t, EN) if t['deadline'] else '') for t in tasks[:5]) or 'none on your list'}. "
                  "You can't see their calendar in this chat, so never say they are free or have nothing on. "
                  + (f"You have read their document {doc['name']}." if doc else

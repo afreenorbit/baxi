@@ -142,9 +142,9 @@ ask('/me').then(r=>{
   $('under').hidden=true;
   $('google').classList.remove('main');
   for(const a of document.querySelectorAll('.enter')){
-    a.href=r.data.ready?'/baxi':'/start';
+    a.href='/baxi';
     a.querySelector('svg')?.remove();
-    (a.querySelector('span')||a).textContent=r.data.ready?'Open Baxi':'Finish setup';
+    (a.querySelector('span')||a).textContent='Open Baxi';
     a.hidden=false;
   }
 });

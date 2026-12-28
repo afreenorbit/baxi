@@ -387,7 +387,10 @@
   "Your Baxi": "आपका Baxi",
   "Your account": "आपका अकाउंट",
   "Your calendar isn't connected. At Google, tick both calendar boxes and press Continue.": "आपका कैलेंडर कनेक्ट नहीं है। Google पर, दोनों कैलेंडर बॉक्स पर टिक करें और Continue दबाएं।",
-  "Your colour on Baxi's screen": "Baxi की स्क्रीन पर आपका रंग"
+  "Your colour on Baxi's screen": "Baxi की स्क्रीन पर आपका रंग",
+  "Baxi's voice": "बैक्सी की आवाज़",
+  "Soft": "कोमल",
+  "Deep": "भारी"
  },
  "kn-IN": {
   "10 minutes": "10 ನಿಮಿಷಗಳು",
@@ -452,7 +455,10 @@
   "Your Baxi": "ನಿಮ್ಮ ಬಾಕ್ಸಿ",
   "Your account": "ನಿಮ್ಮ ಖಾತೆ",
   "Your calendar isn't connected. At Google, tick both calendar boxes and press Continue.": "ನಿಮ್ಮ ಕ್ಯಾಲೆಂಡರ್ ಕನೆಕ್ಟ್ ಆಗಿಲ್ಲ. Google ನಲ್ಲಿ, ಎರಡೂ ಕ್ಯಾಲೆಂಡರ್ ಬಾಕ್ಸ್‌ಗಳನ್ನು ಟಿಕ್ ಮಾಡಿ ಮತ್ತು Continue ಒತ್ತಿ.",
-  "Your colour on Baxi's screen": "ಬಕ್ಸಿಯ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಬಣ್ಣ"
+  "Your colour on Baxi's screen": "ಬಕ್ಸಿಯ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಬಣ್ಣ",
+  "Baxi's voice": "ಬ್ಯಾಕ್ಸಿಯ ಧ್ವನಿ",
+  "Soft": "ಮೃದು",
+  "Deep": "ಗಡಸು"
  },
  "kok-IN": {
   "10 minutes": "10 मिनटां",

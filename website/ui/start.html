@@ -26,6 +26,7 @@
       <div class="field"><label for="name">Name</label><input type="text" id="name" maxlength="24" autocomplete="given-name" required></div>
       <label id="langLabel">Language</label><div class="languages" id="languages" role="group" aria-labelledby="langLabel" data-same></div>
       <p class="small" style="margin:10px 0 20px">Baxi's voice, its screen and this page all change. You can switch any time by saying "speak in Tamil".</p>
+      <div id="voiceBox"><label id="voiceLabel">Baxi's voice</label><div class="choices" id="voices" role="group" aria-labelledby="voiceLabel" style="margin-bottom:20px"><button type="button" data-v="">Soft</button><button type="button" data-v="deep">Deep</button></div></div>
       <label id="colourLabel">Your colour on Baxi's screen</label><div class="choices" id="colours" role="group" aria-labelledby="colourLabel" data-same></div>
     </section>
     <section id="calendar"><h2>Google Calendar</h2>
@@ -63,21 +64,23 @@
 <script src="/ui/languages.js"></script><script src="/ui/site.js"></script>
 <script>
 const COLOURS={'':'Baxi picks','#50b4ff':'Blue','#ff78be':'Pink','#ffe646':'Yellow','#b996ff':'Purple','#46e1d7':'Teal','#ffa840':'Orange'},TEXTS=['name','what_i_do','working_on','about'];
-let me={},language='en-IN',colour='',minutes=10,changed=false,later;
+let me={},language='en-IN',colour='',voice='',minutes=10,changed=false,later;
 function press(box,key,value){for(const b of $(box).children)b.setAttribute('aria-pressed',b.dataset[key]===String(value))}
 function look(){clearTimeout(later);later=setTimeout(()=>{const q=new URLSearchParams({name:$('name').value.trim()||'you',lang:language,colour:colour||'#50b4ff'}),i=new Image();i.onload=()=>{$('lcd').src=i.src;$('lcd').hidden=false};i.src='/preview.png?'+q},180)}
 const touched=()=>{changed=true;$('saved').textContent=''};
-for(const [code,name] of Object.entries(LANGUAGES)){const b=make('button',name);b.type='button';b.dataset.lang=code;b.lang=code;if(IN_ENGLISH[code])b.append(make('small',IN_ENGLISH[code]));b.onclick=()=>{language=code;press('languages','lang',code);touched();look();wear(code)};$('languages').append(b)}
+for(const [code,name] of Object.entries(LANGUAGES)){const b=make('button',name);b.type='button';b.dataset.lang=code;b.lang=code;if(IN_ENGLISH[code])b.append(make('small',IN_ENGLISH[code]));b.onclick=()=>{language=code;press('languages','lang',code);voices();touched();look();wear(code)};$('languages').append(b)}
 for(const [c,name] of Object.entries(COLOURS)){const b=make('button',c?'':name,c?'colour':'');b.type='button';b.dataset.c=c;b.setAttribute('aria-label',name);b.title=name;if(c){b.style.background=c;b.style.setProperty('--c',c)}b.onclick=()=>{colour=c;press('colours','c',c);touched();look()};$('colours').append(b)}
+const voices=()=>{press('voices','v',voice);$('voiceBox').hidden=['ml-IN','od-IN','pa-IN'].includes(language)};      // Sarvam has one voice for these
+for(const b of $('voices').children)b.onclick=()=>{voice=b.dataset.v;voices();touched()};
 for(const b of $('minutes').children)b.onclick=()=>{minutes=+b.dataset.n;press('minutes','n',minutes);touched()};
 const own=()=>{const now=$('phone').value.replace(/\D/g,'').slice(-10);$('mineBox').hidden=!now||now===(me.phone||'').slice(-10)};
 $('form').addEventListener('input',e=>{touched();if(e.target.id==='name')look();if(e.target.id==='phone')own()});
 const trouble=m=>{$('problem').textContent=m?T(m):'';$('problem').hidden=!m};
-const all=()=>({...Object.fromEntries(TEXTS.map(k=>[k,$(k).value])),language,colour,minutes,nudges:$('nudges').checked,save_chats:$('save_chats').checked,...(me.guest?{}:{phone:$('phone').value,phone_is_mine:$('phoneMine').checked})});
+const all=()=>({...Object.fromEntries(TEXTS.map(k=>[k,$(k).value])),language,colour,voice,minutes,nudges:$('nudges').checked,save_chats:$('save_chats').checked,...(me.guest?{}:{phone:$('phone').value,phone_is_mine:$('phoneMine').checked})});
 async function save(more={}){trouble('');const r=await ask('/me',{method:'POST',body:{...all(),...more}});if(r.ok){changed=false;show(r.data)}else trouble(r.why);return r.ok}
 $('form').onsubmit=async e=>{e.preventDefault();const first=!me.ready;$('save').disabled=true;if(await save({ready:true})){if(first){location.href='/baxi';return}$('saved').textContent=T('Saved')}$('save').disabled=false};
 $('disconnect').onclick=()=>save({calendar:false});
-function show(p){me=p;for(const k of TEXTS)$(k).value=p[k]||'';language=p.language||'en-IN';colour=p.colour||'';minutes=p.minutes||10;press('languages','lang',language);press('colours','c',colour);press('minutes','n',minutes);
+function show(p){me=p;for(const k of TEXTS)$(k).value=p[k]||'';language=p.language||'en-IN';colour=p.colour||'';voice=p.voice||'';minutes=p.minutes||10;press('languages','lang',language);voices();press('colours','c',colour);press('minutes','n',minutes);
   $('nudges').checked=p.nudges!==false;$('save_chats').checked=p.save_chats!==false;$('phone').value=(p.phone||'').replace('+91','');$('phoneMine').checked=false;own();$('email').textContent=p.email||'';
   $('title').textContent=T(p.ready?'Your Baxi':"Let's set up your Baxi");$('save').textContent=T(p.ready?'Save':'Start with Baxi');$('account').hidden=!p.ready;
   $('calls').hidden=!p.phone_calls;$('calendar').hidden=$('gmail').hidden=p.guest||!p.google;$('disconnect').hidden=!p.calendar;$('connect').hidden=!!p.calendar;$('calNote').hidden=!!p.calendar;$('calWords').hidden=!p.calendar;$('calWords').textContent=p.calendar?T('Connected')+(p.calendar===true?'':': '+p.calendar):T('Baxi reads you your day, reminds you before events, and finds free time for your tasks. It adds or deletes something only after your yes.');

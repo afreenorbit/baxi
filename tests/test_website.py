@@ -87,10 +87,25 @@ def rest(app, seconds=3.0):
 def test_signing_in_makes_an_account_once(web):
     app = web()
     c = sign_in(app)
-    assert c.answer.location == "/start" and c.get("/me").json["name"] == "Ann"
-    c.post("/me", json={"ready": True}, headers=H)
+    assert c.answer.location == "/baxi" and c.get("/me").json["name"] == "Ann" and c.get("/me").json["ready"]      # no form first
+    assert c.get("/baxi").status_code == 200
     again = sign_in(app)
     assert again.answer.location == "/baxi" and len(app.site.cloud.people) == 1
+
+
+def test_someone_who_never_finished_the_old_form_gets_in(web):
+    app = web()
+    c = sign_in(app)
+    c.post("/me", json={"ready": False}, headers=H)
+    assert c.get("/baxi").status_code == 200 and sign_in(app).answer.location == "/baxi"
+
+
+@pytest.mark.parametrize("picked, kept", [("deep", "deep"), ("", ""), ("nobody", ""), (5, "")])
+def test_they_can_change_baxis_voice(web, picked, kept):
+    app = web()
+    c = ready(app, voice=picked)
+    say(c, "hello")
+    assert c.get("/me").json["voice"] == kept and [h.ai.voice for h in app.site.homes.values()] == [kept]
 
 
 def test_signing_in_asks_google_only_who_you_are(web):

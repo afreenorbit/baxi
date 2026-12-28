@@ -121,3 +121,11 @@ def test_four_digit_times(text, clock):
 def test_english_months_name_a_day(text, yes):
     from baxi.dates import names_a_day
     assert names_a_day(text) == yes
+
+
+@pytest.mark.parametrize("text, lang, said", [
+    ("Your class is at 18:24.", "en-IN", "Your class is at 6:24 PM."), ("It is 18 : 24", "en-IN", "It is 6:24 PM"), ("at 00:05", "en-IN", "at 12:05 AM"),
+    ("at 6 : 24 PM", "en-IN", "at 6:24 PM"), ("at 9:30", "en-IN", "at 9:30"), ("शाम 18:24 बजे", "hi-IN", "शाम 6:24 बजे"), ("மணி 18:24", "ta-IN", "மணி 6:24"),
+    ("15:30 minutes left", "en-IN", "15:30 minutes left"), ("01:15:30", "en-IN", "01:15:30"), ("a ratio of 3:2", "en-IN", "a ratio of 3:2")])
+def test_the_voice_says_a_clock_like_people_do(text, lang, said):
+    assert words.clock_aloud(text, lang) == said

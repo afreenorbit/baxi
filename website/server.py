@@ -247,8 +247,6 @@ def create_site(site, start=True):
         p = site.lock.open(site.cloud.person(me))
         if not p:
             return leave(redirect("/"))
-        if not p.get("ready"):
-            return redirect("/start")
         html = (LAPTOP / "index.html").read_text("utf-8")
         extra = (UI / "menu.html").read_text("utf-8").replace("{{settings}}", json.dumps({"guest": guest}))
         return Response(html.replace("<!--note-->", extra).replace("</head>", '<link rel="stylesheet" href="/ui/menu.css?v=3"><link rel="icon" href="/ui/icon.png"></head>'),
@@ -331,10 +329,10 @@ def create_site(site, start=True):
             me = site.lock.name_for("google", found["sub"])
             p = site.lock.open(site.cloud.person(me))
             if not p:
-                p = {"name": clean(found["name"], 24) or "Friend", "email": found["email"], "language": "en-IN", "save_chats": True, "nudges": True, "minutes": 10}
+                p = {"name": clean(found["name"], 24) or "Friend", "email": found["email"], "language": "en-IN", "save_chats": True, "nudges": True, "minutes": 10, "ready": True}      # no form first: Profile can wait
                 site.cloud.save_person(me, site.lock.shut(p), False)
                 site.workers.submit(site.cloud.tidy)
-            answer = remember(redirect("/baxi" if p.get("ready") else "/start"), me)
+            answer = remember(redirect("/baxi"), me)
         answer.delete_cookie(TRIP, path="/google")
         return answer
 
@@ -406,6 +404,8 @@ def create_site(site, start=True):
                 p["colour"] = d["colour"] if d["colour"] in COLOURS else ""
             if "minutes" in d:
                 p["minutes"] = d["minutes"] if d["minutes"] in (5, 10, 25) else 10
+            if "voice" in d:
+                p["voice"] = "deep" if d["voice"] == "deep" else ""
             for k in ("nudges", "save_chats", "ready"):
                 if k in d:
                     p[k] = d[k] is True
@@ -422,7 +422,7 @@ def create_site(site, start=True):
             change(me, p)
         return jsonify(signed_in=True, guest=guest, google=bool(site.google), phone_calls=site.calls and not guest, calls_a_day=site.calls_a_day,
                        calendar=(p.get("calendar") or {}).get("email", "") or bool(p.get("calendar")),
-                       **{k: p.get(k) for k in ("name", "email", "language", "colour", "minutes", "nudges", "save_chats", "ready", "phone", "what_i_do", "working_on", "about")})
+                       **{k: p.get(k) for k in ("name", "email", "language", "voice", "colour", "minutes", "nudges", "save_chats", "ready", "phone", "what_i_do", "working_on", "about")})
 
     # ---------- their chats ----------
     @app.route("/my/chats", methods=["GET", "DELETE"])

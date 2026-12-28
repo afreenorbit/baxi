@@ -842,6 +842,21 @@ def say_clock(when, lang):
     return f"{part} {when.hour % 12 or 12}{minutes} {'बजे' if lang == HI else 'ಗಂಟೆ'}"
 
 
+_CLOCK = re.compile(r"(?<![\d:.])([01]?\d|2[0-3]) ?: ?([0-5]\d)(?! ?:|\d|\.\d)(\s*(?:[ap]\.?m\b\.?|min(?:ute)?s?\b))?", re.I)
+
+
+def clock_aloud(text, lang):
+    """For the voice: "18:24" and "18 : 24" become "6:24 PM", or "6:24" in the other languages."""
+    def fix(m):
+        hour, minute, after = int(m[1]), f"{int(m[2]):02d}", m[3] or ""
+        if after.strip().lower().startswith("min"):
+            return m[0]                                    # 15:30 minutes is how long, not when
+        if 0 < hour < 13:
+            return f"{hour}:{minute}{after}"
+        return f"{hour % 12 or 12}:{minute}" + (after or (f" {'PM' if hour > 11 else 'AM'}" if lang == EN else ""))
+    return _CLOCK.sub(fix, text)
+
+
 def say_time(when, today, lang, full=False):
     return ("{} at {}" if lang == EN else "{}, {}").format(say_day(when.date(), today, lang, full), say_clock(when, lang))
 
