@@ -1,5 +1,12 @@
 # BAXI shell: print guide
 
+This is an earlier, smaller design than [the body we printed](../README.md#baxis-body-designed-then-3d-printed). Make its files first:
+
+```powershell
+pip install "manifold3d<4" trimesh numpy pillow
+python body/build_shell.py
+```
+
 Assembled size: about 158 mm wide (with arms), 108 mm deep, 194 mm tall.
 Fits any printer with a bed of 180 x 180 mm or larger.
 

@@ -3,7 +3,7 @@ BAXI 3D-printed shell generator. All sizes are in millimetres.
 
 Run:  python build_shell.py
 Makes print-ready STL files in shell/stl/ and preview images in shell/preview/.
-Needs: pip install manifold3d trimesh numpy pillow
+Needs: pip install "manifold3d<4" trimesh numpy pillow
 
 Axes when assembled: +x = BAXI's left, -y = front (face), +z = up.
 To change a size, edit the settings below and run this again.

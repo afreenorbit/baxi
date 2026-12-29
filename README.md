@@ -51,6 +51,14 @@ It also:
 
 [Every feature](docs/FEATURES.md) · [More pictures](docs/GALLERY.md)
 
+### Baxi's body: designed, then 3D printed
+
+| 1. The 3D model | 2. Printed | 3. With Baxi's screen |
+| --- | --- | --- |
+| ![The 3D model of Baxi, with a see-through head that shows the screen inside](docs/pictures/body_design.jpg) | ![Baxi's grey 3D-printed head and body on a desk](docs/pictures/body_front.jpg) | ![Baxi's Today list on the screen of the printed head](docs/pictures/body_printed.jpg) |
+
+The body is printed, and the electronics go inside it next. The first two pictures are our 3D model and a photo of the print. In the third, a real Baxi screen was placed on the photo in editing.
+
 ## The impact
 
 **Who it helps:** students with assignments and vivas, anyone avoiding an email or a form, and people who would rather talk in their own language than type in English.
@@ -283,7 +291,7 @@ For real Sarvam AI, put your key in `.env` as above and add `--real`. It stops a
 | HC-SR501 movement sensor | Knows when you sit down |
 | Female-to-female jumper wires | Connect the screen and sensor |
 | A laptop with a webcam, microphone and speaker, on the same Wi-Fi | Recognises you, hears you and speaks |
-| 3D-printed body (optional) | [Print guide](body/PRINT_GUIDE.md) |
+| 3D-printed body (optional) | Holds it all together. The files for [the body we printed](#baxis-body-designed-then-3d-printed) aren't here yet. [`body/`](body/PRINT_GUIDE.md) has an earlier, smaller design |
 
 > **Read this before you buy parts.** The real robot only talks to a face it knows, so it needs a face model trained on your own photos. Our model and training notebook show our faces, so they aren't in this repository. [`face_id.py`](laptop/face_id.py) lists the three model files it expects in `laptop/face_models/`, and your name goes in `~/baxi2/people.json` on the Pi. Without a model, use the version above, which needs no camera.
 
@@ -344,11 +352,11 @@ On Mac or Linux, use `.venv/bin/python` and `/` instead of `\`. The last line ne
 
 ## The robot and the app in pictures
 
-| Tap YES, or say it | The working parts | The printed body |
-| --- | --- | --- |
-| ![A finger taps YES, then tired, and Baxi offers three easy minutes](docs/pictures/touchscreen.gif) | ![Presence sensor, touchscreen and Raspberry Pi 5 on a desk](docs/pictures/on_the_desk.jpg) | ![Baxi's screen placed on the grey 3D-printed head](docs/pictures/body_printed.jpg) |
+| Tap YES, or say it | The working parts |
+| --- | --- |
+| ![A finger taps YES, then tired, and Baxi offers three easy minutes](docs/pictures/touchscreen.gif) | ![Presence sensor, touchscreen and Raspberry Pi 5 on a desk](docs/pictures/on_the_desk.jpg) |
 
-The screen, touch, movement sensor and Raspberry Pi work today. The 3D-printed body is ready too, and the parts go inside it next. In the third picture, a real Baxi screen was placed on the body in editing.
+The screen, touch, movement sensor and Raspberry Pi work today. [See the printed body](#baxis-body-designed-then-3d-printed).
 
 | Latest chat | All chats | Email draft | Profile |
 | --- | --- | --- | --- |
@@ -382,7 +390,7 @@ These four app screens show made-up chats. [Robot screens](docs/SCREENS.md) · [
 | [`pi/`](pi/) | Baxi's brain, its Sarvam code and everything that runs on the robot |
 | [`laptop/`](laptop/) | The talking page, and face recognition for the robot |
 | [`phone_app/`](phone_app/) | The Android app |
-| [`body/`](body/), [`face_training/`](face_training/) | The 3D-printed body, and a face recognition test |
+| [`body/`](body/), [`face_training/`](face_training/) | An earlier design of the 3D-printed body, and a face recognition test |
 | [`docs/`](docs/), [`tests/`](tests/) | Guides, pictures and automatic tests |
 
 | Guide | What it answers |
