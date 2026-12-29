@@ -103,19 +103,11 @@ We also used **Sarvam Cowork** for research and to build the email agent, and **
 
 ## How it works
 
-```mermaid
-flowchart LR
-  you(["<b>You</b><br/>talk, type or show a page"]) --> hear["<b>Hear and read</b><br/>Saaras v4, Dictate,<br/>Document AI"]
-  hear --> think["<b>Understand</b><br/>Sarvam 105B"]
-  think --> start["<b>Make a start</b><br/>Managed Agents"]
-  start --> check["<b>Check it</b><br/>Baxi's own rules,<br/>Sarvam Prism"]
-  check --> ask{"<b>Ask you</b><br/>Bulbul v4"}
-  ask -- "yes" --> done["<b>Calendar</b><br/>and timer"]
-  ask -- "later" --> small["<b>Smaller step</b>"]
-  small --> ask
-  style ask fill:#FFA63D,stroke:#111,color:#111
-  style done fill:#2FA84F,stroke:#111,color:#fff
-```
+![You talk, Saaras hears, Sarvam 105B understands, the Sarvam agent decides the next step, Bulbul asks, you say yes, and it goes to Google Calendar](docs/pictures/sarvam_flow.jpg)
+
+The webcam is only for the desk robot. Between hearing you and asking you, the Sarvam agent does this:
+
+![The Sarvam agent checks when you're free, searches the web, writes a first page, cuts the task into steps and picks times. Then Baxi asks](docs/pictures/agent.jpg)
 
 - **The agents can only suggest.** They have no function to book, send or delete anything.
 - **A yes has to be yours.** It's matched with fixed words in the language you spoke. An AI's guess or a translation never counts as a yes.
