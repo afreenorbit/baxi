@@ -76,7 +76,9 @@ Run on a laptop, with real Sarvam and the real Supabase project:
 - **Automatic tests** (`tests/test_website.py`, with stand-ins for Google, Sarvam and Supabase): signing in, two people kept apart, one copy at a time,
   two calls a day for a person and for a number, "stop calling me", limits, deleting an account.
 
-Not tested yet: signing in with a real Google account, a real phone call from the website, many people at once, and a fluent reader for the new words.
+**By people:** our team and visitors have used the live website, and our team has tried its calls. Those runs weren't scored.
+
+Not tested yet: many people at once, and a fluent reader for the new words.
 
 ## Tested on a laptop, free
 
@@ -105,7 +107,6 @@ Not tested yet: signing in with a real Google account, a real phone call from th
 | The new languages on the real LCD | Drawn with the Pi's own fonts on a computer, not yet on the robot |
 | The twenty translated languages in a whole conversation, with a person's own voice, and their words for yes and no checked by a fluent speaker | A missing word only makes Baxi ask again |
 | "Take a note" with a person's own voice | Dictate only heard Bulbul's voice |
-| A whole call with a real Sarvam Voice Agent | Sarvam accepts the key and gives a call address. Nobody has talked through it yet ([VOICE_AGENT.md](VOICE_AGENT.md)) |
 | `face_to_pi.py` with a live webcam | `run_on_laptop.py --face` recognised Afreen live (the score sat close to the pass mark, so the name is kept once found), but sending names to the Pi was only tried with saved photos |
 | The phone app's poster look on a real phone | Only seen in a browser. The phones keep the old look until a new version is built and installed |
 | The laptop page's sound wave with a real microphone | Only seen with a made-up loudness |

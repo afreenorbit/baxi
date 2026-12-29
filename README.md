@@ -7,7 +7,7 @@
 A little robot for people who keep putting things off.<br>
 Tell it once. It does the first bit, asks before anything goes in your calendar, and stays with you until it's done.
 
-**[▶ Try it live](https://heybaxi.vercel.app/)** &nbsp;·&nbsp; **[Watch the film](docs/videos/baxi_90s.mp4)** &nbsp;·&nbsp; **[Run it yourself](#run-it-yourself)** &nbsp;·&nbsp; **[Sarvam products we used](#built-with-sarvam)**
+**[▶ Try it live](https://heybaxi.vercel.app/)** &nbsp;·&nbsp; **[Watch the demo](docs/videos/baxi_demo.mp4)** &nbsp;·&nbsp; **[Run it yourself](#run-it-yourself)** &nbsp;·&nbsp; **[Sarvam products we used](#built-with-sarvam)**
 
 ![Baxi, a small white robot with a screen for a face, next to the word Later crossed out](docs/pictures/baxi.jpg)
 
@@ -15,21 +15,23 @@ Tell it once. It does the first bit, asks before anything goes in your calendar,
 
 | | |
 | --- | --- |
+| **Track** | **Stop Procrastinating**, [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) |
 | **Live link** | [heybaxi.vercel.app](https://heybaxi.vercel.app/). No login needed: press **Look around first** |
-| **Code** | [github.com/afreenorbit/baxi](https://github.com/afreenorbit/baxi) |
-| **Film** | [90 seconds](docs/videos/baxi_90s.mp4), or [15 seconds in 12 languages](docs/VIDEOS.md#one-film-twelve-languages) |
-| **Hackathon** | [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), **Stop Procrastinating** track |
+| **Demo video** | [2 minutes 12 seconds](docs/videos/baxi_demo.mp4) |
+| **Works on** | A website, a desk robot and an Android app |
 | **Languages** | English and 22 Indian languages |
 
-**On this page:** [The problem](#the-problem) · [What Baxi does](#what-baxi-does) · [Try it in two minutes](#try-it-in-two-minutes) · [Built with Sarvam](#built-with-sarvam) · [How it works](#how-it-works) · [Run it yourself](#run-it-yourself) · [Robot and phone app](#the-robot-and-the-phone-app) · [What people told us](#what-people-told-us) · [Privacy](#privacy-and-safety) · [What isn't ready](#what-isnt-ready-yet) · [Guides](#folders-and-guides)
+**On this page:** [Problem](#the-problem) · [Solution](#our-solution) · [Impact](#the-impact) · [Track](#our-track-stop-procrastinating) · [Try it](#try-it-in-two-minutes) · [Sarvam](#built-with-sarvam) · [How it works](#how-it-works) · [Set up the website, app or robot](#run-it-yourself) · [Privacy](#privacy-and-safety) · [What isn't ready](#what-isnt-ready-yet) · [Guides](#folders-and-guides)
 
 ## The problem
 
 A reminder that says *study DSA* still leaves you staring at a blank page. Where do you begin? How much can you do before class? What if you're already tired?
 
-Starting is the hard part, so Baxi does that part for you. Our resolution is simple: **don't carry it into 2027.**
+Reminder apps tell you **when**. They don't help you **start**, and starting is the hard part. So you press "later", and later becomes next week.
 
-## What Baxi does
+## Our solution
+
+Baxi does the first bit for you.
 
 1. **You tell it what you're avoiding.** *"My DBMS assignment is due Friday and I keep avoiding it."*
 2. **It makes a start.** A Sarvam agent looks things up, writes a first page, splits the rest into small steps and finds a free time.
@@ -42,16 +44,47 @@ Starting is the hard part, so Baxi does that part for you. Our resolution is sim
 It also:
 
 - **drafts the email you're avoiding.** You check it and send it yourself.
-- **clears your 2026 list.** Say everything you put off this year, and it sorts the list with the quickest wins first.
+- **clears your list for the year.** Say everything you put off, and it sorts the list with the quickest wins first.
 - **takes your viva.** Show it a PDF, a Word file or a photo, and it asks you questions about it.
 - **questions unsafe goals.** Ask for 10 litres of water a day and it suggests 2 to 3 litres before planning anything.
 - **calls your phone** about a task, if you sign in and add your number.
 
-| It checks that a goal makes sense | It plans the better one after a yes |
-| --- | --- |
-| ![In Hindi, Baxi says 10 litres of water a day is too much and suggests 2 to 3 litres](docs/pictures/web/goal_asks.jpg) | ![After a yes, Baxi says it is starting on 2 to 3 litres of water](docs/pictures/web/goal_yes.jpg) |
-
 [Every feature](docs/FEATURES.md) · [More pictures](docs/GALLERY.md)
+
+## The impact
+
+**Who it helps:** students with assignments and vivas, anyone avoiding an email or a form, and people who would rather talk in their own language than type in English.
+
+| So far | |
+| --- | --- |
+| **8** | people signed up |
+| **103** | guest sessions |
+| **153** | messages sent to Baxi |
+| **8** | other builders swapped projects with us and gave feedback |
+
+These counts are from the live website and include some of our own tests. We haven't yet measured how often people finish what they start with Baxi.
+
+**What people told us, and what we changed:**
+
+| What we heard | What we changed |
+| --- | --- |
+| Baxi agreed to 10 litres of water a day | It now checks that a goal makes sense, and suggests a better one |
+| A student couldn't find the start button on a phone | The start buttons are at the top, and **Talk**, **YES** and **NO** stay in sight |
+| There was too much to fill in before starting | Signing in opens Baxi at once. The form waits in Profile |
+| Pressing **Talk** every time was tiring | Baxi listens again after each answer, and you can interrupt it |
+| It read "18:24" out as two numbers | It says "6:24 PM" |
+| Someone wanted another voice | Profile has a **Soft** and a **Deep** voice. Malayalam, Odia and Punjabi have one voice |
+
+## Our track: Stop Procrastinating
+
+The track asks for an agent that gets everyday tasks done for you. This is how Baxi answers it:
+
+| The track needs | What Baxi does |
+| --- | --- |
+| An agent that acts | It writes the first page or the email for you |
+| Everyday tasks | Assignments, emails, forms, calls, studying and errands |
+| Real help with putting things off | It notices the second "later", asks why, and makes the next step smaller |
+| You stay in control | Agents can only suggest. Only your own yes books anything |
 
 ## Try it in two minutes
 
@@ -77,7 +110,7 @@ After you press **Talk**, Baxi listens again each time it has answered. Press **
 | --- | --- |
 | ![The homepage with Google sign-in and Look around first](docs/pictures/web/home.png) | ![Baxi's desk with example sentences, Talk, typing and document upload](docs/pictures/web/desk.png) |
 
-**Guest or Google sign-in?** Guests get a practice calendar and no phone calls. Signing in with Google gives you your own Baxi on any device, with your name, voice, language and chats. [More things to say](docs/FEATURES.md#what-to-say) · [Guide on the website](https://heybaxi.vercel.app/guide)
+**Guest or Google sign-in?** Guests get a practice calendar and no phone calls, and their work stays saved in that browser until they delete it in Profile. Signing in with Google gives you your own Baxi on any device, with your name, voice, language and chats. [More things to say](docs/FEATURES.md#what-to-say) · [Guide on the website](https://heybaxi.vercel.app/guide)
 
 ## Built with Sarvam
 
@@ -124,9 +157,18 @@ The webcam is only for the desk robot. Between hearing you and asking you, the S
 
 ## Run it yourself
 
-You need [Git](https://git-scm.com/downloads) and [Python 3.11 or newer](https://www.python.org/downloads/). Practice mode is free and needs no key or account.
+Choose what you want to set up. You don't need all of it.
+
+| I want | You need | Cost |
+| --- | --- | --- |
+| [The website](#2-the-website) | A computer | Free, no key |
+| [The Android app](#3-the-android-app) | A computer with Node.js | Free, with sample chats |
+| [The robot, without buying parts](#4-the-robot) | A computer | Free, no key |
+| [The real robot](#build-the-real-robot) | The parts listed there | The price of the parts |
 
 ### 1. Get the code
+
+You need [Git](https://git-scm.com/downloads) and [Python 3.11 or newer](https://www.python.org/downloads/). Do this once. Everything below starts from the `baxi` folder it makes.
 
 **Windows (PowerShell)**
 
@@ -146,25 +188,27 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-demo.txt
 ```
 
-### 2. Start it in practice mode
+### 2. The website
 
-**Windows (PowerShell)**
+**Start it in practice mode.** It's free and needs no key or account.
+
+Windows:
 
 ```powershell
 .\.venv\Scripts\python website\server.py
 ```
 
-**Mac or Linux**
+Mac or Linux:
 
 ```bash
 .venv/bin/python website/server.py
 ```
 
-Open **[localhost:7870](http://localhost:7870)** and press **Look around first**. Then type *Start a timer for two minutes*.
+Open **[localhost:7870](http://localhost:7870)** and press **Look around first**. Then type *Start a timer for two minutes*. You should see a countdown on Baxi's face.
 
 Practice mode uses simple English rules instead of AI, so its answers are basic. Press **Ctrl+C** in the terminal to stop. Everything is forgotten when it stops.
 
-### 3. Use real Sarvam AI
+**Use real Sarvam AI.**
 
 1. Copy the settings file. Git ignores the copy, so your key stays on your computer.
 
@@ -172,30 +216,108 @@ Practice mode uses simple English rules instead of AI, so its answers are basic.
 2. Get a key from [dashboard.sarvam.ai](https://dashboard.sarvam.ai) and paste it after `SARVAM_API_KEY=` in `.env`.
 3. Start the server with real AI. This spends your Sarvam credits, up to ₹8 for each guest by default.
 
-**Windows (PowerShell)**
+Windows:
 
 ```powershell
 $env:BAXI_AI = "sarvam"
 .\.venv\Scripts\python website\server.py
 ```
 
-**Mac or Linux**
+Mac or Linux:
 
 ```bash
 BAXI_AI=sarvam .venv/bin/python website/server.py
 ```
 
-### 4. Go further
+**Put your own copy online,** with Google sign-in and saved chats: follow the [website guide](website/README.md#put-your-own-online). It uses Supabase, Google Cloud and Vercel.
 
-| I want to | Follow this |
+### 3. The Android app
+
+The app shows your conversations with the desk robot, the emails Baxi drafted and your profile. You also need [Node.js](https://nodejs.org/).
+
+**See it in your browser, with sample chats.** Open two terminals in the `baxi` folder.
+
+First terminal, the sample data:
+
+```powershell
+cd phone_app
+npm ci
+node tests/fake_supabase.mjs
+```
+
+Second terminal, the app:
+
+```powershell
+cd phone_app
+$env:EXPO_PUBLIC_TEST_URL = "http://127.0.0.1:54999"
+npx expo start --web --localhost
+```
+
+On Mac or Linux, write the middle line as `export EXPO_PUBLIC_TEST_URL=http://127.0.0.1:54999`.
+
+Open **[localhost:8081](http://localhost:8081)**. Sign in as `akshay@example.com` with the sample password at the top of [this file](phone_app/tests/fake_supabase.mjs), then open **Chats**.
+
+**Put it on your own phone.** You need free [Supabase](https://supabase.com) and [Expo](https://expo.dev) accounts, and a robot for it to show chats from. [The app guide](phone_app/README.md#setting-it-up) has every step: make the database, add the logins, build the app and connect the robot.
+
+### 4. The robot
+
+#### Try it without buying parts
+
+This runs the whole robot on your computer, screen included.
+
+```powershell
+.\.venv\Scripts\python -m pip install -r pi\requirements.txt -r laptop\requirements.txt
+.\.venv\Scripts\python run_on_laptop.py
+```
+
+On Mac or Linux, use `.venv/bin/python` and `/` instead of `\`. It opens **[localhost:8765](http://localhost:8765)**. To change who is sitting there, type a name such as `Akshay`, or `nobody`, in the terminal and press Enter.
+
+For real Sarvam AI, put your key in `.env` as above and add `--real`. It stops after about ₹5.
+
+#### Build the real robot
+
+| Part | What it's for |
 | --- | --- |
-| Put my own copy online, with Google sign-in and saved chats | [Website guide](website/README.md#put-your-own-online) |
-| Try the desk robot's page and screen on a laptop, without a robot | [Simulate the robot](docs/SETUP_LAPTOP.md#try-it-without-a-robot) |
-| Build the real robot | [Wire the screen](docs/WIRING_LCD.md), then [set up the Raspberry Pi](docs/SETUP_PI.md), then [connect the laptop](docs/SETUP_LAPTOP.md) |
-| Try the Android app with sample chats | [App preview](phone_app/README.md#local-preview) |
-| Turn on phone calls | [Voice agent guide](docs/VOICE_AGENT.md) |
+| Raspberry Pi 5 with Raspberry Pi OS | Runs Baxi |
+| 2.8 inch SPI touchscreen, 240x320, ILI9341 | Baxi's face, and the YES and NO buttons |
+| HC-SR501 movement sensor | Knows when you sit down |
+| Female-to-female jumper wires | Connect the screen and sensor |
+| A laptop with a webcam, microphone and speaker, on the same Wi-Fi | Recognises you, hears you and speaks |
+| 3D-printed body (optional) | [Print guide](body/PRINT_GUIDE.md) |
 
-### 5. Run the tests
+> **Read this before you buy parts.** The real robot only talks to a face it knows, so it needs a face model trained on your own photos. Our model and training notebook show our faces, so they aren't in this repository. [`face_id.py`](laptop/face_id.py) lists the three model files it expects in `laptop/face_models/`, and your name goes in `~/baxi2/people.json` on the Pi. Without a model, use the version above, which needs no camera.
+
+1. **Set up the Pi.** Use the username `baxi` and the hostname `baxi`, so the commands below work as they are. Turn on SSH.
+2. **Wire the screen and the sensor** with the power off. Follow the [wiring table](docs/WIRING_LCD.md) and the [sensor pins](docs/HARDWARE.md).
+3. **Copy the code to the Pi,** from the `baxi` folder on your laptop:
+
+   ```powershell
+   scp -r pi baxi@baxi.local:/home/baxi/baxi2
+   ```
+4. **Install and start it,** on the Pi:
+
+   ```bash
+   bash ~/baxi2/setup_pi.sh
+   bash ~/baxi2/start_pi.sh
+   ```
+
+   You should see `Baxi is ready` in the terminal, and eyes on the screen.
+5. **Connect the laptop,** in PowerShell. The first line gives it the same secret key as the Pi:
+
+   ```powershell
+   scp baxi@baxi.local:.config/baxi/key.txt laptop\key.txt
+   .\.venv\Scripts\python -m pip install -r laptop\requirements.txt
+   .\.venv\Scripts\python laptop\talk_app.py --face
+   ```
+6. **Turn on real Sarvam AI,** once everything works. Run `nano ~/.config/baxi/baxi2.env` on the Pi, fill in `SARVAM_API_KEY=`, set `BAXI_AI=sarvam` and start Baxi again.
+
+Full guides, with fixes for common problems: [Raspberry Pi](docs/SETUP_PI.md) · [Laptop](docs/SETUP_LAPTOP.md) · [Screen and touch](docs/WIRING_LCD.md) · [Google Calendar](docs/GOOGLE_CALENDAR.md)
+
+### 5. Phone calls (optional)
+
+Calls use Sarvam Voice Agents. They work from the website and the robot, and need a Voice Agent in your own Sarvam account. For calls to a real phone, you also rent a number there. [Voice agent guide](docs/VOICE_AGENT.md)
+
+### 6. Run the tests
 
 They use stand-ins, so they need no key and spend nothing.
 
@@ -216,40 +338,23 @@ On Mac or Linux, use `.venv/bin/python` and `/` instead of `\`. The last line ne
 | The page doesn't open | Keep the terminal open, and use `http://localhost:7870`, not `https` |
 | Baxi can't hear you | Allow the microphone for the page, or type instead |
 | "SARVAM_API_KEY is missing" | Save your key in `.env` in the main folder, then start the server again |
+| The app says it can't sign in | Keep the sample data terminal open, and set `EXPO_PUBLIC_TEST_URL` before starting the app |
+| "can't reach Baxi" on the laptop | Put the laptop and the Pi on the same Wi-Fi, and check that `start_pi.sh` is still running |
+| The robot says "I can't tell who's talking" | It doesn't know your face yet. See the note under [Build the real robot](#build-the-real-robot) |
 
-## The robot and the phone app
+## The robot and the app in pictures
 
-Baxi also lives on a desk. The robot sees when you sit down, brings up one task at a time and keeps private tasks for you alone.
+| Tap YES, or say it | The working parts | The printed body |
+| --- | --- | --- |
+| ![A finger taps YES, then tired, and Baxi offers three easy minutes](docs/pictures/touchscreen.gif) | ![Presence sensor, touchscreen and Raspberry Pi 5 on a desk](docs/pictures/on_the_desk.jpg) | ![Baxi's screen placed on the grey 3D-printed head](docs/pictures/body_printed.jpg) |
 
-| Tap YES, or say it | The working parts |
-| --- | --- |
-| ![A finger taps YES, then tired, and Baxi offers three easy minutes](docs/pictures/touchscreen.gif) | ![Presence sensor, touchscreen and Raspberry Pi 5 on a desk](docs/pictures/on_the_desk.jpg) |
-
-The screen, touch, presence sensor and Raspberry Pi work today. The 3D-printed body is still being printed.
-
-The **Android app** shows your conversations with the desk robot. Our testers have it now, and a public release is planned.
+The screen, touch, movement sensor and Raspberry Pi work today. The 3D-printed body is ready too, and the parts go inside it next. In the third picture, a real Baxi screen was placed on the body in editing.
 
 | Latest chat | All chats | Email draft | Profile |
 | --- | --- | --- | --- |
 | ![Latest robot conversation](docs/pictures/app/home.png) | ![Chats by day](docs/pictures/app/chats.png) | ![Review a draft before opening the email app](docs/pictures/app/draft.png) | ![Language and personal settings](docs/pictures/app/profile.png) |
 
-These four screens show made-up chats. [Robot screens](docs/SCREENS.md) · [App guide](phone_app/README.md)
-
-## What people told us
-
-We shared the link and watched people use it. At our last count the website had **8 sign-ups, 93 guest sessions and 137 messages**, including some of our own tests. We also swapped projects with eight other builders.
-
-| What we heard | What we changed |
-| --- | --- |
-| Baxi agreed to 10 litres of water a day | It now checks that a goal makes sense, and suggests a better one |
-| A student couldn't find the start button on a phone | The start buttons are at the top, and **Talk**, **YES** and **NO** stay in sight |
-| A setup link replaced Baxi in the same tab | Links to other websites open in a new tab |
-| There was too much to fill in before starting | Signing in opens Baxi at once. The form waits in Profile |
-| Pressing **Talk** every time was tiring | Baxi listens again after each answer, and you can interrupt it |
-| It read "18:24" out as two numbers | It says "6:24 PM" |
-| Someone wanted another voice | Profile has a **Soft** and a **Deep** voice. Malayalam, Odia and Punjabi have one voice |
-
-In one live run, a single sentence became two tasks, and Baxi prepared a first page and six steps for the first. We haven't yet measured how often people finish what they start with Baxi. [What we tested, and how](docs/STATUS.md)
+These four app screens show made-up chats. [Robot screens](docs/SCREENS.md) · [App guide](phone_app/README.md) · [What we tested, and how](docs/STATUS.md)
 
 ## Privacy and safety
 
@@ -265,7 +370,9 @@ In one live run, a single sentence became two tasks, and Baxi prepared a first p
 - **Google Calendar:** new connections are paused until Google verifies the app. New accounts use a practice calendar.
 - **Gmail:** Baxi can't send from your Gmail. It prepares the draft, and you copy it or open it in your email app.
 - **Voices:** 12 of the languages borrow the nearest Bulbul voice, and Bodo, Manipuri and Santali work better typed than spoken.
-- **The robot's body** is still printing, and the **Android app** isn't public.
+- **The robot's body** is printed, but the electronics aren't inside it yet.
+- **The Android app** isn't public. Our testers have it, and a public release is planned.
+- **Face recognition** only knows the three of us. There's no ready-made way to add your own face yet.
 
 ## Folders and guides
 
@@ -275,7 +382,7 @@ In one live run, a single sentence became two tasks, and Baxi prepared a first p
 | [`pi/`](pi/) | Baxi's brain, its Sarvam code and everything that runs on the robot |
 | [`laptop/`](laptop/) | The talking page, and face recognition for the robot |
 | [`phone_app/`](phone_app/) | The Android app |
-| [`body/`](body/), [`face_training/`](face_training/) | The 3D-printed body, and the face recognition notes |
+| [`body/`](body/), [`face_training/`](face_training/) | The 3D-printed body, and a face recognition test |
 | [`docs/`](docs/), [`tests/`](tests/) | Guides, pictures and automatic tests |
 
 | Guide | What it answers |

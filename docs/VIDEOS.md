@@ -2,6 +2,8 @@
 
 [Try the website](https://heybaxi.vercel.app/) · [Pictures](GALLERY.md) · [Back to the project](../README.md)
 
+**Newest:** [the 2 minute 12 second demo](videos/baxi_demo.mp4), with the website, a real phone call, how it works, the printed body and the app.
+
 | The whole of Baxi, 90 seconds | The short one, 15 seconds |
 | --- | --- |
 | [![Baxi and its web address, from the 90-second film](pictures/poster_90s.jpg)](videos/baxi_90s.mp4) | [![Baxi saying hi, from the 15-second film](pictures/poster_15s.jpg)](videos/baxi_15s.mp4) |
@@ -43,4 +45,5 @@ Our first dubs told the viewer to ask before booking, when it is Baxi who asks. 
 - The website, its replies, the email, the viva and the note were recorded with real Sarvam. Waiting was cut out.
 - The email was really sent once, between two of our own accounts. For the recording we put Baxi's draft into Gmail ourselves. Addresses and inboxes are blurred.
 - The person's voice is Bulbul's too. The calendar was a demo calendar, and the app shows sample chats.
-- The Android app is with our testers. A public release is planned. The robot's 3D body is still printing.
+- The Android app is with our testers. A public release is planned. The robot's 3D body is printed, and the electronics go in next.
+- In the 2-minute demo, Baxi's real screens were placed on the printed body in editing. The caption in the film says so.
