@@ -2,7 +2,7 @@
 
 [Try the website](https://heybaxi.vercel.app/) · [Pictures](GALLERY.md) · [Back to the project](../README.md)
 
-**Newest:** [the 2 minute 12 second demo](videos/baxi_demo.mp4), with the website, a real phone call, how it works, the printed body and the app.
+**Newest:** [the 2 minute 12 second demo](https://cdn.jsdelivr.net/gh/afreenorbit/baxi@d1b090d/docs/videos/baxi_demo.mp4), with the website, a real phone call, how it works, the printed body and the app.
 
 | The whole of Baxi, 90 seconds | The short one, 15 seconds |
 | --- | --- |

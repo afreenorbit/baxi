@@ -7,7 +7,7 @@
 A little robot for people who keep putting things off.<br>
 Tell it once. It does the first bit, asks before anything goes in your calendar, and stays with you until it's done.
 
-**[▶ Try it live](https://heybaxi.vercel.app/)** &nbsp;·&nbsp; **[Watch the demo](docs/videos/baxi_demo.mp4)** &nbsp;·&nbsp; **[Run it yourself](#run-it-yourself)** &nbsp;·&nbsp; **[Sarvam products we used](#built-with-sarvam)**
+**[▶ Try it live](https://heybaxi.vercel.app/)** &nbsp;·&nbsp; **[Watch the demo](https://cdn.jsdelivr.net/gh/afreenorbit/baxi@d1b090d/docs/videos/baxi_demo.mp4)** &nbsp;·&nbsp; **[Run it yourself](#run-it-yourself)** &nbsp;·&nbsp; **[Sarvam products we used](#built-with-sarvam)**
 
 ![Baxi, a small white robot with a screen for a face, next to the word Later crossed out](docs/pictures/baxi.jpg)
 
@@ -17,7 +17,7 @@ Tell it once. It does the first bit, asks before anything goes in your calendar,
 | --- | --- |
 | **Track** | **Stop Procrastinating**, [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) |
 | **Live link** | [heybaxi.vercel.app](https://heybaxi.vercel.app/). No login needed: press **Look around first** |
-| **Demo video** | [2 minutes 12 seconds](docs/videos/baxi_demo.mp4) |
+| **Demo video** | [2 minutes 12 seconds](https://cdn.jsdelivr.net/gh/afreenorbit/baxi@d1b090d/docs/videos/baxi_demo.mp4) |
 | **Works on** | A website, a desk robot and an Android app |
 | **Languages** | English and 22 Indian languages |
 
