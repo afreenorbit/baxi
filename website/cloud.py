@@ -69,6 +69,7 @@ class Cloud:
 
     def person(self, me): return self._ask("person", id=me)
     def save_person(self, me, profile, guest): self._ask("person_save", id=me, profile=profile, guest=guest)
+    def create_guest(self, me, profile): self._ask("guest_create", id=me, profile=profile)
     def delete_person(self, me): self._ask("person_delete", id=me)
     def tidy(self): self._ask("tidy")
     def take(self, me, holder, version): return self._ask("take", id=me, holder=holder, version=version)
@@ -96,6 +97,9 @@ class PretendCloud:
         with self.lock:
             self.people[me] = (profile, guest)
             self.robots.setdefault(me, {"version": 0, "kept": None, "holder": None, "until": 0, "wanted": None})
+
+    def create_guest(self, me, profile):
+        self.save_person(me, profile, True)
 
     def delete_person(self, me):
         with self.lock:

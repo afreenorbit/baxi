@@ -64,13 +64,46 @@ begin
   delete from baxi_web.people where id = p_id;             -- their Baxi and chats go with it
 end $$;
 
+alter table baxi_web.people add column if not exists keep_guest boolean not null default false;
+
+create or replace function public.web_guest_create(p_key text, p_id uuid, p_profile text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform baxi_web.allowed(p_key);
+  insert into baxi_web.people(id,guest,profile,keep_guest) values(p_id,true,p_profile,true)
+    on conflict (id) do nothing;
+  insert into baxi_web.robots(person) values(p_id) on conflict do nothing;
+end $$;
+revoke all on function public.web_guest_create(text,uuid,text) from public, authenticated;
+grant execute on function public.web_guest_create(text,uuid,text) to anon;
+
 create or replace function public.web_tidy(p_key text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform baxi_web.allowed(p_key);
-  delete from baxi_web.people where guest and seen_at < now() - interval '1 day';
-  delete from baxi_web.counts where day < current_date - 7;
+  delete from baxi_web.people where guest and not keep_guest and seen_at < now() - interval '1 day';
+  delete from baxi_web.counts where day < current_date - 7 and what not in ('guests','removed_guest','removed_signup','removed_message');
 end $$;
+
+-- Keep only totals when a row goes away. A rollback also rolls back the count.
+create or replace function baxi_web.count_removed() returns trigger
+language plpgsql set search_path = '' as $$
+declare metric text;
+begin
+  if tg_table_name = 'people' then
+    metric := case when old.guest then 'removed_guest' else 'removed_signup' end;
+  elsif old.role = 'you' then
+    metric := 'removed_message';
+  else
+    return old;
+  end if;
+  insert into baxi_web.counts as c(what,day,n) values(metric,current_date,1)
+    on conflict (what,day) do update set n = c.n + 1;
+  return old;
+end $$;
+revoke all on function baxi_web.count_removed() from public,anon,authenticated;
+create or replace trigger count_removed after delete on baxi_web.people for each row execute function baxi_web.count_removed();
+create or replace trigger count_removed after delete on baxi_web.lines for each row execute function baxi_web.count_removed();
 
 -- ---------- one Baxi, run in one place at a time ----------
 create or replace function public.web_take(p_key text, p_id uuid, p_holder text, p_version bigint) returns jsonb

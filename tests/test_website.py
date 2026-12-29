@@ -384,6 +384,40 @@ def test_stop_calling_me_blocks_the_number_for_good(web, monkeypatch):
     assert len(line.rung) == 1
 
 
+def test_guest_returns_after_a_month_without_another_start(web, monkeypatch):
+    cloud = PretendCloud()
+    app = web(cloud)
+    c = app.test_client()
+    c.post("/guest", headers=H)
+    cookie = c.get_cookie("baxi_me")
+    assert cookie.max_age >= 365 * 86400
+    old = sign_in(app)
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now + 40 * 86400)
+    assert not old.get("/me").json["signed_in"]
+    assert c.get("/me").json["guest"]
+    renewed = c.get_cookie("baxi_me")
+    assert renewed.value != cookie.value and renewed.max_age == cookie.max_age
+    assert c.post("/guest", headers=H).status_code == 200
+    assert sum(n for (key, day), n in cloud.counts.items() if key == "guests") == 1
+    assert c.delete("/me", headers=H).status_code == 200
+    c.set_cookie("baxi_me", renewed.value)
+    assert not c.get("/me").json["signed_in"]
+
+
+def test_legacy_guest_keeps_the_original_deadline(web, monkeypatch):
+    app = web()
+    c = app.test_client()
+    c.post("/guest", headers=H)
+    lock = app.site.lock
+    data = lock.open(c.get_cookie("baxi_me").value)
+    c.set_cookie("baxi_me", lock.shut({"what": "me", "me": data["me"], "guest": True}))
+    assert not c.get("/me").headers.get("Set-Cookie")
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now + 2 * 86400)
+    assert not c.get("/me").json["signed_in"]
+
+
 def test_guests_get_no_calls_no_calendar_and_a_daily_limit(web):
     app = web(env={**VOICE, "BAXI_GUESTS_EACH": "2"}, calls=True)
     c = app.test_client()

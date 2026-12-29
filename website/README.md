@@ -2,7 +2,7 @@
 
 [Open Baxi](https://heybaxi.vercel.app/) · [User guide](https://heybaxi.vercel.app/guide) · [Server setup](#put-your-own-online) · [Limits](#limits)
 
-Guests get a temporary workspace. Google sign-in opens a separate personal workspace. New Google Calendar connections are paused pending verification. Use the demo calendar to try planning without changing real events.
+New guest workspaces stay saved until deleted in Profile. The browser cookie renews for a year on return. Apply setup.sql before deploying the server. Google sign-in opens a separate personal workspace. New Google Calendar connections are paused pending verification. Use the demo calendar to try planning without changing real events.
 
 [Website routes](../docs/GALLERY.md#website-routes) · [Finish a list](../docs/GALLERY.md#finishing-the-list) · [Upload and quiz](../docs/GALLERY.md#study-from-a-page) · [Mobile screens](../docs/GALLERY.md#website-on-a-phone)
 
@@ -87,6 +87,10 @@ To put every push online by itself, open the project on Vercel, then **Settings 
 2. Return via **Home**. Check that **Sign in with Google** and **Continue as guest** are both available.
 3. With a test account, complete setup and return to **Chats** after reloading. Guest tasks should stay separate.
 4. If guest mode fails, check the Supabase schema and key fingerprint. If Google rejects the redirect, compare the full HTTPS callback with the URL configured for the OAuth client.
+
+## Usage report
+
+Run [usage.sql](usage.sql) in Supabase SQL Editor. Guest starts count daily quota reservations, including any that failed to save. One person can start several guest sessions. Use signed_up for current Google accounts. Tracked totals include rows present when tracking began and subsequent activity, even after deletion. Earlier deleted messages cannot be reconstructed from guest counts.
 
 ## Limits
 

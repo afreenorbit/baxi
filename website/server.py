@@ -36,6 +36,7 @@ from one_baxi import OneBaxi, Purse, number  # noqa: E402
 UI, LAPTOP = ROOT / "website" / "ui", ROOT / "laptop" / "ui"
 COOKIE, TRIP = "baxi_me", "baxi_trip"                      # who you are; what we remember while you are at Google
 DAYS = 30                                                  # a sign-in lasts this long
+GUEST_DAYS = 365                                           # renewed whenever the guest returns
 SURE = 8                                                   # seconds we may go on without asking whether this Baxi is still ours to run
 COLOURS = ("#50b4ff", "#ff78be", "#ffe646", "#b996ff", "#46e1d7", "#ffa840")
 PAGES = {"": "home.html", "start": "start.html", "chats": "chats.html", "guide": "guide.html", "privacy": "privacy.html"}
@@ -175,15 +176,23 @@ def create_site(site, start=True):
     # ---------- who is asking ----------
     def who():
         """(id, guest) from the cookie, or (None, False)."""
-        c = site.lock.open(request.cookies.get(COOKIE, ""), DAYS * 86400)
-        return (c["me"], c.get("guest", False)) if c and c.get("what") == "me" else (None, False)
+        token = request.cookies.get(COOKIE, "")
+        c = site.lock.open(token, GUEST_DAYS * 86400)
+        if c and c.get("what") == "guest":
+            return c["me"], True
+        if c and c.get("what") == "me":
+            guest = c.get("guest", False)
+            if site.lock.open(token, (1 if guest else DAYS) * 86400):
+                return c["me"], guest
+        return None, False
 
     def secure():
         """Online it is always https, even if the header that says so is lost on the way. On your own computer it is http."""
         return request.headers.get("X-Forwarded-Proto") == "https" or request.host.split(":")[0] not in ("localhost", "127.0.0.1")
 
     def remember(answer, me, guest=False):
-        answer.set_cookie(COOKIE, site.lock.shut({"what": "me", "me": me, "guest": guest}), max_age=86400 if guest else DAYS * 86400, httponly=True, secure=secure(), samesite="Lax")
+        token = site.lock.shut({"what": "guest" if guest else "me", "me": me, "guest": guest})
+        answer.set_cookie(COOKIE, token, max_age=(GUEST_DAYS if guest else DAYS) * 86400, httponly=True, secure=secure(), samesite="Lax")
         return answer
 
     def back():
@@ -204,6 +213,10 @@ def create_site(site, start=True):
 
     @app.after_request
     def manners(answer):
+        if request.path in ("/me", "/baxi", "/guest") and answer.status_code == 200 and "Set-Cookie" not in answer.headers:
+            c = site.lock.open(request.cookies.get(COOKIE, ""), GUEST_DAYS * 86400)
+            if c and c.get("what") == "guest":
+                remember(answer, c["me"], guest=True)
         for k, v in MANNERS.items():
             answer.headers.setdefault(k, v)
         if request.path.startswith(("/api/", "/me", "/my/")):
@@ -338,7 +351,7 @@ def create_site(site, start=True):
 
     @app.post("/guest")
     def look_around():
-        """No sign-in: a Baxi for a day, with a pretend calendar and no calls."""
+        """No sign-in: a returning guest workspace, with a pretend calendar and no calls."""
         me, _ = who()
         if me and site.cloud.person(me):
             return jsonify(go="/baxi")
@@ -349,7 +362,7 @@ def create_site(site, start=True):
         lang = (request.get_json(silent=True) or {}).get("language")
         me = site.lock.name_for("guest", secrets.token_hex(16))
         p = {"name": "Guest", "guest": True, "ready": True, "language": lang if lang in LANGUAGES + TRANSLATED else "en-IN", "save_chats": True, "nudges": True, "minutes": 10}
-        site.cloud.save_person(me, site.lock.shut(p), True)
+        site.cloud.create_guest(me, site.lock.shut(p))
         site.workers.submit(site.cloud.tidy)
         return remember(jsonify(go="/baxi"), me, guest=True)
 

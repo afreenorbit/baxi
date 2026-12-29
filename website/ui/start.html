@@ -84,7 +84,7 @@ function show(p){me=p;for(const k of TEXTS)$(k).value=p[k]||'';language=p.langua
   $('nudges').checked=p.nudges!==false;$('save_chats').checked=p.save_chats!==false;$('phone').value=(p.phone||'').replace('+91','');$('phoneMine').checked=false;own();$('email').textContent=p.email||'';
   $('title').textContent=T(p.ready?'Your Baxi':"Let's set up your Baxi");$('save').textContent=T(p.ready?'Save':'Start with Baxi');$('account').hidden=!p.ready;
   $('calls').hidden=!p.phone_calls;$('calendar').hidden=$('gmail').hidden=p.guest||!p.google;$('disconnect').hidden=!p.calendar;$('connect').hidden=!!p.calendar;$('calNote').hidden=!!p.calendar;$('calWords').hidden=!p.calendar;$('calWords').textContent=p.calendar?T('Connected')+(p.calendar===true?'':': '+p.calendar):T('Baxi reads you your day, reminds you before events, and finds free time for your tasks. It adds or deletes something only after your yes.');
-  if(p.guest)$('gone').hidden=true;look()}
+  look()}
 $('out').onclick=async()=>{await ask('/sign-out',{method:'POST'});location.href='/'};
 $('gone').onclick=()=>{$('sure').hidden=false};$('really').onclick=async()=>{const r=await ask('/me',{method:'DELETE'});if(r.ok)location.href='/';else trouble(r.why)};
 $('micTest').onclick=async()=>{const say=m=>$('micSaid').textContent=T(m);try{const s=await navigator.mediaDevices.getUserMedia({audio:true}),c=new AudioContext(),a=c.createAnalyser(),d=new Float32Array(1024);c.createMediaStreamSource(s).connect(a);$('level').hidden=false;say('Say something');let heard=false;const end=performance.now()+7000;
