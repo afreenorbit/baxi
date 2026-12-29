@@ -1,6 +1,6 @@
 # Baxi in pictures
 
-[Try the website](https://heybaxi.vercel.app/) · [Setup](../README.md#setup) · [Robot screens](SCREENS.md)
+[Try the website](https://heybaxi.vercel.app/) · [Setup](../README.md#run-it-yourself) · [Robot screens](SCREENS.md)
 
 [Website routes](#website-routes) · [New Year list](#from-one-sentence-to-two-tasks) · [Study tools](#study-from-a-page) · [Weekly report](#timer-and-weekly-report) · [Mobile website](#website-on-a-phone) · [Android app](#android-preview)
 

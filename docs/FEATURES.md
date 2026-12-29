@@ -213,3 +213,24 @@ Baxi's screen, and it calls you when it's over, up to three times if you've walk
 - "No" and "later" also stop all offers for 20 minutes, unless you ask.
 - Telling Baxi that you're tired is only talk. It becomes a task only if you ask for that or name a deadline.
 - "I was just telling you" makes Baxi offer to take off what it has just added.
+
+## What to say
+
+| To | Say, in your own language |
+| --- | --- |
+| Hand over a task | "My DBMS assignment is due Friday, I keep avoiding it" |
+| Hear your day | "What's on my calendar today?" |
+| Add an event | "Add project review tomorrow at 5 pm", then "yes" |
+| Start | "Let's start", or "start a timer for 10 minutes" |
+| Don't carry it into 2027 | "Clear my 2026 list", then "email my professor, renew my passport and book the dentist" |
+| Write an email | "I keep avoiding that email to the passport office" |
+| Change the draft | "Make it shorter", "more polite", or "mention that I'm free on Friday". A shorter email keeps its times and numbers |
+| Set a big goal | "I want to drink 10 litres of water every day". Baxi suggests a safer one first |
+| Wake the robot | "Hello", or "Baxi, who won the final?" in the language you chose |
+| Put it off | "Later", "I'm tired", "it's too big" |
+| Get a call | "Call my phone in 5 minutes" |
+| Study | Show it a PDF, then "take my viva" |
+| Keep notes | "Take a note", then talk freely |
+| Change language | "Speak in Tamil" |
+
+The robot listens for its name in all 23 languages. So far that has automatic tests with typed words, not real voices in every language.
