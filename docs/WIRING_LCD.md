@@ -1,17 +1,14 @@
-# Connecting the 2.8" SPI LCD safely (no reflash this time)
+# Wire the 2.8" LCD safely
 
 Display: 2.8" TFT SPI, 240x320 (usually an **ILI9341** red board with an SD slot and touch pins).
 
-## Why the Wi-Fi broke last time, and how we avoid it
+## What can go wrong, and how to avoid it
 
-We checked the old card: the boot settings were clean, so the cause was one of these.
-The rules below block all of them.
-
-| Likely cause | Rule this time |
+| Cause | What to do |
 |---|---|
-| Pulling power while the Pi was running, which corrupts the SD card | Always shut down first (rule 2) |
-| A wiring mistake (5 V on a signal pin, or a short) crashing the Pi | Wire with power OFF, check against the table, send a photo first (rules 3–4) |
-| An LCD "install script" (LCD-show etc.) changing system files | Never run them. BAXI drives the screen from Python only (rule 5) |
+| Pulling power while the Pi is running, which can corrupt the SD card | Always shut down first (rule 2) |
+| A wiring mistake (5 V on a signal pin, or a short) crashing the Pi | Wire with power OFF, and check every wire against the table (rules 3–4) |
+| An LCD "install script" (LCD-show etc.) changing system files | Never run them. Baxi drives the screen from Python only (rule 5) |
 
 ## The 6 rules
 
@@ -20,7 +17,7 @@ The rules below block all of them.
 2. **Shut down before touching any wire:** run `sudo shutdown now` (or press the Pi's power button),
    wait until **only the red light** is on, *then* unplug the power.
 3. **Never connect 5 V to anything except a VCC pin.** All display wires go to 3.3 V, GND or GPIO pins.
-4. **Wire with the power off, check every wire against the table, and send a photo before powering on.**
+4. **Wire with the power off, and check every wire against the table twice before powering on.**
 5. **Don't run any LCD script** from the seller (LCD-show, LCD28-show, etc.) and **don't add any
    `dtoverlay=...` line for the display** to `config.txt`. The only system change is turning SPI on.
 6. **First power-on: watch the Pi.** If the green light doesn't flicker normally, or anything gets hot,
@@ -48,7 +45,7 @@ even pins (2, 4, 6…) are the outer row along the board edge.
 | SD card pins (SD_CS etc.) | *not connected* | |
 
 Pin names differ a little between boards. If your board's labels don't match this table,
-**stop and send me a photo of the pin labels.**
+**stop and look up your board's own pin guide first.**
 
 ## Touch (optional)
 
@@ -84,7 +81,7 @@ sudo shutdown now
 ```
 Wait for **only the red light**, then unplug the power.
 
-### 2. Wire the display using the table above. Send a photo before powering on.
+### 2. Wire the display using the table above. Check every wire twice before powering on.
 
 ### 3. Power on and run the colour test
 ```bash

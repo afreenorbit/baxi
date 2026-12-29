@@ -1,7 +1,7 @@
 # Set up the Raspberry Pi
 
-This assumes the older Baxi already ran on this Pi, with the LCD and presence sensor wired the same way
-and the environment `~/baxi-venv`. If not, wire the LCD first ([WIRING_LCD.md](WIRING_LCD.md)), then run on the Pi:
+You need a Raspberry Pi 5 with Raspberry Pi OS, on the same Wi-Fi as your laptop. Wire the LCD first ([WIRING_LCD.md](WIRING_LCD.md)), then make
+the Python environment on the Pi:
 
 ```bash
 python3 -m venv --system-site-packages ~/baxi-venv
@@ -10,7 +10,8 @@ python3 -m venv --system-site-packages ~/baxi-venv
 ## 1. Copy the code (laptop, PowerShell)
 
 ```powershell
-cd "C:\Users\ADMIN\OneDrive\Desktop\Afreen\baxi_codes"
+git clone https://github.com/afreenorbit/baxi
+cd baxi
 ```
 
 ```powershell
@@ -62,7 +63,7 @@ nano ~/baxi2/people.json
 
 ## 4. Start
 
-Stop the older Baxi first. Both use port 5000, the LCD and the sensor.
+Run only one Baxi at a time. It needs port 5000, the LCD and the sensor to itself.
 
 ```bash
 cd ~/baxi2 && source ~/baxi-venv/bin/activate
@@ -106,4 +107,4 @@ It needs `BAXI_KEY` in its environment. Don't run both at once, or they'll take 
 | `LCD not available` | Check the wiring and SPI. The laptop page still shows the screen |
 | `only this computer can connect` | `BAXI_KEY` is empty, or the settings weren't loaded |
 | English on the LCD instead of your language | Repeat the `apt install` line |
-| `Address already in use` | The older Baxi is still running |
+| `Address already in use` | Another Baxi is still running. Stop it first |

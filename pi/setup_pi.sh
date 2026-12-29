@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sets up Baxi on the Raspberry Pi. Safe to run again: it never replaces settings you already have.
 #     bash ~/baxi2/setup_pi.sh
-# It changes no boot or display settings, and doesn't touch the older Baxi in ~/baxi.
+# It changes no boot or display settings.
 set -e
 cd "$(dirname "$0")"
 umask 077                                  # settings are readable only by you

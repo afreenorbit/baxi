@@ -1,0 +1,2 @@
+# The Raspberry Pi can only run these with Linux line endings, even when they are copied from Windows
+*.sh text eol=lf
